@@ -349,7 +349,7 @@ button.compact, .btn.compact { min-height: 42px; padding: 0 16px; flex: none; }
 .diag { display: grid; gap: 8px; background: var(--field); border-radius: 16px; padding: 12px 14px; }
 .diag li { display: grid; grid-template-columns: minmax(90px, 36%) minmax(0, 1fr); gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
 .diag li:first-child { border-top: 0; }
-.diag li.bad > span:last-child { color: var(--bad); font-weight: 650; }
+.diag li.bad > span:last-child { color: var(--bad); font-weight: 650; overflow-wrap: anywhere; min-width: 0; }
 .diag li.good > span:last-child { color: var(--good); font-weight: 650; }
 .diag small { display: block; color: var(--muted); font-weight: 500; overflow-wrap: anywhere; }
 

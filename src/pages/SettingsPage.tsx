@@ -10,7 +10,7 @@ import { Link, useParams } from "react-router-dom";
 import { SettingsMenu } from "./SettingsMenu";
 import { deleteAllDays, liveDays, newId, saveDays, saveItems, setSheetsConfig, setSyncConfig, updateSettings, useHealthState, useSheetsConfig, useSyncConfig } from "../db";
 import { parseHistory } from "../lib/history";
-import { connectHealth, diagnoseHealth, disconnectHealth, healthReport, HISTORY_DAYS, openHealthSettings, pullHealth, todayHealth, type TypeReport } from "../health";
+import { connectHealth, diagnoseHealth, disconnectHealth, healthReport, HISTORY_DAYS, openHealthSettings, pullHealth, QUOTA, todayHealth, type TypeReport } from "../health";
 import { makePairCode, readPairCode } from "../sync/pair";
 import { GOAL_DEFS } from "../lib/goals";
 import { type NearbyDevice, scanNearby } from "../scale";
@@ -137,6 +137,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
     const r = await connectHealth();
     setHcMsg(r === "ok" ? { text: "" } : { text: t(`hc.res.${r}` as MessageKey), kind: "err" });
   }
+  const hcClock = (x?: string) => (x ? new Date(x).toLocaleTimeString(settings.lang === "uk" ? "uk-UA" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : "—");
   const hcTime = health?.lastPullAt ? new Date(health.lastPullAt).toLocaleString(settings.lang === "uk" ? "uk-UA" : "en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : null;
   const sheets = useSheetsConfig();
   const [sheetUrl, setSheetUrl] = useState("");
@@ -273,7 +274,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
         {isNative ? (
           <>
             <span className={"status" + (health?.lastError ? " err" : health?.on ? " ok" : "")} role="status">
-              {!health?.on ? t("hc.state.off") : health.lastError ? t("hc.state.error", { e: health.lastError }) : hcTime ? t("hc.state.on", { t: hcTime, n: health.lastCount ?? 0 }) : t("hc.state.never")}
+              {!health?.on ? t("hc.state.off") : health.lastError === QUOTA ? t("hc.state.quota", { t: hcClock(health.pausedUntil) }) : health.lastError ? t("hc.state.error", { e: health.lastError }) : hcTime ? t("hc.state.on", { t: hcTime, n: health.lastCount ?? 0 }) : t("hc.state.never")}
             </span>
             <Head as="label" title={null} helpLabel={t("hc.how")} help={(
               <><p style={{ margin: "0 0 8px" }}>{t("hc.what")}</p><ol className="steps-list"><li>{t("hc.step1")}</li><li>{t("hc.step2")}</li><li>{t("hc.step3")}</li></ol></>
@@ -298,7 +299,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
                   {diag.map((r) => (
                     <li key={r.type} className={!r.granted || r.error || !r.count ? "bad" : "good"}>
                       <span>{t(`hc.diag.type.${r.type}` as MessageKey)}</span>
-                      <span>{!r.granted ? t("hc.diag.noPerm") : r.error ? r.error : !r.count ? t("hc.diag.none") : t("hc.diag.count", { n: r.count, d: (r.last ?? "").slice(0, 10) })}
+                      <span>{!r.granted ? t("hc.diag.noPerm") : r.error === QUOTA ? t("hc.diag.quota") : r.error ? r.error : !r.count ? t("hc.diag.none") : t("hc.diag.count", { n: r.count, d: (r.last ?? "").slice(0, 10) })}
                         {r.sources.length > 0 && <small>{t("hc.diag.from", { s: r.sources.join(", ") })}</small>}</span>
                     </li>
                   ))}
