@@ -7,11 +7,16 @@ import type { HealthState } from "./db";
  * a Samsung daily step total plus 135 minute records a day, the same for calories and distance.
  */
 const PAGE = 500;
-const h = vi.hoisted(() => ({ calls: 0, quota: false, state: undefined as HealthState | undefined }));
+const h = vi.hoisted(() => ({ calls: 0, quota: false, pixel: false, saved: [] as { date: string; steps?: number; activeMin?: number }[], state: undefined as HealthState | undefined }));
 
 const recordsFor = (dataType: string, start: Date, end: Date) => {
   const out: { startDate: string; endDate: string; value: number; sourceName: string; deviceType?: string }[] = [];
   for (let d = new Date(start.getFullYear(), start.getMonth(), start.getDate()); d < end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+    if (h.pixel) {
+      // A phone without Samsung Health in Health Connect: the phone's own counter, 40 steps a minute for an hour.
+      if (dataType === "steps") for (let m = 0; m < 60; m++) out.push({ startDate: new Date(d.getTime() + (9 * 60 + m) * 60_000).toISOString(), endDate: new Date(d.getTime() + (9 * 60 + m + 1) * 60_000).toISOString(), value: 40, sourceName: "Google Pixel 10", deviceType: "phone" });
+      continue;
+    }
     if (dataType === "steps") out.push({ startDate: d.toISOString(), endDate: new Date(d.getTime() + 86_340_000).toISOString(), value: 8000, sourceName: "com.sec.android.app.shealth" });
     if (dataType === "totalCalories") out.push({ startDate: d.toISOString(), endDate: new Date(d.getTime() + 600_000).toISOString(), value: 90, sourceName: "com.sec.android.app.shealth" });
     if (["steps", "calories", "distance"].includes(dataType)) {
@@ -33,7 +38,13 @@ vi.mock("@capgo/capacitor-health", () => ({
       h.calls += Math.max(1, Math.ceil(all.length / PAGE));
       return { samples: all };
     },
-    queryAggregated: async () => { h.calls++; return { samples: [] }; },
+    queryAggregated: async ({ startDate, endDate }: { startDate: string; endDate: string }) => {
+      h.calls++;
+      if (!h.pixel) return { samples: [] };
+      const samples = [];
+      for (let t = Date.parse(startDate); t < Date.parse(endDate); t += 86_400_000) samples.push({ startDate: new Date(t).toISOString(), value: 2400 });
+      return { samples };
+    },
     queryWorkouts: async () => { h.calls++; return { workouts: [] }; },
   },
 }));
@@ -44,7 +55,7 @@ vi.mock("./db", () => ({
   setHealthState: async (s: HealthState) => { h.state = s; },
   getSettings: async () => ({ lang: "uk", sources: { steps: true, exercise: true, weight: true, bp: true, sleep: true } }),
   updateSettings: async () => {},
-  saveDays: async () => {},
+  saveDays: async (d: { date: string; steps?: number; activeMin?: number }[]) => { h.saved.push(...d); },
   saveItems: async () => {},
   db: { days: { each: async () => {} }, items: { where: () => ({ equals: () => ({ toArray: async () => [] }) }) } },
 }));
@@ -52,7 +63,15 @@ vi.mock("./db", () => ({
 const { pullHealth, QUOTA } = await import("./health");
 
 describe("Health Connect calls per pull", () => {
-  beforeEach(() => { h.calls = 0; h.quota = false; h.state = { on: true, lastFullAt: new Date().toISOString() }; });
+  beforeEach(() => { h.calls = 0; h.quota = false; h.pixel = false; h.saved = []; h.state = { on: true, lastFullAt: new Date().toISOString() }; });
+
+  it("a day without Samsung Health's records takes Health Connect's merged count", async () => {
+    h.pixel = true;
+    await pullHealth(3);
+    const days = h.saved.filter((d) => d.steps);
+    expect(days.length).toBeGreaterThanOrEqual(2);
+    expect(days.every((d) => d.steps === 2400 && d.activeMin === 60)).toBe(true);
+  });
 
   it("a week costs a handful of calls", async () => {
     await pullHealth(7);
