@@ -1,7 +1,7 @@
 import { Health } from "@capgo/capacitor-health";
 import { db, getHealthState, getSettings, saveDays, saveItems, setHealthState, updateSettings } from "./db";
 import { makeT, type MessageKey } from "./i18n";
-import { addDays } from "./lib/date";
+import { addDays, iso } from "./lib/date";
 import { activeFromTotal, samsungTotal, dayRanges, type HcAggregate, type HcSample, type HcWorkout, isQuotaError, isSamsung, type KcalRecord, latestSamsung, mapHealth, samsungDay, splitByDay, type StepDay, type StepRecord, workoutItem } from "./lib/healthMap";
 import { applySamsung } from "./lib/samsung";
 import type { DayEntry, DaysMap, Settings, SourceKey } from "./lib/types";
@@ -86,30 +86,57 @@ async function readDays<T extends { startDate: string }>(dataType: HType, ranges
   return { byDay: splitByDay(all, ranges.map((r) => r.date)), all };
 }
 
+/**
+ * Health Connect's merged daily totals over these days, in one call. Used only for days when
+ * Samsung Health wrote nothing but another app did (the phone itself, Google Fit): Health
+ * Connect removes their duplicates by its priority list.
+ */
+async function mergedDaily(dataType: "steps" | "calories" | "distance", ranges: DayRange[]): Promise<Map<string, number>> {
+  calls++;
+  const x = await Health.queryAggregated({ dataType, startDate: ranges[0].start.toISOString(), endDate: ranges[ranges.length - 1].end.toISOString(), bucket: "day", aggregation: "sum" });
+  const out = new Map<string, number>();
+  // Buckets are 24 h from the first midnight; +12 h keeps each on its own day across a clock change.
+  for (const b of x.samples) {
+    const d = iso(new Date(Date.parse(b.startDate) + 12 * 3600 * 1000));
+    out.set(d, (out.get(d) ?? 0) + (b.value || 0));
+  }
+  return out;
+}
+
+/** Days with records from some app but none from Samsung Health. */
+const othersOnly = <T extends StepRecord>(ranges: DayRange[], byDay: Map<string, T[]>) =>
+  ranges.some((r) => { const recs = byDay.get(r.date) ?? []; return recs.length > 0 && !recs.some((x) => isSamsung(x.sourceName)); });
+
 const sourcesOf = (recs: { sourceName?: string }[]) => [...new Set(recs.map((x) => x.sourceName).filter((x): x is string => !!x))];
 
 /**
  * Per-day totals for calories or distance (midnight to midnight), from Samsung's own records
  * like steps. Health Connect's merged total came back empty for active calories on the owner's
- * phone although Samsung had written 135 records, so it isn't used.
+ * phone although Samsung had written 135 records, so it is only used for days with no
+ * Samsung records but some from another app.
  */
 async function readDailyTotals(dataType: "calories" | "distance", days: number): Promise<{ totals: HcAggregate[]; sources: string[] }> {
   const ranges = dayRanges(new Date(), days);
   const { byDay, all } = await readDays<StepRecord>(dataType, ranges);
-  return { totals: ranges.map((r) => ({ startDate: r.start.toISOString(), value: samsungTotal(byDay.get(r.date) ?? []) ?? 0 })), sources: sourcesOf(all) };
+  const merged = othersOnly(ranges, byDay) ? await mergedDaily(dataType, ranges) : new Map<string, number>();
+  return { totals: ranges.map((r) => ({ startDate: r.start.toISOString(), value: samsungTotal(byDay.get(r.date) ?? []) ?? merged.get(r.date) ?? 0 })), sources: sourcesOf(all) };
 }
 
 /**
  * Step totals and active minutes per calendar day, midnight to midnight, from Samsung
  * Health's own records (its daily total, else phone and watch merged minute by minute), so
  * another app higher in Health Connect's priority list can't replace the watch's count.
+ * A day Samsung Health wrote nothing for falls back to Health Connect's merged count.
  */
 async function readDailySteps(days: number): Promise<{ steps: HcAggregate[]; activeMin: HcAggregate[]; sources: string[]; latest: string | null }> {
   const ranges = dayRanges(new Date(), days);
   const { byDay, all } = await readDays<StepRecord>("steps", ranges);
+  const merged = othersOnly(ranges, byDay) ? await mergedDaily("steps", ranges) : new Map<string, number>();
   const steps: HcAggregate[] = [], activeMin: HcAggregate[] = [];
   for (const r of ranges) {
-    const d = samsungDay(byDay.get(r.date) ?? []);
+    const recs = byDay.get(r.date) ?? [];
+    // Without Samsung's records: Health Connect's merged count, active minutes from any app's minutes.
+    const d = samsungDay(recs) ?? (recs.length ? { steps: Math.round(merged.get(r.date) ?? 0), activeMin: samsungDay(recs, true)?.activeMin ?? 0 } : null);
     steps.push({ startDate: r.start.toISOString(), value: d?.steps ?? 0 });
     activeMin.push({ startDate: r.start.toISOString(), value: d?.activeMin ?? 0 });
   }
@@ -168,6 +195,7 @@ export async function healthReport(): Promise<string> {
   const steps = granted.has("steps") ? await read("steps") : [];
   describe("Steps", steps);
   const day = samsungDay(steps);
+  if (steps.length && !day) lines.push("  No Samsung Health records: the app uses Health Connect's merged count (HC merged).");
   let merged = 0;
   try { merged = await aggregateDay(r.start, r.end); } catch { /* shown as 0 */ }
   lines.push(`  App: steps=${day?.steps ?? "—"} dayTotal=${day?.dayTotal ?? "—"} activeMin=${day?.activeMin ?? "—"} byDevice=${JSON.stringify(day?.byDevice ?? {})} · HC merged=${merged}`);

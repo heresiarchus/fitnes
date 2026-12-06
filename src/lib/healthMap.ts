@@ -121,8 +121,9 @@ export interface StepDay {
 export const DAY_LONG_MS = 12 * 3600 * 1000;
 const isDayLong = (r: StepRecord) => Date.parse(r.endDate) - Date.parse(r.startDate) >= DAY_LONG_MS;
 
-export function samsungDay(records: StepRecord[]): StepDay | null {
-  const all = records.filter((r) => isSamsung(r.sourceName) && r.value > 0);
+export function samsungDay(records: StepRecord[], anySource = false): StepDay | null {
+  // anySource: count every app's records the same way, for days Samsung Health wrote nothing.
+  const all = records.filter((r) => (anySource || isSamsung(r.sourceName)) && r.value > 0);
   if (!all.length) return null;
   // Samsung also writes its running daily total as one record ending at 23:59. That number is
   // exactly what Samsung Health shows, so it wins; spreading it over the day would add it twice.
