@@ -434,6 +434,8 @@ a.goal:active { transform: scale(0.97); }
 .hrefresh.busy svg { animation: swirl 0.9s linear infinite; }
 .hrefresh.done { background: rgb(255 255 255 / 0.32); }
 .hrefresh.done svg { animation: pop 0.35s var(--spring); }
+.hrefresh.err { background: rgb(255 120 90 / 0.45); }
+.hrefresh.err svg { animation: pop 0.35s var(--spring); }
 .snd-list { display: grid; gap: 6px; }
 .snd { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
 .snd-pick { justify-content: flex-start; gap: 10px; min-height: 46px; text-align: left; font-weight: 600; }

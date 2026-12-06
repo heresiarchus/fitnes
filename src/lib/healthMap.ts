@@ -77,6 +77,20 @@ export function dayRanges(now: Date, days: number): { date: string; start: Date;
   return out;
 }
 
+/**
+ * Records of a longer read split by the local calendar day each one starts on, for the given
+ * days only (a record that starts before the first day is dropped). Reading a month at once
+ * and splitting here costs Health Connect a call per 500 records instead of one per day.
+ */
+export function splitByDay<T extends { startDate: string }>(records: T[], dates: string[]): Map<string, T[]> {
+  const out = new Map(dates.map((d) => [d, [] as T[]]));
+  for (const r of records) out.get(iso(new Date(r.startDate)))?.push(r);
+  return out;
+}
+
+/** Health Connect refused because the app read too often ("API call quota exceeded"). */
+export const isQuotaError = (e: unknown) => /quota|rate.?limit/i.test(e instanceof Error ? e.message : String(e));
+
 export interface StepRecord { startDate: string; endDate: string; value: number; sourceName?: string; deviceType?: string }
 
 export const isSamsung = (source: string | undefined) => !!source && /shealth|samsung/i.test(source);

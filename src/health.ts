@@ -2,7 +2,7 @@ import { Health } from "@capgo/capacitor-health";
 import { db, getHealthState, getSettings, saveDays, saveItems, setHealthState, updateSettings } from "./db";
 import { makeT, type MessageKey } from "./i18n";
 import { addDays } from "./lib/date";
-import { activeFromTotal, samsungTotal, dayRanges, type HcAggregate, type HcSample, type HcWorkout, isSamsung, type KcalRecord, latestSamsung, mapHealth, samsungDay, type StepDay, type StepRecord, workoutItem } from "./lib/healthMap";
+import { activeFromTotal, samsungTotal, dayRanges, type HcAggregate, type HcSample, type HcWorkout, isQuotaError, isSamsung, type KcalRecord, latestSamsung, mapHealth, samsungDay, splitByDay, type StepDay, type StepRecord, workoutItem } from "./lib/healthMap";
 import { applySamsung } from "./lib/samsung";
 import type { DayEntry, DaysMap, Settings, SourceKey } from "./lib/types";
 import { SOURCE_KEYS } from "./lib/types";
@@ -46,59 +46,79 @@ export async function disconnectHealth() {
 
 export interface TypeReport { type: HType; granted: boolean; count: number; last?: string; sources: string[]; error?: string }
 
-const range = (days: number) => ({ startDate: addDays(new Date(), -days).toISOString(), endDate: new Date().toISOString() });
-
 /** Health Connect's merged total for one day; it follows the app priority set in Health Connect. */
 async function aggregateDay(start: Date, end: Date, dataType: "steps" | "calories" | "distance" = "steps"): Promise<number> {
+  calls++;
   const x = await Health.queryAggregated({ dataType, startDate: start.toISOString(), endDate: end.toISOString(), bucket: "day", aggregation: "sum" });
   return x.samples.reduce((a, b) => a + (b.value || 0), 0);
 }
 
+/*
+ * Health Connect limits how often an app may read (a periodic and a daily limit; every page of
+ * up to 500 records is one call). Reading each day separately cost hundreds of calls a pull and
+ * thousands for a year of history, which used the daily limit up on a new phone. So records are
+ * read a month at a time and split into days here, and a refusal pauses automatic pulls.
+ */
+const PAGE = 500;
+const WINDOW_DAYS = 31;
+/** After Health Connect refuses for quota, automatic pulls wait this long. */
+const QUOTA_PAUSE_MS = 20 * 60 * 1000;
+/** What lastError holds when Health Connect refused for quota. */
+export const QUOTA = "quota";
+let calls = 0;
+
+/** All records of one type between two moments (the plugin pages through them). */
+async function read<T>(dataType: HType, start: Date, end: Date, limit = 100_000): Promise<T[]> {
+  const s = (await Health.readSamples({ dataType, startDate: start.toISOString(), endDate: end.toISOString(), limit })).samples as T[];
+  calls += Math.max(1, Math.ceil(s.length / PAGE));
+  return s;
+}
+
+type DayRange = ReturnType<typeof dayRanges>[number];
+
+/** Records of one type for these days, read a month at a time and split by day. */
+async function readDays<T extends { startDate: string }>(dataType: HType, ranges: DayRange[]): Promise<{ byDay: Map<string, T[]>; all: T[] }> {
+  const all: T[] = [];
+  for (let i = 0; i < ranges.length; i += WINDOW_DAYS) {
+    const w = ranges.slice(i, i + WINDOW_DAYS);
+    all.push(...(await read<T>(dataType, w[0].start, w[w.length - 1].end)));
+  }
+  return { byDay: splitByDay(all, ranges.map((r) => r.date)), all };
+}
+
+const sourcesOf = (recs: { sourceName?: string }[]) => [...new Set(recs.map((x) => x.sourceName).filter((x): x is string => !!x))];
+
 /**
  * Per-day totals for calories or distance (midnight to midnight), from Samsung's own records
- * like steps. Health Connect's merged total is only the fallback: for active calories it came
- * back empty on the owner's phone although Samsung had written 135 records.
+ * like steps. Health Connect's merged total came back empty for active calories on the owner's
+ * phone although Samsung had written 135 records, so it isn't used.
  */
-async function readDailyTotals(dataType: "calories" | "distance", days: number): Promise<HcAggregate[]> {
+async function readDailyTotals(dataType: "calories" | "distance", days: number): Promise<{ totals: HcAggregate[]; sources: string[] }> {
   const ranges = dayRanges(new Date(), days);
-  const out: HcAggregate[] = [];
-  for (let i = 0; i < ranges.length; i += 4) {
-    const batch = ranges.slice(i, i + 4);
-    const res = await Promise.all(batch.map(async (r) => {
-      const recs = (await Health.readSamples({ dataType, startDate: r.start.toISOString(), endDate: r.end.toISOString(), limit: 5000 })).samples as StepRecord[];
-      return samsungTotal(recs) ?? (await aggregateDay(r.start, r.end, dataType));
-    }));
-    res.forEach((v, j) => out.push({ startDate: batch[j].start.toISOString(), value: v }));
-  }
-  return out;
+  const { byDay, all } = await readDays<StepRecord>(dataType, ranges);
+  return { totals: ranges.map((r) => ({ startDate: r.start.toISOString(), value: samsungTotal(byDay.get(r.date) ?? []) ?? 0 })), sources: sourcesOf(all) };
 }
 
 /**
  * Step totals and active minutes per calendar day, midnight to midnight, from Samsung
- * Health's own records (phone and watch merged minute by minute), so another app higher in
- * Health Connect's priority list can't replace the watch's count. Health Connect's merged
- * total is the fallback for days Samsung Health wrote nothing.
+ * Health's own records (its daily total, else phone and watch merged minute by minute), so
+ * another app higher in Health Connect's priority list can't replace the watch's count.
  */
-async function readDailySteps(days: number): Promise<{ steps: HcAggregate[]; activeMin: HcAggregate[] }> {
+async function readDailySteps(days: number): Promise<{ steps: HcAggregate[]; activeMin: HcAggregate[]; sources: string[]; latest: string | null }> {
   const ranges = dayRanges(new Date(), days);
+  const { byDay, all } = await readDays<StepRecord>("steps", ranges);
   const steps: HcAggregate[] = [], activeMin: HcAggregate[] = [];
-  for (let i = 0; i < ranges.length; i += 4) {
-    const batch = ranges.slice(i, i + 4);
-    const res = await Promise.all(batch.map(async (r) => {
-      const recs = (await Health.readSamples({ dataType: "steps", startDate: r.start.toISOString(), endDate: r.end.toISOString(), limit: 5000 })).samples as StepRecord[];
-      return samsungDay(recs) ?? { steps: await aggregateDay(r.start, r.end), activeMin: 0, byDevice: {} };
-    }));
-    res.forEach((v, j) => {
-      steps.push({ startDate: batch[j].start.toISOString(), value: v.steps });
-      activeMin.push({ startDate: batch[j].start.toISOString(), value: v.activeMin });
-    });
+  for (const r of ranges) {
+    const d = samsungDay(byDay.get(r.date) ?? []);
+    steps.push({ startDate: r.start.toISOString(), value: d?.steps ?? 0 });
+    activeMin.push({ startDate: r.start.toISOString(), value: d?.activeMin ?? 0 });
   }
-  return { steps, activeMin };
+  return { steps, activeMin, sources: sourcesOf(all), latest: latestSamsung(byDay.get(ranges[ranges.length - 1].date) ?? []) };
 }
 
 /** Samsung's latest BMR (kcal a day), when it has one. */
 async function latestBmr(): Promise<number | null> {
-  const s = (await Health.readSamples({ dataType: "basalCalories", ...range(365), limit: 200 })).samples as { value: number; startDate: string; sourceName?: string }[];
+  const s = await read<{ value: number; startDate: string; sourceName?: string }>("basalCalories", addDays(new Date(), -365), new Date(), 200);
   const own = s.filter((x) => x.value > 0).sort((a, b) => a.startDate.localeCompare(b.startDate));
   return (own.filter((x) => isSamsung(x.sourceName)).at(-1) ?? own.at(-1))?.value ?? null;
 }
@@ -106,11 +126,12 @@ async function latestBmr(): Promise<number | null> {
 /** Active calories for days where Samsung wrote none: its total calories minus the resting part. */
 async function estimateActiveKcal(days: number, have: HcAggregate[] | undefined, bmr: number | null): Promise<HcAggregate[]> {
   const got = new Map((have ?? []).map((a) => [a.startDate.slice(0, 10), a.value]));
+  const missing = dayRanges(new Date(), days).filter((r) => !((got.get(r.start.toISOString().slice(0, 10)) ?? 0) > 0));
+  if (!missing.length) return [];
+  const { byDay } = await readDays<KcalRecord>("totalCalories", dayRanges(new Date(), days));
   const out: HcAggregate[] = [];
-  for (const r of dayRanges(new Date(), days)) {
-    if ((got.get(r.start.toISOString().slice(0, 10)) ?? 0) > 0) continue;
-    const recs = (await Health.readSamples({ dataType: "totalCalories", startDate: r.start.toISOString(), endDate: r.end.toISOString(), limit: 5000 })).samples as KcalRecord[];
-    const v = activeFromTotal(recs, bmr, r.start);
+  for (const r of missing) {
+    const v = activeFromTotal(byDay.get(r.date) ?? [], bmr, r.start);
     if (v != null && v > 0) out.push({ startDate: r.start.toISOString(), value: v });
   }
   return out;
@@ -126,6 +147,8 @@ export async function healthReport(): Promise<string> {
   const at = (x: string) => new Date(x).toTimeString().slice(0, 5);
   const mins = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 60000);
   const lines: string[] = [`Fitnes · Health Connect report · ${new Date().toISOString().slice(0, 16)}`];
+  const st = await getHealthState();
+  lines.push(`Last pull: ${st?.lastPullAt?.slice(0, 16) ?? "—"} · ~${st?.lastCalls ?? "?"} Health Connect calls${st?.lastError ? ` · error: ${st.lastError}` : ""}`);
   const granted = new Set((await Health.checkAuthorization({ read: ALL, write: [] })).readAuthorized as string[]);
   lines.push(`Permissions: ${ALL.map((t) => `${t}${granted.has(t) ? "+" : "-"}`).join(" ")}`);
   const read = async (dataType: HType) => {
@@ -177,23 +200,25 @@ export async function todayHealth(): Promise<{ day: StepDay | null; merged: numb
   };
 }
 
-async function readType(type: HType, days: number): Promise<{ samples?: HcSample[]; steps?: HcAggregate[]; activeMin?: HcAggregate[]; workouts?: HcWorkout[]; raw: { startDate: string; sourceName?: string }[] }> {
-  const r = range(days);
+interface TypeRead { samples?: HcSample[]; steps?: HcAggregate[]; activeMin?: HcAggregate[]; workouts?: HcWorkout[]; raw: { startDate: string; sourceName?: string }[]; sources: string[]; latest?: string | null }
+
+async function readType(type: HType, days: number): Promise<TypeRead> {
+  const from = addDays(new Date(), -days), to = new Date();
   if (type === "workouts") {
-    const w = (await Health.queryWorkouts({ ...r, limit: 500, ascending: true })).workouts;
-    return { workouts: w as HcWorkout[], raw: w };
+    calls++;
+    const w = (await Health.queryWorkouts({ startDate: from.toISOString(), endDate: to.toISOString(), limit: 500, ascending: true })).workouts as HcWorkout[];
+    return { workouts: w, raw: w, sources: sourcesOf(w) };
   }
   if (type === "calories" || type === "distance") {
-    const agg = await readDailyTotals(type, days);
-    return { steps: agg, raw: agg.filter((a) => a.value > 0) };
+    const { totals, sources } = await readDailyTotals(type, days);
+    return { steps: totals, raw: totals.filter((a) => a.value > 0), sources };
   }
   if (type === "steps") {
-    // Health Connect removes phone/watch duplicates itself when aggregating.
     const agg = await readDailySteps(days);
-    return { steps: agg.steps, activeMin: agg.activeMin, raw: agg.steps.filter((a) => a.value > 0) };
+    return { steps: agg.steps, activeMin: agg.activeMin, raw: agg.steps.filter((a) => a.value > 0), sources: agg.sources, latest: agg.latest };
   }
-  const s = (await Health.readSamples({ dataType: type, ...r, limit: 2000, ascending: true })).samples;
-  return { samples: s as HcSample[], raw: s };
+  const s = await read<HcSample & { sourceName?: string }>(type, from, to, 2000);
+  return { samples: s, raw: s, sources: sourcesOf(s) };
 }
 
 /** What Health Connect actually returns for each type over the last 30 days. */
@@ -201,21 +226,20 @@ export async function diagnoseHealth(): Promise<TypeReport[]> {
   if (!isNative) return [];
   const granted = new Set((await Health.checkAuthorization({ read: ALL, write: [] })).readAuthorized as string[]);
   const out: TypeReport[] = [];
+  let quota = false;
   for (const type of ALL) {
     const rep: TypeReport = { type, granted: granted.has(type), count: 0, sources: [] };
-    if (rep.granted) {
+    if (rep.granted && quota) rep.error = QUOTA;
+    else if (rep.granted) {
       try {
-        const { raw } = await readType(type, FULL_DAYS);
+        const { raw, sources } = await readType(type, FULL_DAYS);
         rep.count = raw.length;
         rep.last = raw.map((x) => x.startDate).sort().pop();
-        rep.sources = [...new Set(raw.map((x) => x.sourceName).filter((x): x is string => !!x))];
-        if (type === "steps") {
-          // Aggregates carry no source; read a few raw records to see who writes steps.
-          const s = (await Health.readSamples({ dataType: "steps", ...range(FULL_DAYS), limit: 200 })).samples;
-          rep.sources = [...new Set(s.map((x) => x.sourceName).filter((x): x is string => !!x))];
-        }
+        rep.sources = sources;
       } catch (e) {
-        rep.error = (e as Error).message || "error";
+        // Once Health Connect refuses for quota, asking about the other types only spends more.
+        quota = isQuotaError(e);
+        rep.error = quota ? QUOTA : (e as Error).message || "error";
       }
     }
     out.push(rep);
@@ -227,7 +251,8 @@ let running: Promise<number> | null = null;
 
 /**
  * Reads recent days and updates the log; once a day (and on demand) a full 30 days.
- * Returns how many days changed.
+ * Returns how many days changed. Without `days` it is an automatic pull, which waits
+ * while Health Connect's read limit is used up.
  */
 export function pullHealth(days?: number): Promise<number> {
   running ??= run(days).finally(() => { running = null; });
@@ -237,21 +262,30 @@ export function pullHealth(days?: number): Promise<number> {
 async function run(daysArg?: number): Promise<number> {
   const state = await getHealthState();
   if (!isNative || !state?.on) return 0;
+  if (daysArg == null && state.pausedUntil && Date.parse(state.pausedUntil) > Date.now()) return 0;
   const settings = await getSettings();
   const errors: string[] = [];
+  let quota = false;
+  calls = 0;
   const fullDue = !state.lastFullAt || Date.now() - Date.parse(state.lastFullAt) > 20 * 3600 * 1000;
   const span = daysArg ?? (fullDue ? FULL_DAYS : RECENT_DAYS);
+  const failed = (type: string, e: unknown) => {
+    if (isQuotaError(e)) quota = true;
+    else errors.push(`${type}: ${(e as Error).message || "error"}`);
+  };
   try {
     const granted = new Set((await Health.checkAuthorization({ read: ALL, write: [] })).readAuthorized as string[]);
     const want = new Set(wanted(settings));
     const got: Parameters<typeof mapHealth>[0] = {};
-    // Each type separately: one failing type must not block the others.
+    let lastDataAt = state.lastDataAt;
+    // Each type separately: one failing type must not block the others. A quota refusal stops
+    // the reading; what was read before it is still saved.
     for (const type of ALL) {
       // Pulse is read per workout; total and resting calories only feed the active-calorie estimate below.
-      if (!want.has(type) || !granted.has(type) || type === "heartRate" || type === "totalCalories" || type === "basalCalories") continue;
+      if (quota || !want.has(type) || !granted.has(type) || type === "heartRate" || type === "totalCalories" || type === "basalCalories") continue;
       try {
         const r = await readType(type, span);
-        if (type === "steps") { got.steps = r.steps; got.activeMin = r.activeMin; }
+        if (type === "steps") { got.steps = r.steps; got.activeMin = r.activeMin; lastDataAt = r.latest ?? lastDataAt; }
         else if (type === "workouts") got.workouts = r.workouts;
         else if (type === "calories") got.activeKcal = r.steps;
         else if (type === "distance") got.distance = r.steps;
@@ -260,17 +294,17 @@ async function run(daysArg?: number): Promise<number> {
         else if (type === "sleep") got.sleep = r.samples;
         else got.restingHr = r.samples;
       } catch (e) {
-        errors.push(`${type}: ${(e as Error).message || "error"}`);
+        failed(type, e);
       }
     }
     // Samsung often writes total calories but no active ones: rebuild active from the total.
-    if (want.has("calories") && granted.has("totalCalories")) {
+    if (!quota && want.has("calories") && granted.has("totalCalories")) {
       try {
         const bmr = granted.has("basalCalories") ? await latestBmr() : null;
         const est = await estimateActiveKcal(span, got.activeKcal, bmr);
         if (est.length) got.activeKcal = [...(got.activeKcal ?? []).filter((a) => a.value > 0), ...est];
       } catch (e) {
-        errors.push(`totalCalories: ${(e as Error).message || "error"}`);
+        failed("totalCalories", e);
       }
     }
     const days: DaysMap = {};
@@ -278,54 +312,65 @@ async function run(daysArg?: number): Promise<number> {
     const t = makeT(settings.lang);
     const { changes } = applySamsung(days, mapHealth(got), settings.sources, (k) => t(`cardio.${k}` as MessageKey));
     await saveDays(changes);
-    if (got.workouts?.length) await saveWorkouts(got.workouts, granted.has("heartRate"), errors);
+    if (got.workouts?.length && !quota) quota = await saveWorkouts(got.workouts, granted.has("heartRate"), errors);
     const nowIso = new Date().toISOString();
-    let lastDataAt = state.lastDataAt;
-    if (granted.has("steps")) {
-      try {
-        const r = dayRanges(new Date(), 1)[0];
-        lastDataAt = latestSamsung((await Health.readSamples({ dataType: "steps", startDate: r.start.toISOString(), endDate: r.end.toISOString(), limit: 5000 })).samples as StepRecord[]) ?? lastDataAt;
-      } catch { /* freshness is a hint only */ }
-    }
     await setHealthState({
-      on: true, history: state.history, lastPullAt: nowIso, lastCount: changes.length, lastDataAt,
-      lastFullAt: span >= FULL_DAYS ? nowIso : state.lastFullAt,
-      ...(errors.length ? { lastError: errors.join("; ") } : {}),
+      on: true, history: state.history, lastPullAt: nowIso, lastCount: changes.length, lastDataAt, lastCalls: calls,
+      lastFullAt: span >= FULL_DAYS && !quota ? nowIso : state.lastFullAt,
+      ...(quota ? { lastError: QUOTA, pausedUntil: new Date(Date.now() + QUOTA_PAUSE_MS).toISOString() } : errors.length ? { lastError: errors.join("; ") } : {}),
     });
     if (!settings.healthLinked) await updateSettings({ healthLinked: true });
     return changes.length;
   } catch (e) {
-    await setHealthState({ ...state, lastError: (e as Error).message || "error" });
+    const q = isQuotaError(e);
+    await setHealthState({ ...state, lastCalls: calls, lastError: q ? QUOTA : (e as Error).message || "error", ...(q ? { pausedUntil: new Date(Date.now() + QUOTA_PAUSE_MS).toISOString() } : {}) });
     return 0;
   }
 }
 
-/** Stores new or changed watch workouts, with average and peak pulse during each. */
-async function saveWorkouts(list: HcWorkout[], withHr: boolean, errors: string[]) {
+/**
+ * Stores new or changed watch workouts, with average and peak pulse during each.
+ * Returns true when Health Connect refused for quota (the pulse of the rest waits for the next pull).
+ */
+async function saveWorkouts(list: HcWorkout[], withHr: boolean, errors: string[]): Promise<boolean> {
   const known = new Map((await db.items.where("kind").equals("workout").toArray()).map((i) => [i.id, i]));
   const fresh = [];
+  let quota = false;
   for (const w of list) {
     const base = workoutItem(w, []);
     const old = known.get(base.id) as (typeof base) | undefined;
     if (old && old.durationMin === base.durationMin && (old.avgHr != null || !withHr)) continue;
+    if (withHr && quota) continue;
     let hr: number[] = [];
     if (withHr) {
       try {
         const end = w.endDate ?? new Date(Date.parse(w.startDate) + w.duration * 1000).toISOString();
-        hr = ((await Health.readSamples({ dataType: "heartRate", startDate: w.startDate, endDate: end, limit: 2000 })).samples as HcSample[]).map((x) => x.value);
-      } catch (e) { errors.push(`heartRate: ${(e as Error).message}`); }
+        hr = (await read<HcSample>("heartRate", new Date(w.startDate), new Date(end), 2000)).map((x) => x.value);
+      } catch (e) {
+        if (isQuotaError(e)) { quota = true; continue; }
+        errors.push(`heartRate: ${(e as Error).message}`);
+      }
     }
     fresh.push(workoutItem(w, hr));
   }
   await saveItems(fresh);
+  return quota;
 }
+
+/** Automatic pulls when the app comes back to the screen are at most this often. */
+const RETURN_GAP_MS = 3 * 60 * 1000;
 
 /** Pulls on start, whenever the app comes back to the screen, and every 10 minutes while open. */
 export function startAutoHealth() {
   if (!isNative) return;
+  let last = Date.now();
   void pullHealth();
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void pullHealth(); });
-  setInterval(() => void pullHealth(), 10 * 60 * 1000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || Date.now() - last < RETURN_GAP_MS) return;
+    last = Date.now();
+    void pullHealth();
+  });
+  setInterval(() => { last = Date.now(); void pullHealth(); }, 10 * 60 * 1000);
 }
 
 export const openHealthSettings = () => Health.openHealthConnectSettings();

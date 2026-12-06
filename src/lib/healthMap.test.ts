@@ -91,3 +91,21 @@ describe("workout records", () => {
     expect(w).toMatchObject({ id: "wo-abc", kind: "workout", date: "2026-11-12", type: "walking", start: "18:05", end: "18:30", durationMin: 25, distanceKm: 2.14, avgHr: 102, maxHr: 110 });
   });
 });
+
+describe("splitByDay / isQuotaError", () => {
+  it("puts each record on the local day it starts and drops days outside", async () => {
+    const { splitByDay } = await import("./healthMap");
+    const at = (y: number, m: number, d: number, h: number) => new Date(y, m, d, h).toISOString();
+    const recs = [{ startDate: at(2026, 11, 1, 23) }, { startDate: at(2026, 11, 2, 0) }, { startDate: at(2026, 10, 30, 12) }];
+    const by = splitByDay(recs, ["2026-12-01", "2026-12-02"]);
+    expect(by.get("2026-12-01")).toHaveLength(1);
+    expect(by.get("2026-12-02")).toHaveLength(1);
+    expect([...by.keys()]).toEqual(["2026-12-01", "2026-12-02"]);
+  });
+  it("recognises Health Connect's quota refusal", async () => {
+    const { isQuotaError } = await import("./healthMap");
+    expect(isQuotaError(new Error("android.health.connect.HealthConnectException: API call quota exceeded, availableQuota: 0.3 requested: 1"))).toBe(true);
+    expect(isQuotaError(new Error("Rate limited request quota has been exceeded"))).toBe(true);
+    expect(isQuotaError(new Error("SecurityException: permission denied"))).toBe(false);
+  });
+});
