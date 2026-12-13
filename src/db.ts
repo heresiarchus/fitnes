@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo } from "react";
 import { DEFAULT_GOALS } from "./lib/goals";
 import { DEFAULT_HABITS, migrateHabits } from "./lib/habits";
+import { shareAllDiary } from "./lib/diaryShare";
 import type { DayEntry, DaysMap, Item, Settings, SheetsConfig, SyncConfig } from "./lib/types";
 import { connectionRecords, type Secret, stampLegacy } from "./cloud/plan";
 
@@ -229,9 +230,11 @@ export function useHealthState(): HealthState | null | undefined {
  * One-time data fixes, each run once per device.
  * pace-auto-1: walking pace used to be set to "light" automatically for watch walks;
  * it carried no information, so it is cleared everywhere (the user sets it by hand when it matters).
+ * diary-share-1: diary entries go to Claude by default now; earlier ones are switched on once.
  */
 export async function runMigrations() {
   const done = ((await db.meta.get("migrations"))?.value as string[] | undefined) ?? [];
+  const mark = async (name: string) => { done.push(name); await db.meta.put({ key: "migrations", value: [...done] }); };
   if (!done.includes("pace-auto-1")) {
     const now = new Date().toISOString();
     const fix = (await db.days.toArray()).filter((d) => !d.deleted && d.walkIntensity === "light").map((d) => {
@@ -239,6 +242,10 @@ export async function runMigrations() {
       return { ...rest, updatedAt: now };
     });
     if (fix.length) await saveDays(fix);
-    await db.meta.put({ key: "migrations", value: [...done, "pace-auto-1"] });
+    await mark("pace-auto-1");
+  }
+  if (!done.includes("diary-share-1")) {
+    await saveItems(shareAllDiary(await db.items.where("kind").equals("diary").toArray()));
+    await mark("diary-share-1");
   }
 }

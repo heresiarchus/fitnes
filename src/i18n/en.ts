@@ -357,7 +357,7 @@ export const en: Record<MessageKey, string> = {
   "nav.diary": "Diary",
   "nav.more": "More",
   "diary.title": "Diary",
-  "diary.help": "What happened or went well, and how you felt. Only you see an entry until you turn on “Show to Claude” for it.",
+  "diary.help": "What happened or went well, and how you felt. Entries are shown to Claude; untick “Show to Claude” on any you want to keep to yourself.",
   "diary.event": "What happened or went well",
   "diary.feeling": "How I felt",
   "diary.tag": "Topic (optional)",
