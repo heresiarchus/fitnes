@@ -10,7 +10,8 @@ export function DiaryAdd({ date, compact = false, initial = "" }: { date: string
   const { t } = useI18n();
   const [text, setText] = useState(initial);
   const [rating, setRating] = useState(7);
-  const [share, setShare] = useState(false);
+  // Entries go to Claude unless switched off for one.
+  const [share, setShare] = useState(true);
   const [done, setDone] = useState(false);
 
   async function add() {
@@ -18,7 +19,7 @@ export function DiaryAdd({ date, compact = false, initial = "" }: { date: string
     if (!event) return;
     const now = new Date().toISOString();
     await saveItem({ id: newId("diary"), kind: "diary", date, event, rating, share, createdAt: now, updatedAt: now });
-    setText(""); setRating(7); setDone(true);
+    setText(""); setRating(7); setShare(true); setDone(true);
     setTimeout(() => setDone(false), 2000);
   }
 

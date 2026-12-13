@@ -135,7 +135,7 @@ function DayForm({ date, today, entry, days, settings, onDate }: FormProps) {
       const id = "dd-" + date;
       const existing = diary?.find((x) => x.id === id);
       if (data.positive) {
-        if (existing?.event !== data.positive) await saveItem({ id, kind: "diary", date, event: data.positive, share: existing?.share ?? false, createdAt: existing?.createdAt ?? new Date().toISOString(), updatedAt: "" });
+        if (existing?.event !== data.positive) await saveItem({ id, kind: "diary", date, event: data.positive, share: existing?.share ?? true, createdAt: existing?.createdAt ?? new Date().toISOString(), updatedAt: "" });
       } else if (existing) await deleteItem(existing);
       setSavedAt(new Date().toTimeString().slice(0, 5));
       setSaveErr("");
