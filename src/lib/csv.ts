@@ -1,4 +1,5 @@
 import type { TFn } from "../i18n";
+import { sickBpReadings, sickBpsText, tempReadings, tempsText } from "./illness";
 import type { DayEntry } from "./types";
 import { BP_SLOTS, PAIN_AREAS } from "./types";
 
@@ -12,7 +13,7 @@ export const CSV_COLUMNS = [
   "date", "weight", "weight_cond", "steps", "walk_min", "walk_intensity", "cardio_min", "cardio_what",
   "strength", ...PAIN_AREAS.map((a) => "pain_" + a), ...BP_SLOTS.map((s) => "bp_" + s), "flags", "note",
   "weight_time", "day_type", "partner_here", "night_episode", "energy_am", "energy_pm", "habits", "feel", "positive",
-  "ill", "temp", "temp_time", "sick_bp", "symptoms", "symptoms_other",
+  "ill", "temps", "sick_bp", "symptoms", "symptoms_other",
 ];
 
 export function daysToCsv(days: DayEntry[], t: TFn): string {
@@ -30,8 +31,7 @@ export function daysToCsv(days: DayEntry[], t: TFn): string {
     d.energyAm, d.energyPm,
     (d.habitLog ?? []).map((m) => m.habitId + "=" + m.status + (m.reasonIfNo ? " (" + m.reasonIfNo + ")" : "")).join("; "),
     d.feel, d.positive,
-    d.ill == null ? "" : d.ill ? "yes" : "no", d.temp, d.tempTime,
-    d.sickBp ? (d.sickBp.sys ?? "") + "/" + (d.sickBp.dia ?? "") + (d.sickBp.pulse != null ? " p" + d.sickBp.pulse : "") + (d.sickBp.time ? " " + d.sickBp.time : "") : "",
+    d.ill == null ? "" : d.ill ? "yes" : "no", tempsText(tempReadings(d)), sickBpsText(sickBpReadings(d)),
     (d.symptoms ?? []).join(" "), d.symptomsOther,
   ]);
   // BOM so Excel opens UTF-8 (Cyrillic) correctly.

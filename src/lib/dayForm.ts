@@ -1,12 +1,15 @@
 import { num } from "./format";
 import { movementDetail, statusFromValue } from "./habits";
 import { addDays, iso, parseIso } from "./date";
-import type { BpSlot, DayEntry, DaysMap, DayType, Flag, Habit, HabitMark, HabitStatus, PainArea, SourceKey, StrengthItem, Symptom, WalkIntensity, WeightCond } from "./types";
+import { byTime, sickBpReadings, tempReadings } from "./illness";
+import type { BpEpisode, BpSlot, DayEntry, DaysMap, DayType, Flag, Habit, HabitMark, HabitStatus, PainArea, SourceKey, StrengthItem, Symptom, TempReading, WalkIntensity, WeightCond } from "./types";
 import { BP_SLOTS, EXERCISES, FLAGS, PAIN_AREAS, SYMPTOMS } from "./types";
 
 export interface SetRow { sets: string; reps: string; kg: string }
 export interface CustomRow extends SetRow { key: number; name: string }
 export interface BpRow { sys: string; dia: string; pulse: string }
+export interface TempRow { value: string; time: string }
+export interface SickBpRow extends BpRow { time: string }
 export interface HabitRow { status: HabitStatus | ""; detail: string; reason: string; extra: Record<string, string>; value: string }
 const yn = (v: boolean | undefined): "" | "yes" | "no" => (v == null ? "" : v ? "yes" : "no");
 
@@ -47,9 +50,14 @@ export interface DayFormState {
   ill: boolean;
   /** Store `ill` even when off: it was on for this day or carried over, so switching it off must stick. */
   illSet: boolean;
-  temp: string;
-  tempTime: string;
-  sickBp: BpRow & { time: string };
+  /** Temperature readings already added, in time order. */
+  temps: TempRow[];
+  /** The temperature reading being typed; saved along with the list, so a missed "Add" loses nothing. */
+  tempNew: TempRow;
+  /** Pressure readings already added while ill, in time order. */
+  sickBps: SickBpRow[];
+  /** The pressure reading being typed; saved like `tempNew`. */
+  bpNew: SickBpRow;
   symptoms: Symptom[];
   symptomsOther: string;
   /** "Pain or warning signs" is ticked; its block is shown. */
@@ -82,6 +90,20 @@ export function carriedOver(days: DaysMap, date: string): { ill: boolean; painOn
 
 const s = (v: number | null | undefined) => (v == null ? "" : String(v));
 const emptySet = (): SetRow => ({ sets: "", reps: "", kg: "" });
+export const emptyTemp = (): TempRow => ({ value: "", time: "" });
+export const emptySickBp = (): SickBpRow => ({ sys: "", dia: "", pulse: "", time: "" });
+
+/** A typed temperature as a reading, or null when it isn't one (30–45 °C), rounded to 0.1. */
+export function tempOf(r: TempRow): TempReading | null {
+  const v = num(r.value);
+  return v != null && v >= 30 && v <= 45 ? { time: r.time, value: Math.round(v * 10) / 10 } : null;
+}
+
+/** A typed pressure reading, or null when none of its numbers is given. */
+export function sickBpOf(r: SickBpRow): BpEpisode | null {
+  const sys = num(r.sys), dia = num(r.dia), pulse = num(r.pulse);
+  return sys != null || dia != null || pulse != null ? { time: r.time, sys, dia, pulse } : null;
+}
 
 export function toFormState(d: DayEntry | undefined, _defaultWalk: WalkIntensity, prevWeight: number | null = null, habits: Habit[] = [],
   carry: { ill: boolean; painOn: boolean } = { ill: false, painOn: false }): DayFormState {
@@ -134,9 +156,10 @@ export function toFormState(d: DayEntry | undefined, _defaultWalk: WalkIntensity
     note: d?.note ?? "",
     ill: d?.ill ?? carry.ill,
     illSet: d?.ill !== undefined || carry.ill,
-    temp: s(d?.temp),
-    tempTime: d?.tempTime ?? "",
-    sickBp: { sys: s(d?.sickBp?.sys), dia: s(d?.sickBp?.dia), pulse: s(d?.sickBp?.pulse), time: d?.sickBp?.time ?? "" },
+    temps: tempReadings(d).map((r) => ({ value: s(r.value), time: r.time })),
+    tempNew: emptyTemp(),
+    sickBps: sickBpReadings(d).map((r) => ({ sys: s(r.sys), dia: s(r.dia), pulse: s(r.pulse), time: r.time })),
+    bpNew: emptySickBp(),
     symptoms: SYMPTOMS.filter((x) => d?.symptoms?.includes(x)),
     symptomsOther: d?.symptomsOther ?? "",
     painOn: d?.painOn ?? (hasPainData(d) || carry.painOn),
@@ -214,13 +237,11 @@ export function fromFormState(date: string, f: DayFormState, now = new Date(), o
   else if (f.painSet) out.painOn = false;
   if (f.ill) {
     out.ill = true;
-    const temp = num(f.temp);
-    if (temp != null && temp >= 30 && temp <= 45) {
-      out.temp = Math.round(temp * 10) / 10;
-      if (f.tempTime) out.tempTime = f.tempTime;
-    }
-    const sys = num(f.sickBp.sys), dia = num(f.sickBp.dia), pulse = num(f.sickBp.pulse);
-    if (sys != null || dia != null || pulse != null) out.sickBp = { time: f.sickBp.time, sys, dia, pulse };
+    // The reading still being typed counts too.
+    const temps = [...f.temps, f.tempNew].map(tempOf).filter((r): r is TempReading => r != null).sort(byTime);
+    if (temps.length) out.temps = temps;
+    const bps = [...f.sickBps, f.bpNew].map(sickBpOf).filter((r): r is BpEpisode => r != null).sort(byTime);
+    if (bps.length) out.sickBps = bps;
     if (f.symptoms.length) out.symptoms = SYMPTOMS.filter((x) => f.symptoms.includes(x));
     const other = f.symptomsOther.trim();
     if (other) out.symptomsOther = other;

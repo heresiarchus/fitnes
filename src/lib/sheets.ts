@@ -1,4 +1,5 @@
 import { addDays, iso } from "./date";
+import { sickBpReadings, sickBpsText, tempReadings, tempsText } from "./illness";
 import type { DayEntry, DiaryItem, Habit, Item, MonthItem, TaskItem, WorkoutItem } from "./types";
 import { BP_SLOTS } from "./types";
 
@@ -8,6 +9,8 @@ export interface SheetsPayload { format: "fitnes-sheets"; version: 1; sentAt: st
 
 const yn = (v: boolean | undefined): Cell => (v == null ? "" : v ? "yes" : "no");
 const c = (v: string | number | null | undefined): Cell => (v == null ? "" : v);
+/** The day's highest temperature, or undefined without readings. */
+const tempMax = (d: DayEntry) => { const t = tempReadings(d); return t.length ? Math.max(...t.map((r) => r.value)) : undefined; };
 
 /** Builds a table; columns named in `text` are marked so the sheet keeps them as text. */
 function table(header: string[], text: string[], rows: Cell[][]): SheetTable {
@@ -36,12 +39,13 @@ export function buildSheets(days: DayEntry[], items: Item[], habits: Habit[], no
     c(d.pain?.foot), c(d.pain?.back), c(d.pain?.shoulder), (d.flags ?? []).join(" "), c(d.feel), sharedPositive.has(d.date) ? c(d.positive) : "", c(d.note),
     c(d.dayType), yn(d.partnerHere), yn(d.nightEpisode), c(d.episodeNote), c(d.energyAm), c(d.energyPm), d.noWeight ? "yes" : "", d.updatedAt,
     c(d.sleepMin), c(d.sleepStart), c(d.sleepEnd), c(d.restingHr), c(d.napMin),
-    yn(d.ill), c(d.temp), c(d.tempTime), c(d.sickBp?.sys), c(d.sickBp?.dia), c(d.sickBp?.pulse), c(d.sickBp?.time),
+    yn(d.ill), c(tempMax(d)), tempsText(tempReadings(d)), sickBpsText(sickBpReadings(d)),
     (d.symptoms ?? []).join(" "), c(d.symptomsOther), yn(d.painOn),
   ]);
 
   const strength: Cell[][] = [];
   const bp: Cell[][] = [];
+  const temps: Cell[][] = [];
   const habitRows: Cell[][] = [];
   const extraKeys = [...new Set(habits.flatMap((h) => (h.fields ?? []).map((f) => f.key)))];
   for (const d of live) {
@@ -51,6 +55,8 @@ export function buildSheets(days: DayEntry[], items: Item[], habits: Habit[], no
       if (v) bp.push([d.date, slot, "", c(v.sys), c(v.dia), c(v.pulse), ""]);
     }
     for (const v of d.bpEpisodes ?? []) bp.push([d.date, "", v.time, c(v.sys), c(v.dia), c(v.pulse), "yes"]);
+    for (const v of sickBpReadings(d)) bp.push([d.date, "ill", v.time, c(v.sys), c(v.dia), c(v.pulse), ""]);
+    for (const r of tempReadings(d)) temps.push([d.date, r.time, r.value]);
     for (const m of d.habitLog ?? []) {
       const unit = habits.find((h) => h.id === m.habitId)?.measure?.unit;
       habitRows.push([d.date, m.habitId, m.status, c(m.detail), c(m.reasonIfNo), ...extraKeys.map((k) => c(m.extra?.[k])), c(m.value), c(unit)]);
@@ -65,9 +71,9 @@ export function buildSheets(days: DayEntry[], items: Item[], habits: Habit[], no
     "painFoot", "painBack", "painShoulder", "flags", "feel", "positive", "note",
     "dayType", "partnerHere", "nightEpisode", "episodeNote", "energyAm", "energyPm", "noWeight", "updatedAt",
     "sleepMin", "sleepStart", "sleepEnd", "restingHr", "napMin",
-    "ill", "temp", "tempTime", "sickSys", "sickDia", "sickPulse", "sickBpTime", "symptoms", "symptomsOther", "painOn"];
+    "ill", "tempMax", "temps", "sickBp", "symptoms", "symptomsOther", "painOn"];
   const dayText = ["date", "weightTime", "cardioWhat", "flags", "positive", "note", "episodeNote", "updatedAt", "sleepStart", "sleepEnd",
-    "tempTime", "sickBpTime", "symptoms", "symptomsOther"];
+    "temps", "sickBp", "symptoms", "symptomsOther"];
   const counts = new Map<string, number>();
   for (const e of diary) counts.set(e.date, (counts.get(e.date) ?? 0) + 1);
 
@@ -87,6 +93,7 @@ export function buildSheets(days: DayEntry[], items: Item[], habits: Habit[], no
         live.filter((d) => d.weight != null).map((d) => [d.date, d.weight!, c(d.weightCond), c(d.weightTime), c(d.weightOrigin)])),
       "Силова": table(["date", "exercise", "sets", "reps", "kg"], ["date", "exercise"], strength),
       "Тиск": table(["date", "slot", "time", "sys", "dia", "pulse", "episode"], ["date", "time"], bp),
+      "Температура": table(["date", "time", "temp"], ["date", "time"], temps),
       "Звички": table(["date", "habitId", "status", "detail", "reasonIfNo", ...extraKeys, "value", "unit"], ["date", "detail", "reasonIfNo", ...extraKeys, "unit"], habitRows),
       "Довідник звичок": table(["id", "title", "minVersion", "enabled", "activeFrom", "activeTo"], ["id", "title", "minVersion", "activeFrom", "activeTo"],
         habits.map((h) => [h.id, h.title, h.minVersion, h.enabled ? "yes" : "no", c(h.activeFrom), c(h.activeTo)])),
