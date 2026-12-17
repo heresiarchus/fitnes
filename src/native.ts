@@ -86,11 +86,11 @@ export async function askNotifications(): Promise<boolean> {
  * Rescheduling on every start and save lets today's reminder disappear once
  * the thing it asks for has been logged.
  */
-export async function syncReminders(settings: Settings, days: DaysMap, t: TFn) {
+export async function syncReminders(settings: Settings, days: DaysMap, t: TFn, diary?: ReadonlySet<string>) {
   if (!isNative) return;
   try {
     const evening = eveningDay(settings, new Date()) ?? iso(new Date());
-    const done = eveningMissing(settings, days[evening], evening).length === 0;
+    const done = eveningMissing(settings, days[evening], evening, diary).length === 0;
     const native = nativeReminders();
     // Clear delivered reminders that are no longer true (the data has been logged).
     const delivered = await LocalNotifications.getDeliveredNotifications();
@@ -101,11 +101,11 @@ export async function syncReminders(settings: Settings, days: DaysMap, t: TFn) {
     const pending = await LocalNotifications.getPending();
     if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
     // Evening repeats are many, so plan only the next couple of evenings; the app replans on every open.
-    const plan: PlannedReminder[] = planReminders(settings, days, new Date(), 2);
+    const plan: PlannedReminder[] = planReminders(settings, days, new Date(), 2, diary);
     const text = (p: PlannedReminder) => {
       // The text names what the evening still lacks, as of planning time.
-      const miss = eveningMissing(settings, days[p.date], p.date);
-      const names = miss.map((m) => (m.kind === "habit" ? m.habit.title : t(m.kind === "weight" ? "day.left.weight" : m.kind === "feel" ? "day.left.feel" : "day.left.bp")));
+      const miss = eveningMissing(settings, days[p.date], p.date, diary);
+      const names = miss.map((m) => (m.kind === "habit" ? m.habit.title : t(`day.left.${m.kind}`)));
       return { title: t("remind.missing.title"), body: names.length ? t("remind.missing.body", { list: names.join(", ") }) : t("remind.missing.generic") };
     };
     if (native) {

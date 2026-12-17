@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { saveDay } from "../db";
+import { db, saveDay, useItems } from "../db";
 import { getSnooze, setSnooze as putSnooze } from "../lib/snooze";
 import { reminderDueClosed } from "../native";
-import { useI18n } from "../i18n";
+import { type MessageKey, useI18n } from "../i18n";
 import { ddmm, iso } from "../lib/date";
 import { dueItems, type DueItem } from "../lib/due";
 import { fmtKg, num } from "../lib/format";
 import { withMark } from "../lib/habits";
 import { previousBp, previousWeight } from "../lib/stats";
-import type { DayEntry, DaysMap, Habit, Settings } from "../lib/types";
+import type { DayEntry, DaysMap, DayType, Habit, Settings } from "../lib/types";
+import { DAY_TYPES } from "../lib/types";
+import { DiaryAdd } from "./Diary";
 import { Card, Icon } from "./Card";
 import { HabitMarker } from "./HabitMarker";
 import { type HabitRow, markFromRow, rowFromMark } from "../lib/dayForm";
@@ -38,7 +40,9 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", tick); window.removeEventListener("fitnes:snooze", tick); };
   }, []);
 
-  const due = dueItems(settings, days, now);
+  const diaryItems = useItems("diary");
+  const diary = diaryItems ? new Set(diaryItems.map((d) => d.date)) : undefined;
+  const due = dueItems(settings, days, now, diary);
   const today = due?.date ?? iso(now);
   const items = due?.items ?? [];
   const day: DayEntry = days[today] ?? { date: today, updatedAt: "" };
@@ -55,7 +59,11 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
   const onForm = useLocation().pathname === "/log";
 
   if (!visible || onForm) return null;
-  const save = (patch: Partial<DayEntry>) => saveDay({ ...day, ...patch, updatedAt: new Date().toISOString() });
+  // Taps can come faster than the screen refreshes: build on what is stored right now.
+  const save = async (patch: Partial<DayEntry>) => {
+    const cur = await db.days.get(today);
+    await saveDay({ ...(cur && !cur.deleted ? cur : { date: today }), ...patch, updatedAt: new Date().toISOString() });
+  };
   const later = () => {
     const until = Date.now() + SNOOZE_MIN * 60 * 1000;
     putSnooze(until);
@@ -83,6 +91,39 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
         <Card key="f" icon="moon" title={t("form.feel")}>
           <ChipScale value="" onChange={(v) => v && void save({ feel: Number(v) })} values={[1, 2, 3, 4, 5]} label={t("form.feel")} clearable={false} />
           <div className="scale-ends"><span>{t("form.feel.1")}</span><span>{t("form.feel.5")}</span></div>
+        </Card>
+      );
+    }
+    if (it.kind === "context") {
+      const scale = (k: "energyAm" | "energyPm") => (
+        <div className="field"><span>{t(k === "energyAm" ? "ctx.energyAm" : "ctx.energyPm")}</span>
+          <ChipScale value={day[k] == null ? "" : String(day[k])} onChange={(v) => v && void save({ [k]: Number(v) })} values={[1, 2, 3, 4, 5]} label={t(k === "energyAm" ? "ctx.energyAm" : "ctx.energyPm")} clearable={false} />
+        </div>
+      );
+      return (
+        <Card key="ctx" icon="moon" title={t("ctx.title")}>
+          {scale("energyAm")}
+          {scale("energyPm")}
+          <label className="field"><span>{t("ctx.dayType")}</span>
+            <select value={day.dayType ?? ""} onChange={(e) => e.target.value && void save({ dayType: e.target.value as DayType })}>
+              <option value="">{t("ctx.dayType.none")}</option>
+              {DAY_TYPES.map((k) => <option key={k} value={k}>{t(`ctx.dayType.${k}` as MessageKey)}</option>)}
+            </select>
+          </label>
+          <div className="field"><span>{t("ctx.partner")}</span>
+            <div className="seg full" role="radiogroup" aria-label={t("ctx.partner")}>
+              {([true, false] as const).map((v) => (
+                <button key={String(v)} type="button" role="radio" aria-checked={day.partnerHere === v} className={day.partnerHere === v ? "on" : ""} onClick={() => void save({ partnerHere: v })}>{t(v ? "ctx.yes" : "ctx.no")}</button>
+              ))}
+            </div>
+          </div>
+        </Card>
+      );
+    }
+    if (it.kind === "diary") {
+      return (
+        <Card key="diary" icon="diary" title={t("diary.title")}>
+          <DiaryAdd date={today} compact />
         </Card>
       );
     }

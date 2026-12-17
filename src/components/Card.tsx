@@ -18,6 +18,8 @@ const ICONS = {
   task: "M9 11l3 3 8-8M20 12v7H4V5h11",
   edit: "M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4",
   user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
+  ill: "M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0zM12 10v7",
+  pain: "M12 3l10 18H2zM12 10v5M12 18h.01",
 } as const;
 export type IconName = keyof typeof ICONS;
 

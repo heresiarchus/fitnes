@@ -36,6 +36,8 @@ export function buildSheets(days: DayEntry[], items: Item[], habits: Habit[], no
     c(d.pain?.foot), c(d.pain?.back), c(d.pain?.shoulder), (d.flags ?? []).join(" "), c(d.feel), sharedPositive.has(d.date) ? c(d.positive) : "", c(d.note),
     c(d.dayType), yn(d.partnerHere), yn(d.nightEpisode), c(d.episodeNote), c(d.energyAm), c(d.energyPm), d.noWeight ? "yes" : "", d.updatedAt,
     c(d.sleepMin), c(d.sleepStart), c(d.sleepEnd), c(d.restingHr), c(d.napMin),
+    yn(d.ill), c(d.temp), c(d.tempTime), c(d.sickBp?.sys), c(d.sickBp?.dia), c(d.sickBp?.pulse), c(d.sickBp?.time),
+    (d.symptoms ?? []).join(" "), c(d.symptomsOther), yn(d.painOn),
   ]);
 
   const strength: Cell[][] = [];
@@ -62,8 +64,10 @@ export function buildSheets(days: DayEntry[], items: Item[], habits: Habit[], no
   const dayHeader = ["date", "weight", "weightCond", "weightTime", "steps", "walkMin", "walkIntensity", "cardioMin", "cardioWhat",
     "painFoot", "painBack", "painShoulder", "flags", "feel", "positive", "note",
     "dayType", "partnerHere", "nightEpisode", "episodeNote", "energyAm", "energyPm", "noWeight", "updatedAt",
-    "sleepMin", "sleepStart", "sleepEnd", "restingHr", "napMin"];
-  const dayText = ["date", "weightTime", "cardioWhat", "flags", "positive", "note", "episodeNote", "updatedAt", "sleepStart", "sleepEnd"];
+    "sleepMin", "sleepStart", "sleepEnd", "restingHr", "napMin",
+    "ill", "temp", "tempTime", "sickSys", "sickDia", "sickPulse", "sickBpTime", "symptoms", "symptomsOther", "painOn"];
+  const dayText = ["date", "weightTime", "cardioWhat", "flags", "positive", "note", "episodeNote", "updatedAt", "sleepStart", "sleepEnd",
+    "tempTime", "sickBpTime", "symptoms", "symptomsOther"];
   const counts = new Map<string, number>();
   for (const e of diary) counts.set(e.date, (counts.get(e.date) ?? 0) + 1);
 

@@ -4,7 +4,7 @@ import { applyLook } from "./look";
 import { HashRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { PwaPrompt } from "./components/PwaPrompt";
 import { DueScreen } from "./components/DueScreen";
-import { useDays, useSettings } from "./db";
+import { useDays, useItems, useSettings } from "./db";
 import { I18nProvider, type MessageKey, useI18n } from "./i18n";
 import { DayLog } from "./pages/DayLog";
 import { Overview } from "./pages/Overview";
@@ -69,13 +69,17 @@ function Shell() {
     if (isNative) void askNotifications().then(setNotifOk);
   }, [navigate]);
 
+  // Dates with a diary entry: the evening check asks for one.
+  const diaryItems = useItems("diary");
+  const diaryKey = diaryItems ? [...new Set(diaryItems.map((d) => d.date))].sort().join(",") : null;
+
   // Keep the widget and the reminder schedule in step with the data.
   useEffect(() => {
-    if (!days) return;
+    if (!days || diaryKey == null) return;
     void updateWidget(days, t, lang, settings);
-    void syncReminders(settings, days, t);
+    void syncReminders(settings, days, t, new Set(diaryKey ? diaryKey.split(",") : []));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [days, settings.reminders, settings.habits, settings.goals, lang, notifOk, snoozed]);
+  }, [days, diaryKey, settings.reminders, settings.habits, settings.goals, lang, notifOk, snoozed]);
 
   return (
     <>

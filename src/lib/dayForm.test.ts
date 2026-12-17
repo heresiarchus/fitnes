@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromFormState, missingRequired, toFormState } from "./dayForm";
+import { carriedOver, fromFormState, missingRequired, toFormState } from "./dayForm";
 import { DEFAULT_HABITS } from "./habits";
 import type { DayEntry } from "./types";
 
@@ -18,6 +18,7 @@ describe("day form conversion", () => {
     f.ex.bridge = { sets: "2", reps: "", kg: "5" }; // no reps → skipped
     f.custom = [{ key: 1, name: " Планка ", sets: "1", reps: "3", kg: "" }, { key: 2, name: "", sets: "1", reps: "5", kg: "" }];
     f.pain.back = "14";
+    f.painOn = true;
     f.flags = ["foot", "chest"];
     const d = fromFormState("2026-11-10", f, now)!;
     expect(d.weight).toBe(136.2);
@@ -32,12 +33,14 @@ describe("day form conversion", () => {
     const f = toFormState(undefined, "light", 130.5);
     expect(f.weight).toBe("130.5");
     expect(f.weightChoice).toBe("pending");
-    expect(missingRequired(f)).toEqual(["weight", "feeling"]);
+    expect(missingRequired(f)).toEqual(["weight", "feeling", "energy", "dayType", "partner"]);
+    expect(missingRequired(f, false, false)).toContain("diary");
     f.steps = "100";
     expect(fromFormState("2026-11-11", f, now)?.weight).toBeUndefined();
     f.weightChoice = "yes";
     f.feel = "4";
     f.positive = " прогулявся ";
+    f.energyAm = "3"; f.energyPm = "4"; f.dayType = "normal"; f.partnerHere = "no";
     expect(missingRequired(f)).toEqual([]);
     const saved = fromFormState("2026-11-11", f, now)!;
     expect(saved.weight).toBe(130.5);
@@ -55,7 +58,8 @@ describe("day form conversion", () => {
       date: "2026-11-11", updatedAt: now.toISOString(), weight: 135.5, weightCond: "other", steps: 8000,
       walkMin: 30, walkIntensity: "moderate", cardioMin: 20, cardioWhat: "басейн",
       strength: [{ id: "press", sets: 2, reps: 12, kg: 7.5 }, { name: "Планка", sets: 1, reps: 3 }],
-      bp: { m1: { sys: 130, dia: 85, pulse: 70 } }, pain: { foot: 3 }, flags: ["dizzy"], note: "добре",
+      bp: { m1: { sys: 130, dia: 85, pulse: 70 } }, pain: { foot: 3 }, flags: ["dizzy"], note: "добре", painOn: true,
+      ill: true, temp: 37.8, tempTime: "19:40", sickBp: { time: "19:45", sys: 135, dia: 88, pulse: 92 }, symptoms: ["cough", "weak"], symptomsOther: "печуть очі",
     };
     expect(fromFormState(entry.date, toFormState(entry, "light"), now)).toEqual(entry);
   });
@@ -68,7 +72,7 @@ describe("habits and context in the day form", () => {
     const keep: DayEntry = { date: "2026-11-11", updatedAt: "x", bpEpisodes: [{ time: "03:10", sys: 150, dia: 95, pulse: 110 }], habitLog: [{ habitId: "old", status: "done" }] };
     const f = toFormState(keep, "light", null, habits);
     f.habits.eat_before_pc = { status: "no", detail: "", reason: " пізно прийшов ", extra: { what: "інше", atPc: "" }, value: "" };
-    f.dayType = "duty"; f.partnerHere = "no"; f.nightEpisode = "yes"; f.episodeNote = "о третій"; f.energyAm = "2"; f.energyPm = "9";
+    f.painOn = true; f.dayType = "duty"; f.partnerHere = "no"; f.nightEpisode = "yes"; f.episodeNote = "о третій"; f.energyAm = "2"; f.energyPm = "9";
     const d = fromFormState("2026-11-11", f, now, { habits, keep, labels })!;
     expect(d.habitLog).toEqual([{ habitId: "eat_before_pc", status: "no", reasonIfNo: "пізно прийшов", extra: { what: "інше" } }, { habitId: "old", status: "done" }]);
     expect(d).toMatchObject({ dayType: "duty", partnerHere: false, nightEpisode: true, episodeNote: "о третій", energyAm: 2, bpEpisodes: keep.bpEpisodes });
@@ -98,6 +102,48 @@ describe("saving the form never erases pulled data", () => {
   });
   it("treats a watch weight as answered", () => {
     const f = toFormState(undefined, "light");
-    expect(missingRequired(f, true)).toEqual(["feeling"]);
+    expect(missingRequired(f, true)).toEqual(["feeling", "energy", "dayType", "partner"]);
+  });
+});
+
+describe("illness and pain blocks", () => {
+  const day = (date: string, x: Partial<DayEntry> = {}): DayEntry => ({ date, updatedAt: "x", ...x });
+  it("carry over to the next days until switched off", () => {
+    const days = { "2026-12-10": day("2026-12-10", { ill: true, painOn: true }), "2026-12-11": day("2026-12-11", { steps: 5000 }) };
+    expect(carriedOver(days, "2026-12-12")).toEqual({ ill: true, painOn: true });
+    const off = { ...days, "2026-12-12": day("2026-12-12", { ill: false, painOn: false }) };
+    expect(carriedOver(off, "2026-12-13")).toEqual({ ill: false, painOn: false });
+    // Only a week back.
+    expect(carriedOver(days, "2026-12-18")).toEqual({ ill: false, painOn: false });
+  });
+  it("count an older evening with pain written in as the pain block being on", () => {
+    expect(carriedOver({ "2026-12-11": day("2026-12-11", { feel: 3, pain: { foot: 4 } }) }, "2026-12-12").painOn).toBe(true);
+    expect(carriedOver({ "2026-12-11": day("2026-12-11", { feel: 3 }), "2026-12-10": day("2026-12-10", { pain: { foot: 4 } }) }, "2026-12-12").painOn).toBe(false);
+  });
+  it("store the switch-off so it stops carrying over, and drop the block's details", () => {
+    const f = toFormState(undefined, "light", null, [], { ill: true, painOn: true });
+    expect(f.ill && f.painOn).toBe(true);
+    f.ill = false; f.painOn = false; f.temp = "38"; f.pain.foot = "5";
+    const d = fromFormState("2026-12-12", f, now)!;
+    expect(d).toMatchObject({ ill: false, painOn: false });
+    expect(d.temp).toBeUndefined();
+    expect(d.pain).toBeUndefined();
+    // Never ticked: nothing stored.
+    const plain = toFormState(undefined, "light");
+    plain.feel = "4";
+    const p = fromFormState("2026-12-12", plain, now)!;
+    expect("ill" in p || "painOn" in p).toBe(false);
+  });
+  it("keep a temperature within reason, to one decimal", () => {
+    const f = toFormState(undefined, "light");
+    f.ill = true; f.temp = "37,84";
+    expect(fromFormState("2026-12-12", f, now)!.temp).toBe(37.8);
+    f.temp = "3.7";
+    expect(fromFormState("2026-12-12", f, now)!.temp).toBeUndefined();
+  });
+  it("ask a night episode under palpitations", () => {
+    const f = toFormState(day("2026-12-12", { nightEpisode: true, episodeNote: "о 3:00" }), "light");
+    expect(f.painOn).toBe(true);
+    expect(f.flags).toContain("palp");
   });
 });

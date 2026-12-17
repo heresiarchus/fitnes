@@ -1,7 +1,8 @@
 import { num } from "./format";
 import { movementDetail, statusFromValue } from "./habits";
-import type { BpSlot, DayEntry, DayType, Flag, Habit, HabitMark, HabitStatus, PainArea, SourceKey, StrengthItem, WalkIntensity, WeightCond } from "./types";
-import { BP_SLOTS, EXERCISES, FLAGS, PAIN_AREAS } from "./types";
+import { addDays, iso, parseIso } from "./date";
+import type { BpSlot, DayEntry, DaysMap, DayType, Flag, Habit, HabitMark, HabitStatus, PainArea, SourceKey, StrengthItem, Symptom, WalkIntensity, WeightCond } from "./types";
+import { BP_SLOTS, EXERCISES, FLAGS, PAIN_AREAS, SYMPTOMS } from "./types";
 
 export interface SetRow { sets: string; reps: string; kg: string }
 export interface CustomRow extends SetRow { key: number; name: string }
@@ -42,12 +43,48 @@ export interface DayFormState {
   pain: Record<PainArea, string>;
   flags: Flag[];
   note: string;
+  /** "Illness" is ticked; its block (temperature, pressure, symptoms) is shown. */
+  ill: boolean;
+  /** Store `ill` even when off: it was on for this day or carried over, so switching it off must stick. */
+  illSet: boolean;
+  temp: string;
+  tempTime: string;
+  sickBp: BpRow & { time: string };
+  symptoms: Symptom[];
+  symptomsOther: string;
+  /** "Pain or warning signs" is ticked; its block is shown. */
+  painOn: boolean;
+  painSet: boolean;
+}
+
+/** How far back "ill" and the pain block are looked up for a new day. */
+const CARRY_DAYS = 7;
+
+/** The day has pain above 0, a warning sign or a night episode. */
+export const hasPainData = (d: DayEntry | undefined) =>
+  !!d && (PAIN_AREAS.some((a) => (d.pain?.[a] ?? 0) > 0) || !!d.flags?.length || !!d.nightEpisode);
+
+/**
+ * Whether "ill" and the pain block were on for the latest earlier day (up to a week back) that
+ * says so: ticked once, they stay ticked on the next days until switched off. Days written
+ * before these switches existed count for the pain block when their evening was filled in.
+ */
+export function carriedOver(days: DaysMap, date: string): { ill: boolean; painOn: boolean } {
+  let ill: boolean | undefined, painOn: boolean | undefined;
+  for (let i = 1; i <= CARRY_DAYS && (ill === undefined || painOn === undefined); i++) {
+    const d = days[iso(addDays(parseIso(date), -i))];
+    if (!d || d.deleted) continue;
+    if (ill === undefined && d.ill !== undefined) ill = d.ill;
+    if (painOn === undefined) painOn = d.painOn ?? (hasPainData(d) ? true : d.feel != null ? false : undefined);
+  }
+  return { ill: !!ill, painOn: !!painOn };
 }
 
 const s = (v: number | null | undefined) => (v == null ? "" : String(v));
 const emptySet = (): SetRow => ({ sets: "", reps: "", kg: "" });
 
-export function toFormState(d: DayEntry | undefined, _defaultWalk: WalkIntensity, prevWeight: number | null = null, habits: Habit[] = []): DayFormState {
+export function toFormState(d: DayEntry | undefined, _defaultWalk: WalkIntensity, prevWeight: number | null = null, habits: Habit[] = [],
+  carry: { ill: boolean; painOn: boolean } = { ill: false, painOn: false }): DayFormState {
   const habitRows: Record<string, HabitRow> = {};
   for (const h of habits) {
     const m = d?.habitLog?.find((x) => x.habitId === h.id);
@@ -92,8 +129,18 @@ export function toFormState(d: DayEntry | undefined, _defaultWalk: WalkIntensity
     custom,
     bp,
     pain,
-    flags: (d?.flags ?? []).filter((f) => FLAGS.includes(f)),
+    // A night episode of palpitations is asked under "palpitations", so it ticks that sign.
+    flags: FLAGS.filter((f) => d?.flags?.includes(f) || (f === "palp" && d?.nightEpisode)),
     note: d?.note ?? "",
+    ill: d?.ill ?? carry.ill,
+    illSet: d?.ill !== undefined || carry.ill,
+    temp: s(d?.temp),
+    tempTime: d?.tempTime ?? "",
+    sickBp: { sys: s(d?.sickBp?.sys), dia: s(d?.sickBp?.dia), pulse: s(d?.sickBp?.pulse), time: d?.sickBp?.time ?? "" },
+    symptoms: SYMPTOMS.filter((x) => d?.symptoms?.includes(x)),
+    symptomsOther: d?.symptomsOther ?? "",
+    painOn: d?.painOn ?? (hasPainData(d) || carry.painOn),
+    painSet: d?.painOn !== undefined || hasPainData(d) || carry.painOn,
   };
 }
 
@@ -154,14 +201,30 @@ export function fromFormState(date: string, f: DayFormState, now = new Date(), o
     if (sys != null || dia != null || pulse != null) bp[slot] = { sys, dia, pulse };
   }
   if (Object.keys(bp).length) out.bp = bp;
+  // Pain and warning signs, and the illness details, are kept only while their block is ticked.
   const pain: DayEntry["pain"] = {};
   for (const a of PAIN_AREAS) {
     const v = num(f.pain[a]);
-    if (v != null) pain[a] = Math.max(0, Math.min(10, Math.round(v)));
+    if (v != null && f.painOn) pain[a] = Math.max(0, Math.min(10, Math.round(v)));
   }
   if (Object.keys(pain).length) out.pain = pain;
-  if (f.flags.length) out.flags = FLAGS.filter((x) => f.flags.includes(x));
+  if (f.flags.length && f.painOn) out.flags = FLAGS.filter((x) => f.flags.includes(x));
   else if (f.ok) out.ok = true;
+  if (f.painOn) out.painOn = true;
+  else if (f.painSet) out.painOn = false;
+  if (f.ill) {
+    out.ill = true;
+    const temp = num(f.temp);
+    if (temp != null && temp >= 30 && temp <= 45) {
+      out.temp = Math.round(temp * 10) / 10;
+      if (f.tempTime) out.tempTime = f.tempTime;
+    }
+    const sys = num(f.sickBp.sys), dia = num(f.sickBp.dia), pulse = num(f.sickBp.pulse);
+    if (sys != null || dia != null || pulse != null) out.sickBp = { time: f.sickBp.time, sys, dia, pulse };
+    if (f.symptoms.length) out.symptoms = SYMPTOMS.filter((x) => f.symptoms.includes(x));
+    const other = f.symptomsOther.trim();
+    if (other) out.symptomsOther = other;
+  } else if (f.illSet) out.ill = false;
   const feel = num(f.feel);
   if (feel != null && feel >= 1 && feel <= 5) out.feel = Math.round(feel);
   const positive = f.positive.trim();
@@ -186,7 +249,7 @@ export function fromFormState(date: string, f: DayFormState, now = new Date(), o
   if (watch.has("weight") && k?.weight != null) { copy("weight", "weightCond", "weightTime", "weightOrigin"); delete out.noWeight; }
   if (f.dayType) out.dayType = f.dayType;
   if (f.partnerHere) out.partnerHere = f.partnerHere === "yes";
-  if (f.nightEpisode) {
+  if (f.nightEpisode && f.painOn) {
     out.nightEpisode = f.nightEpisode === "yes";
     const en = f.episodeNote.trim();
     if (out.nightEpisode && en) out.episodeNote = en;
@@ -215,17 +278,21 @@ export function fromFormState(date: string, f: DayFormState, now = new Date(), o
   return meaningful ? out : null;
 }
 
-export type MissingField = "weight" | "feeling";
+export type MissingField = "weight" | "feeling" | "energy" | "dayType" | "partner" | "diary";
 
 /**
- * Required answers that are still missing; each takes one tap to give.
+ * Required answers that are still missing; each takes a tap or two to give.
  * A weight that arrived from the watch counts as answered.
  */
-export function missingRequired(f: DayFormState, weightFromWatch = false): MissingField[] {
+export function missingRequired(f: DayFormState, weightFromWatch = false, hasDiary = true): MissingField[] {
   const out: MissingField[] = [];
   if (f.weightChoice === "pending" && !weightFromWatch) out.push("weight");
   // Answered by the 1–5 rating; older entries answered it with "all good" or a warning sign.
   if (!f.feel && !f.ok && !f.flags.length) out.push("feeling");
+  if (!f.energyAm || !f.energyPm) out.push("energy");
+  if (!f.dayType) out.push("dayType");
+  if (!f.partnerHere) out.push("partner");
+  if (!hasDiary) out.push("diary");
   return out;
 }
 

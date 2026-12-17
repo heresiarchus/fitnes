@@ -31,7 +31,7 @@ const REVIEW_ID = 300;
  * its time every `every` minutes until `until` (which may be after midnight).
  * Evenings that are already complete get nothing. The weekly review fires on Sundays.
  */
-export function planReminders(s: Settings, days: DaysMap, now: Date, daysAhead: number): PlannedReminder[] {
+export function planReminders(s: Settings, days: DaysMap, now: Date, daysAhead: number, diary?: ReadonlySet<string>): PlannedReminder[] {
   const out: PlannedReminder[] = [];
   const ev = s.reminders.evening;
   const start = hm(ev.time), end = hm(ev.until ?? ev.time);
@@ -41,7 +41,7 @@ export function planReminders(s: Settings, days: DaysMap, now: Date, daysAhead: 
     for (let i = -1; i < daysAhead; i++) {
       const day = addDays(now, i);
       const date = iso(day);
-      if (!eveningMissing(s, days[date], date).length) continue;
+      if (!eveningMissing(s, days[date], date, diary).length) continue;
       for (let m = start, rep = 0; m <= stop && rep < 40; m += every, rep++) {
         const at = atMinutes(day, m);
         if (at.getTime() > now.getTime()) out.push({ id: EVENING_ID + (i + 1) * 40 + rep, kind: "evening", at, date, rep });
