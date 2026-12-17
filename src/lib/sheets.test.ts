@@ -37,6 +37,21 @@ describe("buildSheets", () => {
     expect(h.header).toEqual(["date", "habitId", "status", "detail", "reasonIfNo", "kind", "minutes", "what", "atPc", "value", "unit"]);
     expect(h.rows).toEqual([["2026-11-11", "eat_before_pc", "no", "", "пізно", "", "", "", "з упаковки", "", ""]]);
   });
+  it("lists every illness reading: temperatures in their own sheet, pressure with the rest", () => {
+    const sick: DayEntry[] = [
+      { date: "2026-12-12", updatedAt: u, ill: true, temps: [{ time: "08:10", value: 37.2 }, { time: "19:40", value: 38.1 }],
+        sickBps: [{ time: "19:45", sys: 135, dia: 88, pulse: 92 }] },
+      // Older entries kept one reading.
+      { date: "2026-12-11", updatedAt: u, ill: true, temp: 37.5, tempTime: "21:00" },
+    ];
+    const q = buildSheets(sick, [], [], new Date("2026-12-12T12:00:00Z"));
+    expect(q.sheets["Температура"].rows).toEqual([["2026-12-12", "08:10", 37.2], ["2026-12-12", "19:40", 38.1], ["2026-12-11", "21:00", 37.5]]);
+    expect(q.sheets["Тиск"].rows).toEqual([["2026-12-12", "ill", "19:45", 135, 88, 92, ""]]);
+    const t = q.sheets["Дні"];
+    const row = Object.fromEntries(t.header.map((h, i) => [h, t.rows[0][i]]));
+    expect(row).toMatchObject({ ill: "yes", tempMax: 38.1, temps: "08:10 37.2; 19:40 38.1", sickBp: "19:45 135/88 p92" });
+    expect(t.rows[1][t.header.indexOf("tempMax")]).toBe(37.5);
+  });
   it("shares diary text only when allowed, but counts every entry", () => {
     expect(p.sheets["Щоденник"].rows.map((r) => r[2])).toEqual(["можна"]);
     expect(p.sheets["Щоденник-лічильник"].rows).toEqual([["2026-11-11", 2]]);

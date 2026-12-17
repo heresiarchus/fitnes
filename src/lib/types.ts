@@ -78,10 +78,15 @@ export interface DayEntry {
    * the day it was switched off, so it stops carrying over.
    */
   ill?: boolean;
-  /** Body temperature while ill, °C, and when it was taken (HH:MM). */
+  /** Body temperature readings while ill, °C, each with when it was taken (HH:MM), in time order. */
+  temps?: TempReading[];
+  /** Blood pressure readings taken while ill, in time order; kept apart from the morning/evening series. */
+  sickBps?: BpEpisode[];
+  /** @deprecated One reading a day, before readings became lists; only read, see `tempReadings`. */
   temp?: number;
+  /** @deprecated See `temp`. */
   tempTime?: string;
-  /** Blood pressure taken while ill, with its time; kept apart from the morning/evening series. */
+  /** @deprecated See `temp`. */
   sickBp?: BpEpisode;
   symptoms?: Symptom[];
   symptomsOther?: string;
@@ -184,6 +189,7 @@ export const EXERCISES = ["chair", "bridge", "press", "row", "curl", "triceps", 
 export type ExerciseId = (typeof EXERCISES)[number];
 
 export interface BpEpisode { time: string; sys: number | null; dia: number | null; pulse: number | null }
+export interface TempReading { time: string; value: number }
 
 export type Symptom = "runny" | "throat" | "cough" | "headache" | "aches" | "chills" | "weak" | "nausea" | "diarrhea" | "smell";
 export const SYMPTOMS: Symptom[] = ["runny", "throat", "cough", "headache", "aches", "chills", "weak", "nausea", "diarrhea", "smell"];

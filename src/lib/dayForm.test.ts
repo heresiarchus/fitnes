@@ -59,7 +59,8 @@ describe("day form conversion", () => {
       walkMin: 30, walkIntensity: "moderate", cardioMin: 20, cardioWhat: "басейн",
       strength: [{ id: "press", sets: 2, reps: 12, kg: 7.5 }, { name: "Планка", sets: 1, reps: 3 }],
       bp: { m1: { sys: 130, dia: 85, pulse: 70 } }, pain: { foot: 3 }, flags: ["dizzy"], note: "добре", painOn: true,
-      ill: true, temp: 37.8, tempTime: "19:40", sickBp: { time: "19:45", sys: 135, dia: 88, pulse: 92 }, symptoms: ["cough", "weak"], symptomsOther: "печуть очі",
+      ill: true, temps: [{ time: "08:10", value: 37.2 }, { time: "19:40", value: 37.8 }],
+      sickBps: [{ time: "08:15", sys: 128, dia: 80, pulse: null }, { time: "19:45", sys: 135, dia: 88, pulse: 92 }], symptoms: ["cough", "weak"], symptomsOther: "печуть очі",
     };
     expect(fromFormState(entry.date, toFormState(entry, "light"), now)).toEqual(entry);
   });
@@ -123,10 +124,10 @@ describe("illness and pain blocks", () => {
   it("store the switch-off so it stops carrying over, and drop the block's details", () => {
     const f = toFormState(undefined, "light", null, [], { ill: true, painOn: true });
     expect(f.ill && f.painOn).toBe(true);
-    f.ill = false; f.painOn = false; f.temp = "38"; f.pain.foot = "5";
+    f.ill = false; f.painOn = false; f.tempNew.value = "38"; f.temps = [{ value: "37.5", time: "08:00" }]; f.pain.foot = "5";
     const d = fromFormState("2026-12-12", f, now)!;
     expect(d).toMatchObject({ ill: false, painOn: false });
-    expect(d.temp).toBeUndefined();
+    expect(d.temps).toBeUndefined();
     expect(d.pain).toBeUndefined();
     // Never ticked: nothing stored.
     const plain = toFormState(undefined, "light");
@@ -136,10 +137,33 @@ describe("illness and pain blocks", () => {
   });
   it("keep a temperature within reason, to one decimal", () => {
     const f = toFormState(undefined, "light");
-    f.ill = true; f.temp = "37,84";
-    expect(fromFormState("2026-12-12", f, now)!.temp).toBe(37.8);
-    f.temp = "3.7";
-    expect(fromFormState("2026-12-12", f, now)!.temp).toBeUndefined();
+    f.ill = true; f.tempNew = { value: "37,84", time: "08:00" };
+    expect(fromFormState("2026-12-12", f, now)!.temps).toEqual([{ time: "08:00", value: 37.8 }]);
+    f.tempNew.value = "3.7";
+    expect(fromFormState("2026-12-12", f, now)!.temps).toBeUndefined();
+  });
+  it("keep every reading of the day in time order, the one being typed included", () => {
+    const f = toFormState(undefined, "light");
+    f.ill = true;
+    f.temps = [{ value: "37.9", time: "14:00" }, { value: "38.4", time: "" }];
+    f.tempNew = { value: "37.2", time: "07:30" };
+    f.sickBps = [{ sys: "140", dia: "90", pulse: "", time: "21:00" }];
+    f.bpNew = { sys: "", dia: "", pulse: "96", time: "09:00" };
+    const d = fromFormState("2026-12-12", f, now)!;
+    expect(d.temps).toEqual([{ time: "07:30", value: 37.2 }, { time: "14:00", value: 37.9 }, { time: "", value: 38.4 }]);
+    expect(d.sickBps).toEqual([{ time: "09:00", sys: null, dia: null, pulse: 96 }, { time: "21:00", sys: 140, dia: 90, pulse: null }]);
+    const back = toFormState(d, "light");
+    expect(back.temps.map((r) => r.value)).toEqual(["37.2", "37.9", "38.4"]);
+    expect(back.tempNew).toEqual({ value: "", time: "" });
+  });
+  it("turn the single reading of an older entry into the first of the list", () => {
+    const old = day("2026-12-12", { ill: true, temp: 37.8, tempTime: "19:40", sickBp: { time: "19:45", sys: 135, dia: 88, pulse: 92 } });
+    const f = toFormState(old, "light");
+    expect(f.temps).toEqual([{ value: "37.8", time: "19:40" }]);
+    expect(f.sickBps).toEqual([{ sys: "135", dia: "88", pulse: "92", time: "19:45" }]);
+    const d = fromFormState(old.date, f, now)!;
+    expect(d).toMatchObject({ temps: [{ time: "19:40", value: 37.8 }], sickBps: [{ time: "19:45", sys: 135, dia: 88, pulse: 92 }] });
+    expect("temp" in d || "tempTime" in d || "sickBp" in d).toBe(false);
   });
   it("ask a night episode under palpitations", () => {
     const f = toFormState(day("2026-12-12", { nightEpisode: true, episodeNote: "о 3:00" }), "light");

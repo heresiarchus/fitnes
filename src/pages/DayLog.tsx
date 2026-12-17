@@ -13,7 +13,8 @@ import { WeightPicker } from "../components/WeightPicker";
 import { deleteDay, deleteItem, saveDay, saveItem, useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { addDays, ddmm, iso, parseIso } from "../lib/date";
-import { carriedOver, type DayFormState, fromFormState, missingRequired, type SetRow, toFormState } from "../lib/dayForm";
+import { carriedOver, type DayFormState, emptySickBp, emptyTemp, fromFormState, missingRequired, type SetRow, sickBpOf, tempOf, toFormState } from "../lib/dayForm";
+import { byTime } from "../lib/illness";
 import { fmtKg, num } from "../lib/format";
 import { activeHabits } from "../lib/habits";
 import { lastStrengthFor, previousBp, previousWeight, previousWorkout } from "../lib/stats";
@@ -89,13 +90,32 @@ function DayForm({ date, today, entry, days, settings, onDate }: FormProps) {
   const toggleSymptom = (x: Symptom) => setF((p) => ({ ...p, symptoms: p.symptoms.includes(x) ? p.symptoms.filter((y) => y !== x) : [...p.symptoms, x] }));
   /** Notes the time of a reading taken today, unless one is already set. */
   const stamp = (time: string) => time || (date === today ? nowHm() : "");
-  const illData = !!(f.temp || f.sickBp.sys || f.sickBp.dia || f.sickBp.pulse || f.symptoms.length || f.symptomsOther.trim());
+  const illData = f.temps.length > 0 || f.sickBps.length > 0 || !!tempOf(f.tempNew) || !!sickBpOf(f.bpNew) || f.symptoms.length > 0 || !!f.symptomsOther.trim();
+  /** Adds the typed reading to the day's list, timed now (for today) unless a time was set. */
+  function addTemp() {
+    setF((p) => {
+      const r = { ...p.tempNew, time: stamp(p.tempNew.time) };
+      return tempOf(r) ? { ...p, temps: [...p.temps, r].sort(byTime), tempNew: emptyTemp() } : p;
+    });
+  }
+  function addSickBp() {
+    setF((p) => {
+      const r = { ...p.bpNew, time: stamp(p.bpNew.time) };
+      return sickBpOf(r) ? { ...p, sickBps: [...p.sickBps, r].sort(byTime), bpNew: emptySickBp() } : p;
+    });
+  }
+  const dropReading = (k: "temps" | "sickBps", i: number) => {
+    if (confirm(t("ill.removeConfirm"))) setF((p) => ({ ...p, [k]: p[k].filter((_, j) => j !== i) }));
+  };
+  const lastTemp = tempOf(f.temps[f.temps.length - 1] ?? emptyTemp());
+  const lastSickBp = f.sickBps.length ? sickBpOf(f.sickBps[f.sickBps.length - 1]) : null;
+  const dec = (v: string) => (lang === "uk" ? v.replace(".", ",") : v);
   const painData = PAIN_AREAS.some((a) => f.pain[a] !== "") || f.flags.length > 0 || f.nightEpisode === "yes";
   // Unticking a block with something written in it asks first, then clears it.
   function toggleIll() {
     if (f.ill && illData && !confirm(t("ill.clearConfirm"))) return;
     setF((p) => (p.ill
-      ? { ...p, ill: false, temp: "", tempTime: "", sickBp: { sys: "", dia: "", pulse: "", time: "" }, symptoms: [], symptomsOther: "" }
+      ? { ...p, ill: false, temps: [], tempNew: emptyTemp(), sickBps: [], bpNew: emptySickBp(), symptoms: [], symptomsOther: "" }
       : { ...p, ill: true }));
   }
   function togglePain() {
@@ -396,21 +416,48 @@ function DayForm({ date, today, entry, days, settings, onDate }: FormProps) {
       {f.ill && (
         <Card icon="ill" title={t("ill.title")} sub={t("ill.sub")}>
           <span className="sub-h">{t("ill.temp")}</span>
-          <div className="ill-row">
-            <Stepper value={f.temp} onChange={(v) => setF((p) => ({ ...p, temp: v, tempTime: stamp(p.tempTime) }))} step={0.1} min={34} max={42} start={36.6} decimals={1} inputMode="decimal" label={t("ill.temp")} />
-            <label className="field"><span>{t("ill.time")}</span><input type="time" value={f.tempTime} onChange={(e) => set("tempTime", e.target.value)} /></label>
+          {f.temps.length > 0 && (
+            <ul className="readings">
+              {f.temps.map((r, i) => (
+                <li key={`${i}-${r.time}-${r.value}`}>
+                  <span>{r.time || "—"}</span><b>{dec(r.value)} °C</b>
+                  <button type="button" className="link" aria-label={t("common.delete")} onClick={() => dropReading("temps", i)}>✕</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Stepper value={f.tempNew.value} onChange={(v) => setF((p) => ({ ...p, tempNew: { value: v, time: stamp(p.tempNew.time) } }))}
+            step={0.1} min={34} max={42} start={lastTemp?.value ?? 36.6} decimals={1} inputMode="decimal" label={t("ill.temp")} />
+          <div className="ill-add">
+            <label className="field"><span>{t("ill.time")}</span><input type="time" value={f.tempNew.time} onChange={(e) => setF((p) => ({ ...p, tempNew: { ...p.tempNew, time: e.target.value } }))} /></label>
+            <button type="button" className="primary compact" disabled={!tempOf(f.tempNew)} onClick={addTemp}>{t("ill.add")}</button>
           </div>
           <span className="sub-h">{t("ill.bp")}</span>
+          {f.sickBps.length > 0 && (
+            <ul className="readings">
+              {f.sickBps.map((r, i) => (
+                <li key={`${i}-${r.time}-${r.sys}-${r.dia}-${r.pulse}`}>
+                  <span>{r.time || "—"}</span>
+                  <b>{r.sys || "—"}/{r.dia || "—"}{r.pulse && <small> · {t("form.bpPulse").toLowerCase()} {r.pulse}</small>}</b>
+                  <button type="button" className="link" aria-label={t("common.delete")} onClick={() => dropReading("sickBps", i)}>✕</button>
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="ex-steps">
             {(["sys", "dia", "pulse"] as const).map((k) => (
               <div key={k}><span>{t(k === "sys" ? "form.bpSys" : k === "dia" ? "form.bpDia" : "form.bpPulse")}</span>
-                <Stepper value={f.sickBp[k]} onChange={(v) => setF((p) => ({ ...p, sickBp: { ...p.sickBp, [k]: v, time: stamp(p.sickBp.time) } }))} step={1}
-                  min={k === "sys" ? 60 : 30} max={k === "sys" ? 260 : k === "dia" ? 180 : 220} start={k === "sys" ? 120 : k === "dia" ? 80 : 70}
+                <Stepper value={f.bpNew[k]} onChange={(v) => setF((p) => ({ ...p, bpNew: { ...p.bpNew, [k]: v, time: stamp(p.bpNew.time) } }))} step={1}
+                  min={k === "sys" ? 60 : 30} max={k === "sys" ? 260 : k === "dia" ? 180 : 220}
+                  start={lastSickBp?.[k] ?? (k === "sys" ? 120 : k === "dia" ? 80 : 70)}
                   label={`${t("ill.bp")}: ${t(k === "sys" ? "form.bpSys" : k === "dia" ? "form.bpDia" : "form.bpPulse")}`} />
               </div>
             ))}
           </div>
-          <label className="field"><span>{t("ill.time")}</span><input type="time" value={f.sickBp.time} onChange={(e) => setF((p) => ({ ...p, sickBp: { ...p.sickBp, time: e.target.value } }))} /></label>
+          <div className="ill-add">
+            <label className="field"><span>{t("ill.time")}</span><input type="time" value={f.bpNew.time} onChange={(e) => setF((p) => ({ ...p, bpNew: { ...p.bpNew, time: e.target.value } }))} /></label>
+            <button type="button" className="primary compact" disabled={!sickBpOf(f.bpNew)} onClick={addSickBp}>{t("ill.add")}</button>
+          </div>
           <span className="sub-h">{t("ill.symptoms")}</span>
           <div className="checks">
             {SYMPTOMS.map((x) => (
