@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ChipScale } from "../components/ChipScale";
 import { SyncWarning } from "../components/SyncBadge";
@@ -13,13 +13,13 @@ import { WeightPicker } from "../components/WeightPicker";
 import { deleteDay, deleteItem, saveDay, saveItem, useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { addDays, ddmm, iso, parseIso } from "../lib/date";
-import { type DayFormState, fromFormState, missingRequired, type SetRow, toFormState } from "../lib/dayForm";
+import { carriedOver, type DayFormState, fromFormState, missingRequired, type SetRow, toFormState } from "../lib/dayForm";
 import { fmtKg, num } from "../lib/format";
 import { activeHabits } from "../lib/habits";
 import { lastStrengthFor, previousBp, previousWeight, previousWorkout } from "../lib/stats";
-import type { BpSlot, DayEntry, DaysMap, Flag, PainArea, Settings, SourceKey } from "../lib/types";
+import type { BpSlot, DayEntry, DaysMap, Flag, PainArea, Settings, SourceKey, Symptom } from "../lib/types";
 import { fromWatch, SOURCE_KEYS } from "../lib/types";
-import { BP_SLOTS, DAY_TYPES, EXERCISES, FLAGS, HEART_FLAGS, PAIN_AREAS } from "../lib/types";
+import { BP_SLOTS, DAY_TYPES, EXERCISES, FLAGS, HEART_FLAGS, PAIN_AREAS, SYMPTOMS } from "../lib/types";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CARDIO = ["bike", "pool", "elliptical", "rower", "cycle", "run"] as const;
@@ -62,7 +62,7 @@ function DayForm({ date, today, entry, days, settings, onDate }: FormProps) {
   const prevW = previousWeight(days, date);
   const habits = activeHabits(settings.habits, date);
   const diary = useItems("diary");
-  const [f, setF] = useState<DayFormState>(() => toFormState(entry, settings.phase === "1" ? "light" : "moderate", prevW?.weight ?? null, habits));
+  const [f, setF] = useState<DayFormState>(() => toFormState(entry, settings.phase === "1" ? "light" : "moderate", prevW?.weight ?? null, habits, carriedOver(days, date)));
   const nowHm = () => new Date().toTimeString().slice(0, 5);
   /** Confirms the weight; for today's entry also notes the time of the weigh-in. */
   const weighed = (p: DayFormState, weight: string): DayFormState => ({ ...p, weight, weightChoice: "yes", weightTime: p.weightTime || (date === today ? nowHm() : "") });
@@ -80,10 +80,37 @@ function DayForm({ date, today, entry, days, settings, onDate }: FormProps) {
   const setCustom = (i: number, k: "name" | keyof SetRow, v: string) => setF((p) => ({ ...p, custom: p.custom.map((x, j) => (j === i ? { ...x, [k]: v } : x)) }));
   const setBp = (slot: BpSlot, k: "sys" | "dia" | "pulse", v: string) => setF((p) => ({ ...p, bp: { ...p.bp, [slot]: { ...p.bp[slot], [k]: v } } }));
   const setPain = (a: PainArea, v: string) => setF((p) => ({ ...p, pain: { ...p.pain, [a]: v } }));
-  const toggleFlag = (fl: Flag) => setF((p) => ({ ...p, ok: false, flags: p.flags.includes(fl) ? p.flags.filter((x) => x !== fl) : [...p.flags, fl] }));
+  const toggleFlag = (fl: Flag) => setF((p) => {
+    const off = p.flags.includes(fl);
+    // The night episode is asked under palpitations: unticking them drops it too.
+    const night = fl === "palp" && off ? { nightEpisode: "" as const, episodeNote: "" } : {};
+    return { ...p, ok: false, ...night, flags: off ? p.flags.filter((x) => x !== fl) : [...p.flags, fl] };
+  });
+  const toggleSymptom = (x: Symptom) => setF((p) => ({ ...p, symptoms: p.symptoms.includes(x) ? p.symptoms.filter((y) => y !== x) : [...p.symptoms, x] }));
+  /** Notes the time of a reading taken today, unless one is already set. */
+  const stamp = (time: string) => time || (date === today ? nowHm() : "");
+  const illData = !!(f.temp || f.sickBp.sys || f.sickBp.dia || f.sickBp.pulse || f.symptoms.length || f.symptomsOther.trim());
+  const painData = PAIN_AREAS.some((a) => f.pain[a] !== "") || f.flags.length > 0 || f.nightEpisode === "yes";
+  // Unticking a block with something written in it asks first, then clears it.
+  function toggleIll() {
+    if (f.ill && illData && !confirm(t("ill.clearConfirm"))) return;
+    setF((p) => (p.ill
+      ? { ...p, ill: false, temp: "", tempTime: "", sickBp: { sys: "", dia: "", pulse: "", time: "" }, symptoms: [], symptomsOther: "" }
+      : { ...p, ill: true }));
+  }
+  function togglePain() {
+    if (f.painOn && painData && !confirm(t("pain.clearConfirm"))) return;
+    setF((p) => (p.painOn
+      ? { ...p, painOn: false, pain: { foot: "", back: "", shoulder: "" }, flags: [], nightEpisode: "", episodeNote: "" }
+      : { ...p, painOn: true }));
+  }
   const watchWeight = isWatch("weight") && entry?.weight != null;
   const evening = date < today || new Date().getHours() >= EVENING_HOUR;
-  const left = missingRequired(f, watchWeight).filter((m) => m === "weight" || evening);
+  const hasDiary = (diary ?? []).some((x) => x.date === date);
+  // While the diary is loading it isn't counted as missing.
+  const left = missingRequired(f, watchWeight, diary === undefined || hasDiary).filter((m) => m === "weight" || evening);
+  // The evening's own answers, whatever the time: the card's tick shows only when all are given.
+  const eveningLeft = missingRequired(f, true, diary === undefined || hasDiary).filter((m) => m !== "weight");
 
   const [openEx, setOpenEx] = useState<string | null>(null);
   /** "2×15 · 7,5 кг" */
@@ -183,7 +210,7 @@ function DayForm({ date, today, entry, days, settings, onDate }: FormProps) {
           <button type="button" aria-label={t("form.nextDay")} onClick={() => shift(1)} disabled={date >= today}>›</button>
         </div>
         <p className={"day-left" + (left.length ? "" : " done")}>
-          {left.length ? t("day.left", { list: left.map((m) => t(m === "weight" ? "day.left.weight" : "day.left.feel")).join(", ") }) : evening || f.feel ? t("day.allDone") : t("day.morningDone")}
+          {left.length ? t("day.left", { list: left.map((m) => t(`day.left.${m}` as MessageKey)).join(", ") }) : evening || f.feel ? t("day.allDone") : t("day.morningDone")}
           {(saveErr || savedAt) && <small className={saveErr ? "err" : ""}>{saveErr || t("day.saved", { t: savedAt! })}</small>}
         </p>
       </section>
@@ -334,59 +361,97 @@ function DayForm({ date, today, entry, days, settings, onDate }: FormProps) {
         </Card>
       )}
 
-      <Card icon="moon" title={t("day.evening")} fold open={evening || !!f.feel || todayDiary.length > 0}
-        status={f.feel ? okChip(`${f.feel}/5`) : evening ? todoChip(t("form.required")) : undefined}>
+      <Card icon="moon" title={t("day.evening")} fold open={evening || !!f.feel || todayDiary.length > 0 || f.ill || f.painOn}
+        status={!eveningLeft.length ? okChip("✓") : evening ? todoChip(t("form.required")) : undefined}>
         <span className="sub-h">{t("form.feel")}</span>
         <ChipScale value={f.feel} onChange={(v) => set("feel", v)} values={[1, 2, 3, 4, 5]} label={t("form.feel")} clearable={false} />
         <div className="scale-ends"><span>{t("form.feel.1")}</span><span>{t("form.feel.5")}</span></div>
-        <span className="sub-h">{t("diary.title")}</span>
-        <DiaryList entries={todayDiary} showDate={false} />
-        <DiaryAdd date={date} compact />
-      </Card>
-
-      <Card icon="more" title={t("day.more")} fold>
-        <span className="sub-h">{t("form.body")}</span>
-        {PAIN_AREAS.map((a) => (
-          <div className="field" key={a}>
-            <span>{t(`form.pain.${a}` as MessageKey)}</span>
-            <ChipScale value={f.pain[a]} onChange={(v) => setPain(a, v)} values={PAIN} label={t(`form.pain.${a}` as MessageKey)} />
-          </div>
-        ))}
-        <div className="checks">
-          {FLAGS.map((fl) => (
-            <label key={fl}><input type="checkbox" checked={f.flags.includes(fl)} onChange={() => toggleFlag(fl)} /> {t(`form.flag.${fl}` as MessageKey)}</label>
-          ))}
-        </div>
-        {heart && <div className="alert" role="alert"><b>{t("form.alertHeartTitle")}</b> {t("form.alertHeart")}</div>}
-        {foot && <div className="alert" role="alert"><b>{t("form.alertFootTitle")}</b> {t("form.alertFoot")}</div>}
-
-        <span className="sub-h">{t("ctx.title")}</span>
+        <div className="field"><span>{t("ctx.energyAm")}</span><Scale value={f.energyAm} onChange={(v) => set("energyAm", v)} values={[1, 2, 3, 4, 5]} label={t("ctx.energyAm")} /></div>
+        <div className="field"><span>{t("ctx.energyPm")}</span><Scale value={f.energyPm} onChange={(v) => set("energyPm", v)} values={[1, 2, 3, 4, 5]} label={t("ctx.energyPm")} /></div>
         <label className="field"><span>{t("ctx.dayType")}</span>
           <select value={f.dayType} onChange={(e) => set("dayType", e.target.value as DayFormState["dayType"])}>
             <option value="">{t("ctx.dayType.none")}</option>
             {DAY_TYPES.map((k) => <option key={k} value={k}>{t(`ctx.dayType.${k}` as MessageKey)}</option>)}
           </select>
         </label>
-        {(["partnerHere", "nightEpisode"] as const).map((k) => (
-          <div className="field" key={k}><span>{t(k === "partnerHere" ? "ctx.partner" : "ctx.episode")}</span>
-            <div className="seg full" role="radiogroup">
-              {(["yes", "no"] as const).map((v) => (
-                <button key={v} type="button" role="radio" aria-checked={f[k] === v} className={f[k] === v ? "on" : ""} onClick={() => set(k, f[k] === v ? "" : v)}>{t(v === "yes" ? "ctx.yes" : "ctx.no")}</button>
-              ))}
-            </div>
+        <div className="field"><span>{t("ctx.partner")}</span>
+          <div className="seg full" role="radiogroup" aria-label={t("ctx.partner")}>
+            {(["yes", "no"] as const).map((v) => (
+              <button key={v} type="button" role="radio" aria-checked={f.partnerHere === v} className={f.partnerHere === v ? "on" : ""} onClick={() => set("partnerHere", f.partnerHere === v ? "" : v)}>{t(v === "yes" ? "ctx.yes" : "ctx.no")}</button>
+            ))}
           </div>
-        ))}
-        {f.nightEpisode === "yes" && (
-          <input type="text" maxLength={200} placeholder={t("ctx.episodeNote")} aria-label={t("ctx.episodeNote")} value={f.episodeNote} onChange={(e) => set("episodeNote", e.target.value)} />
-        )}
-        <div className="field"><span>{t("ctx.energyAm")}</span><Scale value={f.energyAm} onChange={(v) => set("energyAm", v)} values={[1, 2, 3, 4, 5]} label={t("ctx.energyAm")} /></div>
-        <div className="field"><span>{t("ctx.energyPm")}</span><Scale value={f.energyPm} onChange={(v) => set("energyPm", v)} values={[1, 2, 3, 4, 5]} label={t("ctx.energyPm")} /></div>
-
+        </div>
+        <span className="sub-h">{t("diary.title")}</span>
+        <DiaryList entries={todayDiary} showDate={false} />
+        <DiaryAdd date={date} compact />
         <label className="field"><span>{t("form.note")}</span>
           <textarea className="short" maxLength={1000} value={f.note} placeholder={t("form.notePh")} onChange={(e) => set("note", e.target.value)} />
         </label>
-        {entry && <div className="pill-row"><button type="button" className="danger compact" onClick={onDelete}>{t("form.deleteDay")}</button></div>}
+        <div className="checks">
+          <label><input type="checkbox" checked={f.ill} onChange={toggleIll} /> {t("ill.toggle")}</label>
+          <label><input type="checkbox" checked={f.painOn} onChange={togglePain} /> {t("form.body")}</label>
+        </div>
       </Card>
+
+      {f.ill && (
+        <Card icon="ill" title={t("ill.title")} sub={t("ill.sub")}>
+          <span className="sub-h">{t("ill.temp")}</span>
+          <div className="ill-row">
+            <Stepper value={f.temp} onChange={(v) => setF((p) => ({ ...p, temp: v, tempTime: stamp(p.tempTime) }))} step={0.1} min={34} max={42} start={36.6} decimals={1} inputMode="decimal" label={t("ill.temp")} />
+            <label className="field"><span>{t("ill.time")}</span><input type="time" value={f.tempTime} onChange={(e) => set("tempTime", e.target.value)} /></label>
+          </div>
+          <span className="sub-h">{t("ill.bp")}</span>
+          <div className="ex-steps">
+            {(["sys", "dia", "pulse"] as const).map((k) => (
+              <div key={k}><span>{t(k === "sys" ? "form.bpSys" : k === "dia" ? "form.bpDia" : "form.bpPulse")}</span>
+                <Stepper value={f.sickBp[k]} onChange={(v) => setF((p) => ({ ...p, sickBp: { ...p.sickBp, [k]: v, time: stamp(p.sickBp.time) } }))} step={1}
+                  min={k === "sys" ? 60 : 30} max={k === "sys" ? 260 : k === "dia" ? 180 : 220} start={k === "sys" ? 120 : k === "dia" ? 80 : 70}
+                  label={`${t("ill.bp")}: ${t(k === "sys" ? "form.bpSys" : k === "dia" ? "form.bpDia" : "form.bpPulse")}`} />
+              </div>
+            ))}
+          </div>
+          <label className="field"><span>{t("ill.time")}</span><input type="time" value={f.sickBp.time} onChange={(e) => setF((p) => ({ ...p, sickBp: { ...p.sickBp, time: e.target.value } }))} /></label>
+          <span className="sub-h">{t("ill.symptoms")}</span>
+          <div className="checks">
+            {SYMPTOMS.map((x) => (
+              <label key={x}><input type="checkbox" checked={f.symptoms.includes(x)} onChange={() => toggleSymptom(x)} /> {t(`ill.sym.${x}` as MessageKey)}</label>
+            ))}
+          </div>
+          <label className="field"><span>{t("ill.other")}</span>
+            <input type="text" maxLength={200} value={f.symptomsOther} placeholder={t("ill.otherPh")} onChange={(e) => set("symptomsOther", e.target.value)} />
+          </label>
+        </Card>
+      )}
+
+      {f.painOn && (
+        <Card icon="pain" title={t("form.body")}>
+          {PAIN_AREAS.map((a) => (
+            <div className="field" key={a}>
+              <span>{t(`form.pain.${a}` as MessageKey)}</span>
+              <ChipScale value={f.pain[a]} onChange={(v) => setPain(a, v)} values={PAIN} label={t(`form.pain.${a}` as MessageKey)} />
+            </div>
+          ))}
+          <div className="checks">
+            {FLAGS.map((fl) => (
+              <Fragment key={fl}>
+                <label><input type="checkbox" checked={f.flags.includes(fl)} onChange={() => toggleFlag(fl)} /> {t(`form.flag.${fl}` as MessageKey)}</label>
+                {fl === "palp" && f.flags.includes("palp") && (
+                  <div className="sub-checks">
+                    <label><input type="checkbox" checked={f.nightEpisode === "yes"} onChange={() => setF((p) => ({ ...p, nightEpisode: p.nightEpisode === "yes" ? "" : "yes", episodeNote: p.nightEpisode === "yes" ? "" : p.episodeNote }))} /> {t("form.flag.palpNight")}</label>
+                    {f.nightEpisode === "yes" && (
+                      <input type="text" maxLength={200} placeholder={t("ctx.episodeNote")} aria-label={t("ctx.episodeNote")} value={f.episodeNote} onChange={(e) => set("episodeNote", e.target.value)} />
+                    )}
+                  </div>
+                )}
+              </Fragment>
+            ))}
+          </div>
+          {heart && <div className="alert" role="alert"><b>{t("form.alertHeartTitle")}</b> {t("form.alertHeart")}</div>}
+          {foot && <div className="alert" role="alert"><b>{t("form.alertFootTitle")}</b> {t("form.alertFoot")}</div>}
+        </Card>
+      )}
+
+      {entry && <div className="pill-row day-delete"><button type="button" className="danger compact" onClick={onDelete}>{t("form.deleteDay")}</button></div>}
     </>
   );
 }

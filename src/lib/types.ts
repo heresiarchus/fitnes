@@ -73,6 +73,20 @@ export interface DayEntry {
   noWeight?: true;
   /** User confirmed there were no warning signs. */
   ok?: true;
+  /**
+   * Ill on this day. Stays on for the following days until switched off; stored as false on
+   * the day it was switched off, so it stops carrying over.
+   */
+  ill?: boolean;
+  /** Body temperature while ill, °C, and when it was taken (HH:MM). */
+  temp?: number;
+  tempTime?: string;
+  /** Blood pressure taken while ill, with its time; kept apart from the morning/evening series. */
+  sickBp?: BpEpisode;
+  symptoms?: Symptom[];
+  symptomsOther?: string;
+  /** The "pain or warning signs" block is open; carries over like `ill`. */
+  painOn?: boolean;
   updatedAt: string;
   /** Tombstone: the day was deleted (kept so the deletion syncs to other devices). */
   deleted?: true;
@@ -170,6 +184,9 @@ export const EXERCISES = ["chair", "bridge", "press", "row", "curl", "triceps", 
 export type ExerciseId = (typeof EXERCISES)[number];
 
 export interface BpEpisode { time: string; sys: number | null; dia: number | null; pulse: number | null }
+
+export type Symptom = "runny" | "throat" | "cough" | "headache" | "aches" | "chills" | "weak" | "nausea" | "diarrhea" | "smell";
+export const SYMPTOMS: Symptom[] = ["runny", "throat", "cough", "headache", "aches", "chills", "weak", "nausea", "diarrhea", "smell"];
 
 export type DayType = "normal" | "duty" | "postduty" | "off";
 export const DAY_TYPES: DayType[] = ["normal", "duty", "postduty", "off"];

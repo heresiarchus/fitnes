@@ -19,7 +19,7 @@ describe("evening notifications", () => {
   it("after midnight continues for yesterday and stops once that day is complete", () => {
     const now = new Date(2026, 10, 13, 0, 30);
     expect(planReminders(s, {}, now, 1).filter((p) => p.date === "2026-11-12").map((p) => hhmm(p.at))[0]).toBe("13 00:35");
-    const done = { "2026-11-12": { date: "2026-11-12", updatedAt: "x", noWeight: true as const, feel: 3,
+    const done = { "2026-11-12": { date: "2026-11-12", updatedAt: "x", noWeight: true as const, feel: 3, energyAm: 3, energyPm: 3, dayType: "duty" as const, partnerHere: false,
       habitLog: [{ habitId: "move_before_pc", status: "done" as const }, { habitId: "eat_before_pc", status: "no" as const }] } };
     expect(planReminders(s, done, now, 1).filter((p) => p.date === "2026-11-12")).toEqual([]);
   });
