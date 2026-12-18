@@ -1,6 +1,6 @@
 import { Health } from "@capgo/capacitor-health";
 import { db, getHealthState, getSettings, saveDays, saveItems, setHealthState, updateSettings } from "./db";
-import { makeT, type MessageKey } from "./i18n";
+import { loadLang, makeT, type MessageKey } from "./i18n";
 import { addDays, iso } from "./lib/date";
 import { activeFromTotal, samsungTotal, dayRanges, type HcAggregate, type HcSample, type HcWorkout, isQuotaError, isSamsung, type KcalRecord, latestSamsung, mapHealth, samsungDay, splitByDay, type StepDay, type StepRecord, workoutItem } from "./lib/healthMap";
 import { applySamsung } from "./lib/samsung";
@@ -337,6 +337,7 @@ async function run(daysArg?: number): Promise<number> {
     }
     const days: DaysMap = {};
     await db.days.each((d: DayEntry) => { if (!d.deleted) days[d.date] = d; });
+    await loadLang(settings.lang);
     const t = makeT(settings.lang);
     const { changes } = applySamsung(days, mapHealth(got), settings.sources, (k) => t(`cardio.${k}` as MessageKey));
     await saveDays(changes);

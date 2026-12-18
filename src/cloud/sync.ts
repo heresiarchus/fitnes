@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { db, type CloudState, getSecrets, getSettings, localChanges, putSecret, putSyncedSettings } from "../db";
 import { cloud } from "./client";
+import { cloudConfigured } from "./config";
 import { planSync, type Row } from "./plan";
 
 export interface CloudStatus { state: "off" | "signedOut" | "syncing" | "idle" | "error"; lastAt?: string; error?: string }
@@ -12,7 +13,7 @@ export const useCloudStatus = () => useSyncExternalStore((l) => { listeners.add(
 const PAGE = 1000;
 
 async function pull(since: string | null): Promise<Row[]> {
-  const c = cloud()!;
+  const c = (await cloud())!;
   const out: Row[] = [];
   for (let from = 0; ; from += PAGE) {
     let q = c.from("records").select("kind,id,data,updated_at,server_at").order("server_at", { ascending: true }).order("kind").order("id").range(from, from + PAGE - 1);
@@ -25,7 +26,7 @@ async function pull(since: string | null): Promise<Row[]> {
 }
 
 async function push(userId: string, rows: Row[]) {
-  const c = cloud()!;
+  const c = (await cloud())!;
   for (let i = 0; i < rows.length; i += 500) {
     const chunk = rows.slice(i, i + 500).map((r) => ({ user_id: userId, kind: r.kind, id: r.id, data: r.data, updated_at: r.updated_at }));
     const { error } = await c.from("records").upsert(chunk, { onConflict: "user_id,kind,id" });
@@ -46,7 +47,7 @@ export function cloudSync(): Promise<void> {
 }
 
 async function once() {
-  const c = cloud();
+  const c = await cloud();
   if (!c) { setStatus({ state: "off" }); return; }
   const { data: { session } } = await c.auth.getSession();
   if (!session) { setStatus({ state: "signedOut" }); return; }
@@ -80,12 +81,20 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 
 /** Syncs on start, on sign-in, after edits, on return to the app and every 2 minutes. */
 export function startCloudSync() {
-  const c = cloud();
-  if (!c) return;
-  c.auth.onAuthStateChange((event) => { if (event === "SIGNED_IN" || event === "SIGNED_OUT") setTimeout(() => void cloudSync(), 0); });
-  void cloudSync();
-  localChanges.addEventListener("change", () => { clearTimeout(timer); timer = setTimeout(() => void cloudSync(), 2000); });
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void cloudSync(); });
-  window.addEventListener("online", () => void cloudSync());
-  setInterval(() => { if (document.visibilityState === "visible") void cloudSync(); }, 2 * 60 * 1000);
+  if (!cloudConfigured()) return;
+  // After the first screen is drawn: the account library loads in the background.
+  const start = async () => {
+    const c = await cloud();
+    if (!c) return;
+    c.auth.onAuthStateChange((event) => { if (event === "SIGNED_IN" || event === "SIGNED_OUT") setTimeout(() => void cloudSync(), 0); });
+    void cloudSync();
+    localChanges.addEventListener("change", () => { clearTimeout(timer); timer = setTimeout(() => void cloudSync(), 2000); });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void cloudSync(); });
+    window.addEventListener("online", () => void cloudSync());
+    setInterval(() => { if (document.visibilityState === "visible") void cloudSync(); }, 2 * 60 * 1000);
+  };
+  // Coming back from a sign-in link needs the client at once; otherwise wait until the page is idle.
+  if (/[?&](code|error_description)=/.test(location.search)) void start();
+  else if ("requestIdleCallback" in window) requestIdleCallback(() => void start(), { timeout: 2500 });
+  else setTimeout(() => void start(), 800);
 }

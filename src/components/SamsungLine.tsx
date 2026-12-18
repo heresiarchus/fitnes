@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { pullHealth } from "../health";
 import { useHealthState } from "../db";
 import { useI18n } from "../i18n";
@@ -6,12 +7,16 @@ import { bpSummary } from "../lib/stats";
 import type { DayEntry, Settings } from "../lib/types";
 import { fromWatch } from "../lib/types";
 import { isNative } from "../native";
-import { Card } from "./Card";
+import { Icon } from "./Card";
 
-/** Everything that came from Samsung Health for one day, in one block. */
-export function SamsungCard({ entry, settings, onNoWeight }: { entry: DayEntry | undefined; settings: Settings; onNoWeight?: () => void }) {
+/**
+ * What came from Samsung Health for one day, as one line under the date
+ * ("Кроки 3 400 · Сон 5:40 · Пульс 77"); tap it for the tiles and the refresh button.
+ */
+export function SamsungLine({ entry, settings, onNoWeight }: { entry: DayEntry | undefined; settings: Settings; onNoWeight?: () => void }) {
   const { t, lang } = useI18n();
   const health = useHealthState();
+  const [open, setOpen] = useState(false);
   if (!settings.healthLinked || !Object.values(settings.sources).some(Boolean)) return null;
   const on = (k: Parameters<typeof fromWatch>[1]) => fromWatch(settings, k);
   const wait = t("watch.waitShort");
@@ -30,18 +35,27 @@ export function SamsungCard({ entry, settings, onNoWeight }: { entry: DayEntry |
     if (entry?.restingHr) tiles.push([t("cal.day.restingHr"), String(entry.restingHr)]);
   }
   const updated = health?.lastPullAt ? new Date(health.lastPullAt).toTimeString().slice(0, 5) : null;
+  const have = tiles.filter(([, v]) => v != null);
+  const line = have.length ? have.map(([l, v]) => `${l} ${v}`).join(" · ") : t("watch.none");
   return (
-    <Card icon="watch" title="Samsung Health" sub={t("watch.note")} status={{ text: "SH" }}>
-      <div className="sh-tiles">
-        {tiles.map(([label, v]) => (
-          <div className={"sh-tile" + (v == null ? " wait" : "")} key={label}><span>{label}</span><b>{v ?? wait}</b></div>
-        ))}
-      </div>
-      <div className="sh-note">
-        <span>{updated ? t("watch.updated", { t: updated }) : isNative ? "" : t("watch.viaPhone")}</span>
-        {on("weight") && entry?.weight == null && !entry?.noWeight && onNoWeight && <button type="button" className="pill" onClick={onNoWeight}>{t("form.weightRemove")}</button>}
-        {isNative && <button type="button" className="pill" onClick={() => void pullHealth(7)}>{t("watch.refresh")}</button>}
-      </div>
-    </Card>
+    <div className={"sh-line-wrap" + (open ? " open" : "")}>
+      <button type="button" className="sh-line" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="watch" /><span>{line}</span><span className="chev" aria-hidden="true">›</span>
+      </button>
+      {open && (
+        <>
+          <div className="sh-tiles">
+            {tiles.map(([label, v]) => (
+              <div className={"sh-tile" + (v == null ? " wait" : "")} key={label}><span>{label}</span><b>{v ?? wait}</b></div>
+            ))}
+          </div>
+          <div className="sh-note">
+            <span>{updated ? t("watch.updated", { t: updated }) : isNative ? "" : t("watch.viaPhone")}</span>
+            {on("weight") && entry?.weight == null && !entry?.noWeight && onNoWeight && <button type="button" className="pill" onClick={onNoWeight}>{t("form.weightRemove")}</button>}
+            {isNative && <button type="button" className="pill" onClick={() => void pullHealth(7)}>{t("watch.refresh")}</button>}
+          </div>
+        </>
+      )}
+    </div>
   );
 }

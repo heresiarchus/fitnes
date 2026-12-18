@@ -14,10 +14,12 @@ interface Props {
   onChange: (row: HabitRow) => void;
   /** Shown instead of the buttons' feedback, e.g. "taken from logged movement". */
   note?: string;
+  /** Home screen: just the answer buttons; details (fields, reason, feedback) are filled on the day page. */
+  compact?: boolean;
 }
 
 /** One habit, answered with the control chosen in the habit builder. No streaks, no counters. */
-export function HabitMarker({ habit, row, onChange, note }: Props) {
+export function HabitMarker({ habit, row, onChange, note, compact = false }: Props) {
   const { t, lang } = useI18n();
   const m = habit.measure;
   const type = m?.type ?? "status";
@@ -89,8 +91,8 @@ export function HabitMarker({ habit, row, onChange, note }: Props) {
           {m?.target ? <span className="status">{t("habit.target", { n: m.target, unit })}</span> : null}
         </div>
       )}
-      {row.status === "rest" ? <span className="status">{t("habit.say.rest")}</span> : type === "status" && row.status ? <span className="status">{t(`habit.say.${row.status}`)}</span> : note ? <span className="status">{note}</span> : null}
-      {did && type === "status" && !!habit.fields?.length && (
+      {compact ? null : row.status === "rest" ? <span className="status">{t("habit.say.rest")}</span> : type === "status" && row.status ? <span className="status">{t(`habit.say.${row.status}`)}</span> : note ? <span className="status">{note}</span> : null}
+      {!compact && did && type === "status" && !!habit.fields?.length && (
         <div className="fields two">
           {habit.fields.map((f) => (
             <label className="field" key={f.key}><span>{f.label}</span>
@@ -102,7 +104,7 @@ export function HabitMarker({ habit, row, onChange, note }: Props) {
           ))}
         </div>
       )}
-      {row.status === "no" && type === "status" && (
+      {!compact && row.status === "no" && type === "status" && (
         <input key="r" type="text" maxLength={120} placeholder={t("habit.reason")} aria-label={t("habit.reason")}
           defaultValue={row.reason} onBlur={(e) => e.target.value !== row.reason && onChange({ ...row, reason: e.target.value })} />
       )}

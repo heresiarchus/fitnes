@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { HUES } from "../components/Brand";
 import { Icon, type IconName } from "../components/Card";
 import { MetricChart } from "../components/MetricChart";
 import { MonthGrid } from "../components/MonthGrid";
 import { updateSettings } from "../db";
-import { type MessageKey, useI18n } from "../i18n";
+import { type MessageKey, type TFn, useI18n } from "../i18n";
 import {
   type Bucket, type Grouping, type MetricId, VALUE, byWeekday, change, dropSignal, forecast, group, mean, median, present, rolling, series, sleepView, slope,
   streaks, sum, trendLine, weightView, bpWeek, bpClass,
@@ -31,9 +31,22 @@ export const CFG: Record<PageId, Cfg> = {
   feel: { metric: "feel", icon: "diary", hue: ["#fcd34d", "#d97706"], kind: "line", agg: "mean", up: true, area: "health", unit: "an.u.of5", zero: false },
 };
 
-/** Days with something worth a star on the chart: pain, warning signs, pressure episodes, a bad night. */
+/** Days with something worth a star on the chart: illness, pain, warning signs, pressure episodes, a bad night. */
 export const hasEvent = (d: DayEntry | undefined) =>
-  !!d && (!!d.flags?.length || Object.values(d.pain ?? {}).some((p) => (p ?? 0) > 0) || !!d.bpEpisodes?.length || !!d.nightEpisode);
+  !!d && (!!d.ill || !!d.flags?.length || Object.values(d.pain ?? {}).some((p) => (p ?? 0) > 0) || !!d.bpEpisodes?.length || !!d.nightEpisode);
+
+/** What exactly happened that day, for the star's explanation. */
+export function eventText(t: TFn, d: DayEntry | undefined): string {
+  if (!d) return "";
+  const parts: string[] = [];
+  if (d.ill) parts.push(t("ev.ill"));
+  d.flags?.forEach((f) => parts.push(t(`flag.${f}` as MessageKey)));
+  const pain = Math.max(0, ...Object.values(d.pain ?? {}).map((p) => p ?? 0));
+  if (pain > 0) parts.push(t("ev.pain", { n: pain }));
+  if (d.bpEpisodes?.length) parts.push(t("ev.bp"));
+  if (d.nightEpisode) parts.push(t("ev.night"));
+  return parts.join(", ");
+}
 
 function Tile({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "good" | "bad" }) {
   return (
@@ -61,7 +74,7 @@ function DayCard({ date, entry, lang, onOpen }: { date: string; entry: DayEntry 
     <div className="daycard">
       <b>{parseIso(date).toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", { weekday: "long", day: "numeric", month: "long" })}</b>
       {have.length ? <dl>{have.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl> : <p className="status" style={{ margin: 0 }}>{t("an.noDay")}</p>}
-      {hasEvent(entry) && <small>★ {t("an.dayEvent")}</small>}
+      {hasEvent(entry) && <small>★ {eventText(t, entry)}</small>}
       <button type="button" className="compact primary" onClick={onOpen}>{t("an.open.day")}</button>
     </div>
   );
@@ -69,6 +82,7 @@ function DayCard({ date, entry, lang, onOpen }: { date: string; entry: DayEntry 
 
 export function MetricPage({ days, settings }: { days: DaysMap; settings: Settings }) {
   const { id = "steps" } = useParams();
+  const fromMore = (useLocation().state as { back?: string } | null)?.back === "/more";
   const pid = (PAGE_IDS.includes(id as PageId) ? id : "steps") as PageId;
   const c = CFG[pid];
   const { t, lang } = useI18n();
@@ -97,6 +111,10 @@ export function MetricPage({ days, settings }: { days: DaysMap; settings: Settin
   const goal = pid === "steps" ? settings.goals.find((x) => x.metric === "steps" && x.on)?.target ?? settings.stepGoal
     : pid === "active" ? settings.goals.find((x) => x.metric === "activeMin" && x.on)?.target ?? null
     : pid === "sleep" ? 7 : pid === "weight" ? settings.weightGoal ?? null : null;
+  // A far-off weight goal would squash the line into a flat strip: draw it only when it falls within the data.
+  const goalOnChart = goal != null && (c.kind === "bar" || (xs.length > 0 && goal >= Math.min(...xs) && goal <= Math.max(...xs))) ? goal : null;
+  const lastW = pid === "weight" ? [...v].reverse().find((x): x is number => x != null) ?? null : null;
+  const toGoal = pid === "weight" && goal != null && lastW != null ? lastW - goal : null;
 
   const num = (x: number | null | undefined) => (x == null ? "—" : pid === "steps" ? fmtInt(x, lang) : pid === "weight" ? fmtKg(x, lang) : pid === "bp" || pid === "pulse" || pid === "active" ? fmtInt(x, lang) : fmt(x, lang));
   const unit = t(c.unit);
@@ -207,7 +225,7 @@ export function MetricPage({ days, settings }: { days: DaysMap; settings: Settin
   return (
     <>
       <header className="page-head">
-        <Link className="back" to="/">{t("an.back")}</Link>
+        <Link className="back" to={fromMore ? "/more" : "/"}>{t(fromMore ? "an.backMore" : "an.back")}</Link>
         <div className="head-line mhead" data-c={pid === "weight" ? "weight" : pid === "steps" ? "steps" : pid === "active" ? "move" : pid === "sleep" ? "moon" : pid === "feel" ? "habits" : "heart"}>
           <span className="card-ic"><Icon name={c.icon} /></span><h1>{t(`an.m.${pid}` as MessageKey)}</h1>
         </div>
@@ -284,7 +302,7 @@ export function MetricPage({ days, settings }: { days: DaysMap; settings: Settin
               {(["day", "week", "month"] as Grouping[]).map((x) => <button key={x} type="button" role="radio" aria-checked={g === x} className={g === x ? "on" : ""} onClick={() => { setGrouping(x); setPicked(null); }}>{t(`an.group.${x}` as MessageKey)}</button>)}
             </div>
             <div className="mchart-wrap">
-              <MetricChart buckets={buckets} kind={c.kind} second={second} smooth={smooth ?? undefined} goal={goal} events={events} hue={c.hue}
+              <MetricChart buckets={buckets} kind={c.kind} second={second} smooth={smooth ?? undefined} goal={goalOnChart} events={events} hue={c.hue}
                 label={(b) => `${bucketName(b)}: ${b.v == null ? "—" : num(b.v)}`} tick={tick} picked={picked} onPick={setPicked} zeroBase={c.zero} />
               {pick && (
                 <div className="mpop" role="dialog" aria-label={bucketName(pick)} style={{ left: `${Math.min(80, Math.max(20, ((picked! + 0.5) / buckets.length) * 100))}%` }}>
@@ -300,7 +318,7 @@ export function MetricPage({ days, settings }: { days: DaysMap; settings: Settin
                 </div>
               )}
             </div>
-            <p className="mlegend">{smooth && <span><i className="lg-smooth" style={{ background: c.hue[1] }} />{t(pid === "weight" ? "an.lg.trend" : "an.lg.avg7")}</span>}{goal != null && <span><i className="lg-goal" />{t("an.lg.goal")}</span>}{events.some((x) => x > 0) && <span>{t("an.lg.stars")}</span>}</p>
+            <p className="mlegend">{smooth && <span><i className="lg-smooth" style={{ background: c.hue[1] }} />{t(pid === "weight" ? "an.lg.trend" : "an.lg.avg7")}</span>}{goalOnChart != null && <span><i className="lg-goal" />{t("an.lg.goal")}</span>}{toGoal != null && <span>{toGoal > 0 ? t("an.lg.toGoal", { kg: fmtKg(toGoal, lang), goal: fmtKg(goal!, lang) }) : t("an.lg.goalMet")}</span>}{events.some((x) => x > 0) && <span>{t("an.lg.stars")}</span>}</p>
             </>)}
           </>
         )}

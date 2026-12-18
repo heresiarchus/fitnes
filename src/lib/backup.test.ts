@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { makeBackup, parseBackup } from "./backup";
 import { daysToCsv } from "./csv";
 import { buildReport } from "./report";
-import { makeT } from "../i18n";
+import { loadLang, makeT } from "../i18n";
 import type { DayEntry } from "./types";
 
 const legacy = {
@@ -47,7 +47,8 @@ describe("exports", () => {
     expect(csv).toContain("Вставання зі стільця 1x15; Планка 1x3");
     expect(csv).toContain('"say ""hi"", ok"');
   });
-  it("builds a text report in both languages", () => {
+  it("builds a text report in both languages", async () => {
+    await loadLang("en");
     const map = { [days[0].date]: days[0] };
     const dates = ["2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13", "2026-11-14", "2026-11-15"];
     const prev = dates.map((x) => x.replace("2026-11-1", "2026-11-0"));
