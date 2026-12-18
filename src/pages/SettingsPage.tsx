@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { ReminderStylePicker } from "../components/ReminderStylePicker";
 import { applyLook } from "../look";
 import { Head } from "../components/Head";
@@ -44,6 +44,9 @@ import { APK_URL, askNotifications, isNative, newerShell, notificationsAllowed, 
 import { checkForUpdate } from "../components/PwaPrompt";
 
 type Status = { text: string; kind?: "ok" | "err" };
+
+/** A settings sub-heading with its explanation behind "?". */
+const SubH = ({ title, help }: { title: string; help: string }) => <div className="sub-h-help"><Head as="label" title={title} help={help} /></div>;
 
 /** Explanations that belong to a whole settings category, shown behind "?" next to its title. */
 const CAT_HELP: Record<string, MessageKey> = {
@@ -221,10 +224,11 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
     await syncNow();
   }
 
-  if (!cat) return <SettingsMenu settings={settings} syncOn={!!syncCfg} sheetsOn={!!sheets} />;
+  if (!cat) return <SettingsMenu settings={settings} syncOn={!!syncCfg} sheets={sheets} />;
   const catTitle = t(`cat.${cat}` as MessageKey);
+  // Keyed by category, so help left open on one page doesn't stay open on the next.
   return (
-    <>
+    <Fragment key={cat}>
       <header className="page-head">
         <Link className="back" to="/settings">‹ {t("nav.settings")}</Link>
         <Head as="h1" title={catTitle} help={CAT_HELP[cat] ? t(CAT_HELP[cat]) : undefined} />
@@ -233,46 +237,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
       {cat === "connect" && (
         <>
       <section className="block">
-        <Head title={t("sync.title")} />
-        <SyncBadge detailed />
-        {syncCfg ? (
-          <>
-            <p className="status" style={{ margin: 0 }}>{t("sync.connectedTo", { repo: syncCfg.repo })}</p>
-            <div className="actions">
-              <button type="button" onClick={() => void syncNow()}>{t("sync.now")}</button>
-              <button type="button" onClick={copyPairCode}>{t("sync.copyCode")}</button>
-              <button type="button" className="danger" onClick={disconnect}>{t("sync.disconnect")}</button>
-            </div>
-          </>
-        ) : (
-          <>
-            <Head as="label" title={null} helpLabel={t("help.sync.how")} help={(
-              <ol className="steps-list">
-                <li>{t("sync.step1")}</li>
-                <li>{t("sync.step2")}</li>
-                <li>{t("sync.step3")}</li>
-              </ol>
-            )} />
-            <div className="fields one">
-              <div className="field">
-                <Head as="label" title={t("sync.code")} help={t("sync.codeHelp")} />
-                <input type="password" autoComplete="off" aria-label={t("sync.code")} placeholder={t("sync.codePh")} value={token} onChange={(e) => setToken(e.target.value)} />
-              </div>
-              {pair ? <span className="status ok">{t("sync.repoFromCode", { repo: pair.repo })}</span> : (
-                <label className="field"><span>{t("sync.repo")}</span>
-                  <input type="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="heresiarchus/fitnes-data" value={repo} onChange={(e) => setRepo(e.target.value)} />
-                </label>
-              )}
-            </div>
-            <div className="actions">
-              <button type="button" className="primary" onClick={connect} disabled={connecting || !token.trim() || (!pair && !repo.trim())}>{t("sync.connect")}</button>
-            </div>
-          </>
-        )}
-        {syncMsg.text && <p className={"status " + (syncMsg.kind ?? "")} role="status">{syncMsg.text}</p>}
-      </section>
-      <section className="block">
-        <Head title={t("hc.title")} />
+        <Head title={t("hc.title")} help={t("h.hc")} />
         {isNative ? (
           <>
             <span className={"status" + (health?.lastError ? " err" : health?.on ? " ok" : "")} role="status">
@@ -388,6 +353,50 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
           </>
         ) : <p className="help-text">{t("scale.webOnly")}</p>}
       </section>
+      <section className="block">
+        <details className="adv" open={!!syncCfg}>
+          <summary>{t("adv.title")}</summary>
+          <div className="ctx">
+        <Head title={t("adv.github")} help={t("h.github")} />
+        <SyncBadge detailed />
+        {syncCfg ? (
+          <>
+            <p className="status" style={{ margin: 0 }}>{t("sync.connectedTo", { repo: syncCfg.repo })}</p>
+            <div className="actions">
+              <button type="button" onClick={() => void syncNow()}>{t("sync.now")}</button>
+              <button type="button" onClick={copyPairCode}>{t("sync.copyCode")}</button>
+              <button type="button" className="danger" onClick={disconnect}>{t("sync.disconnect")}</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <Head as="label" title={null} helpLabel={t("help.sync.how")} help={(
+              <ol className="steps-list">
+                <li>{t("sync.step1")}</li>
+                <li>{t("sync.step2")}</li>
+                <li>{t("sync.step3")}</li>
+              </ol>
+            )} />
+            <div className="fields one">
+              <div className="field">
+                <Head as="label" title={t("sync.code")} help={t("sync.codeHelp")} />
+                <input type="password" autoComplete="off" aria-label={t("sync.code")} placeholder={t("sync.codePh")} value={token} onChange={(e) => setToken(e.target.value)} />
+              </div>
+              {pair ? <span className="status ok">{t("sync.repoFromCode", { repo: pair.repo })}</span> : (
+                <label className="field"><span>{t("sync.repo")}</span>
+                  <input type="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="heresiarchus/fitnes-data" value={repo} onChange={(e) => setRepo(e.target.value)} />
+                </label>
+              )}
+            </div>
+            <div className="actions">
+              <button type="button" className="primary" onClick={connect} disabled={connecting || !token.trim() || (!pair && !repo.trim())}>{t("sync.connect")}</button>
+            </div>
+          </>
+        )}
+        {syncMsg.text && <p className={"status " + (syncMsg.kind ?? "")} role="status">{syncMsg.text}</p>}
+          </div>
+        </details>
+      </section>
         </>
       )}
       {cat === "sources" && (
@@ -397,7 +406,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
         <div className={"src-list" + (settings.healthLinked ? "" : " locked")}>
           {SOURCE_KEYS.map((k) => (
             <div className="src-row" key={k}>
-              <span>{t(`src.${k}` as MessageKey)}</span>
+              <div className="src-lbl"><Head as="label" title={t(`src.${k}` as MessageKey)} help={t(`h.src.${k}` as MessageKey)} /></div>
               <div className="seg full" role="radiogroup" aria-label={t(`src.${k}` as MessageKey)}>
                 <button type="button" role="radio" disabled={!settings.healthLinked} aria-checked={fromWatch(settings, k)} className={fromWatch(settings, k) ? "on" : ""} onClick={() => updateSettings({ sources: { ...settings.sources, [k]: true } })}>{t("src.samsung")}</button>
                 <button type="button" role="radio" disabled={!settings.healthLinked} aria-checked={!fromWatch(settings, k)} className={!fromWatch(settings, k) ? "on" : ""} onClick={() => updateSettings({ sources: { ...settings.sources, [k]: false } })}>{t("src.manual")}</button>
@@ -434,28 +443,28 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
           return (
             <>
               {isNative && <p className="status" style={{ margin: 0 }}>{t("remind.widgetHint")}</p>}
-              <span className="sub-h">{t("remind.evening")}</span>
+              <SubH title={t("remind.evening")} help={t("h.rem.evening")} />
               {onOff(ev.on, (v) => setReminder("evening", { on: v }), t("remind.evening"))}
               <div className="fields two">
-                <label className="field"><span>{t("remind.from")}</span>
-                  <input type="time" value={ev.time} disabled={!ev.on} onChange={(e) => e.target.value && setReminder("evening", { time: e.target.value })} />
-                </label>
-                <label className="field"><span>{t("remind.until")}</span>
-                  <input type="time" value={ev.until ?? ""} disabled={!ev.on} onChange={(e) => e.target.value && setReminder("evening", { until: e.target.value })} />
-                </label>
+                <div className="field"><Head as="label" title={t("remind.from")} help={t("h.rem.from")} />
+                  <input type="time" aria-label={t("remind.from")} value={ev.time} disabled={!ev.on} onChange={(e) => e.target.value && setReminder("evening", { time: e.target.value })} />
+                </div>
+                <div className="field"><Head as="label" title={t("remind.until")} help={t("h.rem.until")} />
+                  <input type="time" aria-label={t("remind.until")} value={ev.until ?? ""} disabled={!ev.on} onChange={(e) => e.target.value && setReminder("evening", { until: e.target.value })} />
+                </div>
               </div>
               <div className="fields">
-                <label className="field"><span>{t("remind.every")}</span>
-                  <select value={ev.every ?? 5} disabled={!ev.on} onChange={(e) => setReminder("evening", { every: Number(e.target.value) })}>
+                <div className="field"><Head as="label" title={t("remind.every")} help={t("h.rem.every")} />
+                  <select aria-label={t("remind.every")} value={ev.every ?? 5} disabled={!ev.on} onChange={(e) => setReminder("evening", { every: Number(e.target.value) })}>
                     {[5, 10, 15, 30, 60].map((m) => <option key={m} value={m}>{m} {t("common.min")}</option>)}
                   </select>
-                </label>
+                </div>
               </div>
               {ev.on && <ReminderStylePicker value={ev.style} every={ev.every ?? 5} onChange={(style) => setReminder("evening", { style })}
                 sound={ev.sound} soundTitle={ev.soundTitle} onSound={(sound, soundTitle) => setReminder("evening", { sound, soundTitle: soundTitle ?? ev.soundTitle })} />}
-              <span className="sub-h">{t("remind.includeBp")}</span>
+              <SubH title={t("remind.includeBp")} help={t("h.rem.bp")} />
               {onOff(settings.reminders.bp.on, (v) => setReminder("bp", { on: v }), t("remind.includeBp"))}
-              <span className="sub-h">{t("remind.review")}</span>
+              <SubH title={t("remind.review")} help={t("h.rem.review")} />
               <div className="remind-ctl">
                 {onOff(settings.reminders.review.on, (v) => setReminder("review", { on: v }), t("remind.review"))}
                 <input type="time" aria-label={t("remind.time")} value={settings.reminders.review.time} disabled={!settings.reminders.review.on} onChange={(e) => e.target.value && setReminder("review", { time: e.target.value })} />
@@ -488,13 +497,13 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
       {cat === "look" && (
         <>
       <section className="block">
-        <span className="sub-h">{t("settings.theme")}</span>
+        <SubH title={t("settings.theme")} help={t("h.look.theme")} />
         <div className="seg full" role="radiogroup" aria-label={t("settings.theme")}>
           {(["light", "dark", "auto"] as const).map((th) => (
             <button key={th} type="button" role="radio" aria-checked={settings.theme === th} className={settings.theme === th ? "on" : ""} onClick={() => { applyLook(th, settings.palette); void updateSettings({ theme: th as Theme }); }}>{t(`settings.theme.${th}` as MessageKey)}</button>
           ))}
         </div>
-        <span className="sub-h">{t("pal.title")}</span>
+        <SubH title={t("pal.title")} help={t("h.look.pal")} />
         <div className="pal-grid">
           {PALETTES.map((p) => (
             <button key={p} type="button" className={"pal" + (settings.palette === p ? " on" : "")} aria-pressed={settings.palette === p} onClick={() => { applyLook(settings.theme, p); void updateSettings({ palette: p }); }}>
@@ -507,14 +516,14 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
           ))}
         </div>
         <div className="fields one">
-          <label className="field"><span>{t("settings.lang")}</span>
-            <select value={settings.lang} onChange={(e) => updateSettings({ lang: e.target.value as Lang })}>
+          <div className="field"><Head as="label" title={t("settings.lang")} help={t("h.look.lang")} />
+            <select aria-label={t("settings.lang")} value={settings.lang} onChange={(e) => updateSettings({ lang: e.target.value as Lang })}>
               <option value="uk">Українська</option>
               <option value="en">English</option>
             </select>
-          </label>
+          </div>
         </div>
-        <div className="field"><span>{t("settings.hideWeight")}</span>
+        <div className="field"><Head as="label" title={t("settings.hideWeight")} help={t("h.look.hideWeight")} />
           <div className="seg full" role="radiogroup" aria-label={t("settings.hideWeight")}>
             <button type="button" role="radio" aria-checked={!settings.hideWeight} className={!settings.hideWeight ? "on" : ""} onClick={() => updateSettings({ hideWeight: false })}>{t("settings.hideWeight.show")}</button>
             <button type="button" role="radio" aria-checked={settings.hideWeight} className={settings.hideWeight ? "on" : ""} onClick={() => updateSettings({ hideWeight: true })}>{t("settings.hideWeight.hide")}</button>
@@ -533,7 +542,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
             });
             return (
               <div className="src-row" key={g.metric}>
-                <span>{t(`goal.${g.metric}` as MessageKey)}{def.unit ? `, ${def.unit}` : ""}</span>
+                <div className="src-lbl"><Head as="label" title={`${t(`goal.${g.metric}` as MessageKey)}${def.unit ? `, ${def.unit}` : ""}`} help={t(`h.goal.${g.metric}` as MessageKey)} /></div>
                 <div className="remind-ctl goal-ctl">
                   <div className="seg full" role="radiogroup" aria-label={t(`goal.${g.metric}` as MessageKey)}>
                     <button type="button" role="radio" aria-checked={g.on} className={g.on ? "on" : ""} onClick={() => setGoal({ on: true })}>{t("remind.on")}</button>
@@ -550,16 +559,16 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
         <>
       <section className="block">
         <div className="fields">
-          <label className="field"><span>{t("phase.label")}</span>
-            <select value={settings.phase} onChange={(e) => updateSettings({ phase: e.target.value as Phase })}>
+          <div className="field"><Head as="label" title={t("phase.label")} help={t("h.prog.phase")} />
+            <select aria-label={t("phase.label")} value={settings.phase} onChange={(e) => updateSettings({ phase: e.target.value as Phase })}>
               {(["1", "2", "3"] as const).map((p) => <option key={p} value={p}>{t(`phase.${p}` as MessageKey)}</option>)}
             </select>
-          </label>
-          <label className="field"><span>{t("settings.startDate")}</span>
-            <input type="date" value={settings.startDate} onChange={(e) => e.target.value && updateSettings({ startDate: e.target.value })} />
-          </label>
+          </div>
+          <div className="field"><Head as="label" title={t("settings.startDate")} help={t("h.prog.start")} />
+            <input type="date" aria-label={t("settings.startDate")} value={settings.startDate} onChange={(e) => e.target.value && updateSettings({ startDate: e.target.value })} />
+          </div>
         </div>
-        <div className="field"><Head as="label" title={t("settings.bpMark")} />
+        <div className="field"><Head as="label" title={t("settings.bpMark")} help={t("h.prog.bpMark")} />
           <div className="fields two">
             <Stepper value={String(settings.bpMark.sys)} onChange={(v) => num(v) && updateSettings({ bpMark: { ...settings.bpMark, sys: num(v)! } })} step={5} min={90} max={200} label={t("form.bpSys")} />
             <Stepper value={String(settings.bpMark.dia)} onChange={(v) => num(v) && updateSettings({ bpMark: { ...settings.bpMark, dia: num(v)! } })} step={5} min={50} max={130} label={t("form.bpDia")} />
@@ -571,14 +580,13 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
       {cat === "data" && (
         <>
       <section className="block">
-        <label className="field"><span>{t("ht.label")}</span>
-          <input type="number" inputMode="numeric" min={120} max={230} defaultValue={settings.heightCm ?? ""} placeholder="180"
+        <div className="field"><Head as="label" title={t("ht.label")} help={t("h.data.height")} />
+          <input type="number" aria-label={t("ht.label")} inputMode="numeric" min={120} max={230} defaultValue={settings.heightCm ?? ""} placeholder="180"
             onBlur={(e) => { const v = Number(e.target.value); void updateSettings({ heightCm: v >= 120 && v <= 230 ? v : null, heightAsked: true }); }} />
-        </label>
-        <p className="status" style={{ margin: 0 }}>{t("ht.why")}</p>
+        </div>
       </section>
       <section className="block">
-        <span className="status num">{t("settings.count", { n: count })}</span>
+        <Head title={t("data.files")} help={t("h.data.files")} sub={t("settings.count", { n: count })} />
         <div className="actions">
           <button type="button" onClick={exportJson}>{t("settings.backup")}</button>
           <button type="button" onClick={() => fileRef.current?.click()}>{t("settings.import")}</button>
@@ -610,7 +618,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
       {cat === "about" && (
         <>
       <section className="block">
-        <Head title={t("ver.title")} right={<span className="status num">{t("ver.built", { t: built })}</span>} />
+        <Head title={t("ver.title")} help={t("h.about.ver")} right={<span className="status num">{t("ver.built", { t: built })}</span>} />
         <div className="actions">
           <button type="button" onClick={() => { void checkForUpdate().then(() => setVerMsg(t("ver.checked"))); }}>{t("ver.check")}</button>
         </div>
@@ -624,6 +632,6 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
       </section>
         </>
       )}
-    </>
+    </Fragment>
   );
 }

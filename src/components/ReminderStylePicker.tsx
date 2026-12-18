@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { type MessageKey, useI18n } from "../i18n";
 import { type ReminderPerms, APK_URL, DEFAULT_SOUND, nativeReminders, openReminderSettings, pickReminderSound, playReminderSound, reminderPerms, testReminder } from "../native";
 import { REMINDER_STYLES, type ReminderStyle } from "../lib/types";
+import { Head } from "./Head";
 
 /** A small drawing of a phone showing how the evening reminder appears in that style. */
 function Preview({ style }: { style: ReminderStyle }) {
@@ -67,7 +68,7 @@ export function ReminderStylePicker({ value, every, onChange, sound, soundTitle,
 
   return (
     <>
-      <span className="sub-h">{t("remind.style.title")}</span>
+      <div className="sub-h-help"><Head as="label" title={t("remind.style.title")} help={t("h.rem.style")} /></div>
       <div className="rs-grid" role="radiogroup" aria-label={t("remind.style.title")}>
         {REMINDER_STYLES.map((s) => (
           <button key={s} type="button" role="radio" aria-checked={cur === s} className={"rs-opt" + (cur === s ? " on" : "")} onClick={() => onChange(s)}>
@@ -94,7 +95,7 @@ export function ReminderStylePicker({ value, every, onChange, sound, soundTitle,
             </ul>
           )}
           {perms && needs.some((k) => !perms[k]) && <p className="status" style={{ margin: 0 }}>{t("remind.perm.why")}</p>}
-          <span className="sub-h">{t("snd.title")}</span>
+          <div className="sub-h-help"><Head as="label" title={t("snd.title")} help={t("h.rem.sound")} /></div>
           <div className="snd-list" role="radiogroup" aria-label={t("snd.title")}>
             {[...SOUNDS, ...(curSound.startsWith("uri:") ? [curSound] : [])].map((x) => (
               <div key={x} className={"snd" + (curSound === x ? " on" : "")}>

@@ -23,8 +23,9 @@ const DiaryPage = lazy(() => pages.diary().then((m) => ({ default: m.DiaryPage }
 const CalendarPage = lazy(() => pages.calendar().then((m) => ({ default: m.CalendarPage })));
 const Reports = lazy(() => pages.reports().then((m) => ({ default: m.Reports })));
 const SettingsPage = lazy(() => pages.settings().then((m) => ({ default: m.SettingsPage })));
-const MetricPage = lazy(() => pages.metric().then((m) => ({ default: m.MetricPage })));
+const MetricRedirect = lazy(() => pages.metric().then((m) => ({ default: m.MetricRedirect })));
 const MorePage = lazy(() => pages.more().then((m) => ({ default: m.MorePage })));
+const AreaPage = lazy(() => pages.more().then((m) => ({ default: m.AreaPage })));
 const preload = () => Object.values(pages).forEach((load) => void load());
 import { askNotifications, isNative, listenNativeOpens, syncReminders, updateWidget } from "./native";
 
@@ -96,9 +97,9 @@ function Shell() {
             <Route path="/reports" element={<Reports days={days} settings={settings} />} />
             <Route path="/settings" element={<SettingsPage days={days} settings={settings} />} />
             <Route path="/settings/:cat" element={<SettingsPage days={days} settings={settings} />} />
-            <Route path="/m/:id" element={<MetricPage days={days} settings={settings} />} />
+            <Route path="/m/:id" element={<MetricRedirect />} />
             <Route path="/more" element={<MorePage days={days} settings={settings} />} />
-            <Route path="/more/:area" element={<MorePage days={days} settings={settings} />} />
+            <Route path="/more/:area" element={<AreaPage days={days} settings={settings} />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           </Suspense>
@@ -107,7 +108,7 @@ function Shell() {
       <nav className="tabbar no-print" aria-label="Main">
         <div className="side-brand" aria-hidden="true"><Logo size={36} /><b>Fitnes</b></div>
         {TABS.map((tab) => (
-          <NavLink key={tab.key} to={tab.to} end={tab.to === "/"} className={({ isActive }) => (isActive || (tab.key === "analytics" && /^\/(m|history|reports)(\/|$)/.test(location.pathname)) ? "on" : "")}>
+          <NavLink key={tab.key} to={tab.to} end={tab.to === "/"} className={({ isActive }) => (isActive || (tab.key === "analytics" && /^\/(m|more|history|reports)(\/|$)/.test(location.pathname)) ? "on" : "")}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[tab.key]} /></svg>
             <span>{t(`nav.${tab.key}` as MessageKey)}</span>
           </NavLink>

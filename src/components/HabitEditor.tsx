@@ -5,6 +5,7 @@ import { defaultMeasure } from "../lib/habits";
 import { num } from "../lib/format";
 import type { Habit, HabitMeasure, MeasureType } from "../lib/types";
 import { MEASURE_TYPES } from "../lib/types";
+import { Head } from "./Head";
 import { HabitMarker } from "./HabitMarker";
 
 const UNITS = ["раз", "хв", "год", "км", "м", "кроків", "склянок", "мл", "г", "кг", "сторінок", "підходів"];
@@ -16,10 +17,10 @@ export function HabitEditor({ habit, onSave, onDelete }: { habit: Habit; onSave:
   const [preview, setPreview] = useState<HabitRow>(rowFromMark(undefined));
   const m: HabitMeasure = h.measure ?? { type: "status" };
   const setM = (patch: Partial<HabitMeasure>) => setH((x) => ({ ...x, measure: { ...m, ...patch } }));
-  const numField = (key: "min" | "max" | "step" | "target", label: string) => (
-    <label className="field"><span>{label}</span>
-      <input type="text" inputMode="decimal" value={m[key] ?? ""} onChange={(e) => setM({ [key]: e.target.value === "" ? undefined : num(e.target.value) ?? undefined })} />
-    </label>
+  const numField = (key: "min" | "max" | "step" | "target", label: string, help?: string) => (
+    <div className="field"><Head as="label" title={label} help={help} />
+      <input type="text" inputMode="decimal" aria-label={label} value={m[key] ?? ""} onChange={(e) => setM({ [key]: e.target.value === "" ? undefined : num(e.target.value) ?? undefined })} />
+    </div>
   );
   const changed = JSON.stringify(h) !== JSON.stringify(habit);
 
@@ -32,36 +33,38 @@ export function HabitEditor({ habit, onSave, onDelete }: { habit: Habit; onSave:
       <label className="field"><span>{t("habit.name")}</span>
         <input type="text" maxLength={80} value={h.title} onChange={(e) => setH({ ...h, title: e.target.value })} />
       </label>
-      <label className="field"><span>{t("habit.minVersion")}</span>
-        <input type="text" maxLength={120} value={h.minVersion} onChange={(e) => setH({ ...h, minVersion: e.target.value })} />
-      </label>
+      <div className="field"><Head as="label" title={t("habit.minVersion")} help={t("h.hb.minVersion")} />
+        <input type="text" aria-label={t("habit.minVersion")} maxLength={120} value={h.minVersion} onChange={(e) => setH({ ...h, minVersion: e.target.value })} />
+      </div>
 
-      <label className="field"><span>{t("hb.type")}</span>
-        <select value={m.type} onChange={(e) => setH({ ...h, measure: e.target.value === "status" ? undefined : defaultMeasure(e.target.value as MeasureType) })}>
+      <div className="field"><Head as="label" title={t("hb.type")} help={t("h.hb.type")} />
+        <select aria-label={t("hb.type")} value={m.type} onChange={(e) => setH({ ...h, measure: e.target.value === "status" ? undefined : defaultMeasure(e.target.value as MeasureType) })}>
           {MEASURE_TYPES.map((k) => <option key={k} value={k}>{t(`hb.type.${k}` as MessageKey)}</option>)}
         </select>
-      </label>
+      </div>
       {["count", "slider", "drum"].includes(m.type) && (
         <>
-          <label className="field"><span>{t("hb.unit")}</span>
-            <input type="text" list="hb-units" maxLength={20} value={m.unit ?? ""} onChange={(e) => setM({ unit: e.target.value })} />
+          <div className="field"><Head as="label" title={t("hb.unit")} help={t("h.hb.unit")} />
+            <input type="text" aria-label={t("hb.unit")} list="hb-units" maxLength={20} value={m.unit ?? ""} onChange={(e) => setM({ unit: e.target.value })} />
             <datalist id="hb-units">{UNITS.map((u) => <option key={u} value={u} />)}</datalist>
-          </label>
-          <div className="fields three">{numField("min", t("hb.min"))}{numField("max", t("hb.max"))}{numField("step", t("hb.step"))}</div>
-          {numField("target", t("hb.target"))}
+          </div>
+          <div className="field"><Head as="label" title={t("hb.limits")} help={t("h.hb.range")} />
+            <div className="fields three">{numField("min", t("hb.min"))}{numField("max", t("hb.max"))}{numField("step", t("hb.step"))}</div>
+          </div>
+          {numField("target", t("hb.target"), t("h.hb.target"))}
         </>
       )}
       {m.type === "scale" && (
-        <label className="field"><span>{t("hb.scaleMax")}</span>
-          <select value={m.max ?? 5} onChange={(e) => setM({ max: Number(e.target.value) })}>
+        <div className="field"><Head as="label" title={t("hb.scaleMax")} help={t("h.hb.scaleMax")} />
+          <select aria-label={t("hb.scaleMax")} value={m.max ?? 5} onChange={(e) => setM({ max: Number(e.target.value) })}>
             {[3, 4, 5, 7, 10].map((n) => <option key={n} value={n}>1–{n}</option>)}
           </select>
-        </label>
+        </div>
       )}
       {m.type === "choice" && (
-        <label className="field"><span>{t("habit.fieldOptions")}</span>
-          <input type="text" maxLength={300} value={(m.options ?? []).join(", ")} onChange={(e) => setM({ options: e.target.value.split(",").map((o) => o.trim()).filter(Boolean) })} />
-        </label>
+        <div className="field"><Head as="label" title={t("habit.fieldOptions")} help={t("h.hb.options")} />
+          <input type="text" aria-label={t("habit.fieldOptions")} maxLength={300} value={(m.options ?? []).join(", ")} onChange={(e) => setM({ options: e.target.value.split(",").map((o) => o.trim()).filter(Boolean) })} />
+        </div>
       )}
 
       <span className="sub-h">{t("hb.preview")}</span>

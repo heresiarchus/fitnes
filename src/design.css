@@ -490,3 +490,29 @@ a.goal:active { transform: scale(0.97); }
 .sub-checks { display: grid; gap: 4px; margin: -4px 0 6px 34px; }
 .sub-checks input[type="text"] { width: 100%; }
 .day-delete { margin: 4px 0 12px; justify-content: center; }
+/* Area pages: calendar toggle beside the headline, the custom-range link, quiet link rows. */
+.mbig-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.icon-btn { width: 44px; min-height: 44px; height: 44px; padding: 0; border-radius: 12px; background: var(--field); color: var(--ink); }
+.icon-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn.on { background: var(--accent); color: var(--on-accent); }
+.range-link { justify-self: center; font-size: 0.88rem; min-height: 36px; }
+.mrow.quiet > span { color: var(--muted); font-weight: 600; }
+.mrow.quiet > small { grid-column: 1 / -1; }
+
+/* Settings: sub-headings and row labels that carry a "?" help */
+.sub-h-help { display: grid; gap: 6px; margin: 2px 0 -2px; }
+.sub-h-help .label-line, .src-lbl .label-line { color: var(--ink); }
+.sub-h-help .label-line { font-size: 0.92rem; font-weight: 700; }
+.src-lbl { display: grid; gap: 6px; }
+.src-lbl .label-line { font-size: 1rem; }
+.menu-t small.menu-st { color: var(--ink); opacity: 0.8; }
+/* Long labels wrap, the "?" stays at the end of the line */
+.label-line { flex-wrap: nowrap; }
+.label-line > .help-btn { flex: none; }
+/* On a phone the on/off switch and its value don't fit side by side */
+@media (max-width: 440px) {
+  .remind-ctl, .goal-ctl { grid-template-columns: minmax(0, 1fr); }
+}
+/* Settings menu: the description may take two lines */
+.menu-t small:not(.menu-st) { white-space: normal; }
+section.block > details.adv { border-top: 0; padding-top: 0; }
