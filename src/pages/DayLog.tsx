@@ -4,7 +4,7 @@ import { ChipScale } from "../components/ChipScale";
 import { SyncWarning } from "../components/SyncBadge";
 import { Card } from "../components/Card";
 import { DiaryAdd, DiaryList } from "../components/Diary";
-import { SamsungCard } from "../components/SamsungCard";
+import { SamsungLine } from "../components/SamsungLine";
 import { ScaleButton } from "../components/ScaleButton";
 import { ChipScale as Scale } from "../components/ChipScale";
 import { HabitMarker } from "../components/HabitMarker";
@@ -210,6 +210,12 @@ function DayForm({ date, today, entry, days, settings, onDate }: FormProps) {
   }
 
   const shift = (n: number) => onDate(iso(addDays(parseIso(date), n)));
+  const dateLabel = (() => {
+    const d = parseIso(date);
+    const text = d.toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", { weekday: "short", day: "numeric", month: "long", ...(date.slice(0, 4) !== today.slice(0, 4) ? { year: "numeric" } : {}) });
+    const rel = date === today ? t("form.todayLabel") : date === iso(addDays(parseIso(today), -1)) ? t("form.yesterday") : null;
+    return { rel, text };
+  })();
 
   const todayDiary = (diary ?? []).filter((x) => x.date === date);
   const habitsDone = habits.filter((h) => f.habits[h.id]?.status).length;
@@ -224,7 +230,12 @@ function DayForm({ date, today, entry, days, settings, onDate }: FormProps) {
         <div className="pnav">
           <button type="button" aria-label={t("form.prevDay")} onClick={() => shift(-1)}>‹</button>
           <div className="pnav-mid">
-            <input type="date" aria-label={t("form.date")} value={date} max={today} onChange={(e) => e.target.value && onDate(e.target.value)} />
+            {/* Readable date on top; the invisible date input underneath opens the calendar on tap. */}
+            <label className="date-pick">
+              <span>{dateLabel.rel && <small>{dateLabel.rel}</small>}{dateLabel.text}</span>
+              <input type="date" aria-label={t("form.date")} value={date} max={today} onChange={(e) => e.target.value && onDate(e.target.value)}
+                onClick={(e) => { try { (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.(); } catch { /* not allowed here */ } }} />
+            </label>
             {date !== today && <button type="button" className="link" onClick={() => onDate(today)}>{t("form.today")}</button>}
           </div>
           <button type="button" aria-label={t("form.nextDay")} onClick={() => shift(1)} disabled={date >= today}>›</button>
@@ -233,10 +244,9 @@ function DayForm({ date, today, entry, days, settings, onDate }: FormProps) {
           {left.length ? t("day.left", { list: left.map((m) => t(`day.left.${m}` as MessageKey)).join(", ") }) : evening || f.feel ? t("day.allDone") : t("day.morningDone")}
           {(saveErr || savedAt) && <small className={saveErr ? "err" : ""}>{saveErr || t("day.saved", { t: savedAt! })}</small>}
         </p>
+        <SamsungLine entry={entry} settings={settings} onNoWeight={() => set("weightChoice", "no")} />
       </section>
       <SyncWarning />
-
-      <SamsungCard entry={entry} settings={settings} onNoWeight={() => set("weightChoice", "no")} />
 
       {!isWatch("weight") && (
         <Card icon="weight" title={t("form.weight")}

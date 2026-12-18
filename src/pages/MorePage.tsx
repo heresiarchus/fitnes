@@ -1,6 +1,7 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Icon, type IconName } from "../components/Card";
+import { WeekCard } from "../components/WeekCard";
 import { useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import {
@@ -23,8 +24,18 @@ const TRIPS: [number, MessageKey][] = [[180, "trip.sumyKharkiv"], [330, "trip.su
 
 type Tone = "good" | "bad" | undefined;
 function Row({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: Tone }) {
-  return <div className={"mrow" + (tone ? " " + tone : "")}><span>{label}</span><b>{value}</b>{sub && <small>{sub}</small>}</div>;
+  // Long text values (e.g. "ходьба до Києва") go on their own line instead of squeezing the label.
+  const long = typeof value === "string" && value.length > 14;
+  return <div className={"mrow" + (tone ? " " + tone : "") + (long ? " long" : "")}><span>{label}</span><b>{value}</b>{sub && <small>{sub}</small>}</div>;
 }
+/** Health Connect workout types → readable names; unknown types read as just "тренування". */
+const WO_LABEL: Record<string, MessageKey> = {
+  walking: "wo.walking", hiking: "wo.hiking", wheelchairWalkPace: "wo.walking", stairClimbing: "wo.stairs", stairs: "wo.stairs",
+  running: "cardio.run", runningTreadmill: "wo.treadmill", cycling: "cardio.cycle", handCycling: "cardio.cycle", bikingStationary: "cardio.bike",
+  swimming: "cardio.pool", swimmingPool: "cardio.pool", swimmingOpenWater: "wo.openWater", elliptical: "cardio.elliptical",
+  rowing: "wo.rowing", rowingMachine: "cardio.rower", yoga: "wo.yoga", pilates: "wo.pilates", dancing: "wo.dancing",
+};
+const workoutLabel = (t: (k: MessageKey) => string, type: string) => t(WO_LABEL[type] ?? "wo.other");
 function Sec({ title, c, children }: { title: string; c: string; children: ReactNode }) {
   return <section className="block" data-c={c}><h2>{title}</h2><div className="mrows">{children}</div></section>;
 }
@@ -43,9 +54,10 @@ export function MorePage({ days, settings }: { days: DaysMap; settings: Settings
     return (
       <>
         <header className="page-head"><h1>{t("more.allTitle")}</h1></header>
+        <WeekCard days={days} settings={settings} />
         <section className="block menu">
           {(["steps", "active", "weight", "sleep", "pulse", "bp", "feel"] as const).map((m) => (
-            <Link key={m} className="menu-row" to={`/m/${m}`} data-c={m === "steps" ? "steps" : m === "active" ? "move" : m === "weight" ? "weight" : m === "sleep" ? "moon" : m === "feel" ? "habits" : "heart"}>
+            <Link key={m} className="menu-row" to={`/m/${m}`} state={{ back: "/more" }} data-c={m === "steps" ? "steps" : m === "active" ? "move" : m === "weight" ? "weight" : m === "sleep" ? "moon" : m === "feel" ? "habits" : "heart"}>
               <span className="card-ic"><Icon name={m === "steps" ? "watch" : m === "active" ? "move" : m === "weight" ? "weight" : m === "sleep" ? "moon" : m === "feel" ? "diary" : "heart"} /></span>
               <span className="menu-t"><b>{t(`an.m.${m}` as MessageKey)}</b></span><span className="menu-go" aria-hidden="true">›</span>
             </Link>
@@ -156,8 +168,12 @@ export function MorePage({ days, settings }: { days: DaysMap; settings: Settings
     sections.push(
       <Sec key="wo" title={t("more.workouts")} c="watch">
         <Row label={t("more.woCount")} value={String(ws.length)} sub={ws.length ? t("more.woSub", { min: fmtInt(sum(ws.map((w) => w.durationMin)), lang), hr: fmtInt(mean(ws.map((w) => w.avgHr).filter((x): x is number => x != null)), lang) }) : t("more.woNone")} />
-        {longest && <Row label={t("more.woLongest")} value={`${fmtInt(longest.durationMin, lang)} ${t("an.u.min")}`} sub={`${longest.type} · ${dl(longest.date)}${longest.distanceKm ? ` · ${fmt(longest.distanceKm, lang)} км` : ""}`} />}
-        <Row label={t("more.eff")} value={effChange == null ? "—" : `${effChange > 0 ? "+" : "−"}${fmt(Math.abs(effChange), lang, 0)}%`} sub={effChange == null ? few(eff.length, 6) : t("more.effSub")} tone={effChange == null ? undefined : effChange > 0 ? "good" : "bad"} />
+        {longest && <Row label={t("more.woLongest")} value={`${fmtInt(longest.durationMin, lang)} ${t("an.u.min")}`} sub={`${workoutLabel(t, longest.type)} · ${dl(longest.date)}${longest.distanceKm ? ` · ${fmt(longest.distanceKm, lang)} км` : ""}`} />}
+        {(() => {
+          // Rounded to whole percent: a change under 0.5% reads as plain "0%" with no colour.
+          const r = effChange == null ? null : Math.round(effChange);
+          return <Row label={t("more.eff")} value={r == null ? "—" : `${r > 0 ? "+" : r < 0 ? "−" : ""}${Math.abs(r)}%`} sub={r == null ? few(eff.length, 6) : t("more.effSub")} tone={r == null || r === 0 ? undefined : r > 0 ? "good" : "bad"} />;
+        })()}
       </Sec>,
     );
     // Strength: days per week, records per exercise, pain on strength days.
@@ -385,7 +401,7 @@ export function MorePage({ days, settings }: { days: DaysMap; settings: Settings
         <Link className="back" to="/more">{t("more.back")}</Link>
         <div className="head-line mhead" data-c={AREA_ICON[area][1]}><span className="card-ic"><Icon name={AREA_ICON[area][0]} /></span><h1>{t(`an.more.${area}` as MessageKey)}</h1></div>
         <div className="seg full" role="radiogroup" aria-label={t("an.period")}>
-          {RANGES.map((r) => <button key={r} type="button" role="radio" aria-checked={range === r} className={range === r ? "on" : ""} onClick={() => setRange(r)}>{r ? t("more.days", { n: r === 365 ? t("an.span.year") : r }) : t("an.span.all")}</button>)}
+          {RANGES.map((r) => <button key={r} type="button" role="radio" aria-checked={range === r} className={range === r ? "on" : ""} onClick={() => setRange(r)}>{r === 365 ? t("an.span.year") : r ? t("more.days", { n: r }) : t("an.span.all")}</button>)}
         </div>
       </header>
       {!dates.some((d) => days[d]) ? <section className="block"><p className="empty">{t("an.noData")}</p></section> : sections}

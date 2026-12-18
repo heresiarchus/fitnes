@@ -67,6 +67,8 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
   const setReminder = (k: ReminderKind, patch: Partial<ReminderCfg>) =>
     updateSettings({ reminders: { ...settings.reminders, [k]: { ...settings.reminders[k], ...patch } } });
   const count = Object.keys(days).length;
+  // Delete-all asks for a typed word, not a tap: null = closed.
+  const [wipe, setWipe] = useState<string | null>(null);
 
   async function exportJson() {
     const all = await liveDays();
@@ -95,8 +97,8 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
   }
 
   async function clearAll() {
-    if (!confirm(t("settings.clearConfirm"))) return;
     await deleteAllDays();
+    setWipe(null);
     setStatus({ text: t("settings.cleared"), kind: "ok" });
   }
 
@@ -434,13 +436,15 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
               {isNative && <p className="status" style={{ margin: 0 }}>{t("remind.widgetHint")}</p>}
               <span className="sub-h">{t("remind.evening")}</span>
               {onOff(ev.on, (v) => setReminder("evening", { on: v }), t("remind.evening"))}
-              <div className="fields three">
+              <div className="fields two">
                 <label className="field"><span>{t("remind.from")}</span>
                   <input type="time" value={ev.time} disabled={!ev.on} onChange={(e) => e.target.value && setReminder("evening", { time: e.target.value })} />
                 </label>
                 <label className="field"><span>{t("remind.until")}</span>
                   <input type="time" value={ev.until ?? ""} disabled={!ev.on} onChange={(e) => e.target.value && setReminder("evening", { until: e.target.value })} />
                 </label>
+              </div>
+              <div className="fields">
                 <label className="field"><span>{t("remind.every")}</span>
                   <select value={ev.every ?? 5} disabled={!ev.on} onChange={(e) => setReminder("evening", { every: Number(e.target.value) })}>
                     {[5, 10, 15, 30, 60].map((m) => <option key={m} value={m}>{m} {t("common.min")}</option>)}
@@ -581,9 +585,25 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
           <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && importJson(e.target.files[0])} />
           <button type="button" onClick={() => histRef.current?.click()}>{t("hist.import")}</button>
           <input ref={histRef} type="file" accept=".csv,text/csv,text/comma-separated-values" multiple hidden onChange={(e) => e.target.files?.length && importHistory(e.target.files)} />
-          <button type="button" className="danger" onClick={clearAll} disabled={!count}>{t("settings.clear")}</button>
         </div>
         {status.text && <p className={"status " + (status.kind ?? "")} role="status">{status.text}</p>}
+      </section>
+      <section className="block danger-zone">
+        <h2>{t("danger.title")}</h2>
+        <p className="status" style={{ margin: 0 }}>{t("danger.sub")}</p>
+        {wipe == null ? (
+          <button type="button" className="danger" onClick={() => setWipe("")} disabled={!count}>{t("settings.clear")}</button>
+        ) : (
+          <>
+            <label className="field"><span>{t("danger.type", { w: t("danger.word") })}</span>
+              <input value={wipe} autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(e) => setWipe(e.target.value)} autoFocus />
+            </label>
+            <div className="actions">
+              <button type="button" onClick={() => setWipe(null)}>{t("common.cancel")}</button>
+              <button type="button" className="danger" disabled={wipe.trim().toLowerCase() !== t("danger.word")} onClick={clearAll}>{t("danger.confirm")}</button>
+            </div>
+          </>
+        )}
       </section>
         </>
       )}

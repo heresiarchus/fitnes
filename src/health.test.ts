@@ -49,7 +49,7 @@ vi.mock("@capgo/capacitor-health", () => ({
   },
 }));
 vi.mock("./native", () => ({ isNative: true }));
-vi.mock("./i18n", () => ({ makeT: () => (k: string) => k }));
+vi.mock("./i18n", () => ({ makeT: () => (k: string) => k, loadLang: async () => {} }));
 vi.mock("./db", () => ({
   getHealthState: async () => h.state,
   setHealthState: async (s: HealthState) => { h.state = s; },
@@ -59,6 +59,9 @@ vi.mock("./db", () => ({
   saveItems: async () => {},
   db: { days: { each: async () => {} }, items: { where: () => ({ equals: () => ({ toArray: async () => [] }) }) } },
 }));
+
+// Call counts depend on how much of today has passed; pin the clock to midday so the test doesn't flake after midnight.
+vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 10, 18, 12, 0) });
 
 const { pullHealth, QUOTA } = await import("./health");
 
