@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { HUES } from "../components/Brand";
 import { Icon, type IconName } from "../components/Card";
 import { MetricChart } from "../components/MetricChart";
@@ -12,13 +12,23 @@ import {
 } from "../lib/analytics";
 import { ddmm, iso, parseIso } from "../lib/date";
 import { fmt, fmtInt, fmtKg, monthName } from "../lib/format";
-import { type Span, SPANS, period } from "../lib/periods";
+import type { Period, Span } from "../lib/periods";
+import { period } from "../lib/periods";
 import { bpSummary } from "../lib/stats";
 import type { DayEntry, DaysMap, Settings } from "../lib/types";
 
 export type PageId = "steps" | "active" | "weight" | "sleep" | "pulse" | "bp" | "feel";
 export const PAGE_IDS: PageId[] = ["steps", "active", "weight", "sleep", "pulse", "bp", "feel"];
 export type Area = "move" | "weight" | "sleep" | "health";
+export const AREAS: Area[] = ["move", "weight", "sleep", "health"];
+/** Metrics on each analytics area page, in the order of its switch. */
+export const AREA_METRICS: Record<Area, PageId[]> = { move: ["steps", "active"], weight: ["weight"], sleep: ["sleep"], health: ["bp", "pulse", "feel"] };
+/** Periods in the one row above the chart; a custom range opens from a link under it. */
+const ROW_SPANS: Span[] = ["week", "month", "quarter", "year", "all"];
+
+export interface PeriodState { span: Span; offset: number; custom: { from: string; to: string } }
+// Three months by default: enough days for the links below the chart (they need 21+).
+export const initialPeriod = (): PeriodState => ({ span: "quarter", offset: 0, custom: { from: iso(new Date(Date.now() - 29 * 864e5)), to: iso(new Date()) } });
 
 interface Cfg { metric: MetricId; second?: MetricId; icon: IconName; hue: [string, string]; kind: "bar" | "line"; agg: "sum" | "mean"; up: boolean; area: Area; unit: MessageKey; zero: boolean }
 export const CFG: Record<PageId, Cfg> = {
@@ -80,26 +90,79 @@ function DayCard({ date, entry, lang, onOpen }: { date: string; entry: DayEntry 
   );
 }
 
-export function MetricPage({ days, settings }: { days: DaysMap; settings: Settings }) {
+/** Old /m/:id links (home, goals, notifications) open the metric inside its area. */
+export function MetricRedirect() {
   const { id = "steps" } = useParams();
-  const fromMore = (useLocation().state as { back?: string } | null)?.back === "/more";
+  const state = useLocation().state;
   const pid = (PAGE_IDS.includes(id as PageId) ? id : "steps") as PageId;
+  return <Navigate replace to={`/more/${CFG[pid].area}?m=${pid}`} state={state} />;
+}
+
+/** The one period row: week, month, 3 months, year, all; arrows step back; a custom range from a link. */
+export function PeriodBar({ st, p, onChange }: { st: PeriodState; p: Period; onChange: (s: PeriodState) => void }) {
+  const { t, lang } = useI18n();
+  const loc = lang === "uk" ? "uk-UA" : "en-GB";
+  const [rangeMonth, setRangeMonth] = useState(() => iso(new Date()).slice(0, 7) + "-01");
+  const [rangeStart, setRangeStart] = useState<string | null>(null);
+  const { span, offset, custom } = st;
+  const label = span === "week" ? `${ddmm(p.from)}–${ddmm(p.to)}` : span === "month" ? monthName(p.from, lang)
+    : span === "quarter" ? `${parseIso(p.from).toLocaleDateString(loc, { month: "short" })} – ${monthName(p.to, lang)}`
+    : span === "year" ? p.from.slice(0, 4) : span === "all" ? t("an.allTime") : `${ddmm(p.from)}–${ddmm(p.to)}`;
+  return (
+    <section className="block mperiod">
+      <div className="seg full spans" role="radiogroup" aria-label={t("an.period")}>
+        {ROW_SPANS.map((s) => <button key={s} type="button" role="radio" aria-checked={span === s} className={span === s ? "on" : ""} onClick={() => onChange({ ...st, span: s, offset: 0 })}>{t(`an.span.${s}` as MessageKey)}</button>)}
+      </div>
+      {span === "custom" && (
+        <div className="rangepick">
+          <div className="pnav">
+            <button type="button" aria-label={t("an.older")} onClick={() => setRangeMonth(iso(new Date(+rangeMonth.slice(0, 4), +rangeMonth.slice(5, 7) - 2, 1)))}>‹</button>
+            <div className="pnav-mid"><h2>{monthName(rangeMonth, lang)}</h2></div>
+            <button type="button" aria-label={t("an.newer")} onClick={() => setRangeMonth(iso(new Date(+rangeMonth.slice(0, 4), +rangeMonth.slice(5, 7), 1)))}>›</button>
+          </div>
+          <MonthGrid month={rangeMonth} lang={lang} disabled={(d) => d > iso(new Date())}
+            render={(d) => {
+              const a = rangeStart ?? custom.from, b = rangeStart ? rangeStart : custom.to;
+              const lo = a < b ? a : b, hi = a < b ? b : a;
+              return { className: d === lo || d === hi ? "r-end" : d > lo && d < hi ? "r-in" : "" };
+            }}
+            onPick={(d) => {
+              if (!rangeStart) { setRangeStart(d); onChange({ ...st, custom: { from: d, to: d } }); return; }
+              const [from, to] = d < rangeStart ? [d, rangeStart] : [rangeStart, d];
+              setRangeStart(null); onChange({ span: "custom", offset: 0, custom: { from, to } });
+            }} />
+          <p className="status" style={{ margin: 0 }}>{rangeStart ? t("an.pickEnd") : t("an.rangeIs", { from: ddmm(custom.from), to: ddmm(custom.to) })}</p>
+        </div>
+      )}
+      {span !== "all" && (
+        <div className="pnav">
+          <button type="button" aria-label={t("an.older")} onClick={() => onChange({ ...st, offset: offset + 1 })}>‹</button>
+          <div className="pnav-mid"><h2>{label}</h2>{offset > 0 && <button type="button" className="link" onClick={() => onChange({ ...st, offset: 0 })}>{t("an.now")}</button>}</div>
+          <button type="button" aria-label={t("an.newer")} disabled={offset === 0} onClick={() => onChange({ ...st, offset: offset - 1 })}>›</button>
+        </div>
+      )}
+      {span !== "custom" && <button type="button" className="link range-link" onClick={() => onChange({ ...st, span: "custom", offset: 0 })}>{t("an.customRange")}</button>}
+    </section>
+  );
+}
+
+interface ViewProps {
+  days: DaysMap; settings: Settings; pid: PageId; p: Period; st: PeriodState; onChange: (s: PeriodState) => void;
+  view: "chart" | "cal"; setView: (v: "chart" | "cal") => void;
+}
+
+/** One metric over the chosen period: headline, chart (or month calendar), tiles, weekday pattern. */
+export function MetricView({ days, settings, pid, p, st, onChange, view, setView }: ViewProps) {
   const c = CFG[pid];
   const { t, lang } = useI18n();
   const nav = useNavigate();
   const loc = lang === "uk" ? "uk-UA" : "en-GB";
-  const [span, setSpan] = useState<Span>("month");
-  const [offset, setOffset] = useState(0);
-  const [custom, setCustom] = useState({ from: iso(new Date(Date.now() - 29 * 864e5)), to: iso(new Date()) });
-  const [grouping, setGrouping] = useState<Grouping | null>(null);
+  const { span, offset } = st;
   const [picked, setPicked] = useState<number | null>(null);
-  const [view, setView] = useState<"chart" | "cal">("chart");
   const [day, setDay] = useState<string | null>(null);
-  const [rangeMonth, setRangeMonth] = useState(() => iso(new Date()).slice(0, 7) + "-01");
-  const [rangeStart, setRangeStart] = useState<string | null>(null);
-  const first = useMemo(() => Object.keys(days).sort()[0], [days]);
-  const p = period(span, offset, { first, ...custom });
-  const g: Grouping = grouping ?? (p.dates.length <= 35 ? "day" : p.dates.length <= 200 ? "week" : "month");
+  useEffect(() => { setPicked(null); setDay(null); }, [pid, p.from, p.to]);
+  // Grouping follows the period: up to ~a month by days, up to ~half a year by weeks, longer by months.
+  const g: Grouping = p.dates.length <= 35 ? "day" : p.dates.length <= 200 ? "week" : "month";
   const v = series(days, c.metric, p.dates);
   const prevV = series(days, c.metric, p.prev);
   const buckets = group(p.dates, v, g, c.agg);
@@ -216,66 +279,23 @@ export function MetricPage({ days, settings }: { days: DaysMap; settings: Settin
   const monday = new Date(2024, 0, 1);
   const wdName = (i: number) => new Date(monday.getTime() + i * 864e5).toLocaleDateString(loc, { weekday: "short" });
 
-  const label = span === "week" ? `${ddmm(p.from)}–${ddmm(p.to)}` : span === "month" ? monthName(p.from, lang)
-    : span === "quarter" ? `${parseIso(p.from).toLocaleDateString(loc, { month: "short" })} – ${monthName(p.to, lang)}`
-    : span === "year" ? p.from.slice(0, 4) : span === "all" ? t("an.allTime") : `${ddmm(p.from)}–${ddmm(p.to)}`;
-  const choose = (s: Span) => { setSpan(s); setOffset(0); setGrouping(null); setPicked(null); setDay(null); if (s !== "month") setView("chart"); };
   const pick = picked != null ? buckets[picked] : null;
+  const openCal = () => { if (span !== "month") onChange({ ...st, span: "month", offset: 0 }); setView(view === "cal" ? "chart" : "cal"); setPicked(null); };
 
   return (
     <>
-      <header className="page-head">
-        <Link className="back" to={fromMore ? "/more" : "/"}>{t(fromMore ? "an.backMore" : "an.back")}</Link>
-        <div className="head-line mhead" data-c={pid === "weight" ? "weight" : pid === "steps" ? "steps" : pid === "active" ? "move" : pid === "sleep" ? "moon" : pid === "feel" ? "habits" : "heart"}>
-          <span className="card-ic"><Icon name={c.icon} /></span><h1>{t(`an.m.${pid}` as MessageKey)}</h1>
-        </div>
-      </header>
-
-      <section className="block mperiod">
-        <div className="seg full spans" role="radiogroup" aria-label={t("an.period")}>
-          {SPANS.map((s) => <button key={s} type="button" role="radio" aria-checked={span === s} className={span === s ? "on" : ""} onClick={() => choose(s)}>{t(`an.span.${s}` as MessageKey)}</button>)}
-        </div>
-        {span === "custom" && (
-          <div className="rangepick">
-            <div className="pnav">
-              <button type="button" aria-label={t("an.older")} onClick={() => setRangeMonth(iso(new Date(+rangeMonth.slice(0, 4), +rangeMonth.slice(5, 7) - 2, 1)))}>‹</button>
-              <div className="pnav-mid"><h2>{monthName(rangeMonth, lang)}</h2></div>
-              <button type="button" aria-label={t("an.newer")} onClick={() => setRangeMonth(iso(new Date(+rangeMonth.slice(0, 4), +rangeMonth.slice(5, 7), 1)))}>›</button>
-            </div>
-            <MonthGrid month={rangeMonth} lang={lang} disabled={(d) => d > iso(new Date())}
-              render={(d) => {
-                const a = rangeStart ?? custom.from, b = rangeStart ? rangeStart : custom.to;
-                const lo = a < b ? a : b, hi = a < b ? b : a;
-                return { className: d === lo || d === hi ? "r-end" : d > lo && d < hi ? "r-in" : "" };
-              }}
-              onPick={(d) => {
-                if (!rangeStart) { setRangeStart(d); setCustom({ from: d, to: d }); return; }
-                const [from, to] = d < rangeStart ? [d, rangeStart] : [rangeStart, d];
-                setCustom({ from, to }); setRangeStart(null); setOffset(0); setPicked(null);
-              }} />
-            <p className="status" style={{ margin: 0 }}>{rangeStart ? t("an.pickEnd") : t("an.rangeIs", { from: ddmm(custom.from), to: ddmm(custom.to) })}</p>
-          </div>
-        )}
-        {span !== "all" && (
-          <div className="pnav">
-            <button type="button" aria-label={t("an.older")} onClick={() => { setOffset(offset + 1); setPicked(null); }}>‹</button>
-            <div className="pnav-mid"><h2>{label}</h2>{offset > 0 && <button type="button" className="link" onClick={() => setOffset(0)}>{t("an.now")}</button>}</div>
-            <button type="button" aria-label={t("an.newer")} disabled={offset === 0} onClick={() => { setOffset(offset - 1); setPicked(null); }}>›</button>
-          </div>
-        )}
-      </section>
-
       <section className="block mmain" data-c={pid === "weight" ? "weight" : pid === "steps" ? "steps" : pid === "active" ? "move" : pid === "sleep" ? "moon" : "heart"}>
         {!xs.length ? <p className="empty">{t("an.noData")}</p> : (
           <>
+            <div className="mbig-row">
             <div className="mbig">
               <b>{pid === "bp" ? (() => { const w = bpWeek(days, p.dates[p.dates.length - 1]); return w.all ? `${w.all.sys}/${w.all.dia}` : "—"; })() : num(headline)}</b>
               <span>{pid === "bp" ? t("an.u.mmhg") : unit} · {t(`an.h.${pid}` as MessageKey)}</span>
               {cmp && <em className={cmp.good == null ? "same" : cmp.good ? "good" : "bad"}>{cmp.text} {t("an.vsPrev")}</em>}
             </div>
-            <div className="seg grp" role="radiogroup" aria-label={t("an.view")}>
-              <button type="button" role="radio" aria-checked={view === "chart"} className={view === "chart" ? "on" : ""} onClick={() => setView("chart")}>{t("an.view.chart")}</button>
-              <button type="button" role="radio" aria-checked={view === "cal"} className={view === "cal" ? "on" : ""} onClick={() => { if (span !== "month") { setSpan("month"); setOffset(0); setGrouping(null); } setView("cal"); setPicked(null); }}>{t("an.view.cal")}</button>
+            <button type="button" className={"icon-btn" + (view === "cal" ? " on" : "")} aria-pressed={view === "cal"} aria-label={t("an.view.cal")} title={t("an.view.cal")} onClick={openCal}>
+              <Icon name="calendar" />
+            </button>
             </div>
             {view === "cal" ? (
               <>
@@ -298,9 +318,6 @@ export function MetricPage({ days, settings }: { days: DaysMap; settings: Settin
                 {day && <DayCard date={day} entry={days[day]} lang={lang} onOpen={() => nav(`/log?date=${day}`)} />}
               </>
             ) : (<>
-            <div className="seg grp" role="radiogroup" aria-label={t("an.grouping")}>
-              {(["day", "week", "month"] as Grouping[]).map((x) => <button key={x} type="button" role="radio" aria-checked={g === x} className={g === x ? "on" : ""} onClick={() => { setGrouping(x); setPicked(null); }}>{t(`an.group.${x}` as MessageKey)}</button>)}
-            </div>
             <div className="mchart-wrap">
               <MetricChart buckets={buckets} kind={c.kind} second={second} smooth={smooth ?? undefined} goal={goalOnChart} events={events} hue={c.hue}
                 label={(b) => `${bucketName(b)}: ${b.v == null ? "—" : num(b.v)}`} tick={tick} picked={picked} onPick={setPicked} zeroBase={c.zero} />
@@ -313,7 +330,7 @@ export function MetricPage({ days, settings }: { days: DaysMap; settings: Settin
                   <button type="button" className="compact primary" onClick={() => {
                     if (g === "day") nav(`/log?date=${pick.start}`);
                     else if (g === "month") nav(`/history?month=${pick.start.slice(0, 7)}`);
-                    else { setSpan("custom"); setOffset(0); setCustom({ from: pick.start, to: pick.end }); setGrouping("day"); setPicked(null); }
+                    else onChange({ span: "custom", offset: 0, custom: { from: pick.start, to: pick.end } });
                   }}>{t(g === "day" ? "an.open.day" : g === "month" ? "an.open.month" : "an.open.week")}</button>
                 </div>
               )}
@@ -361,7 +378,6 @@ export function MetricPage({ days, settings }: { days: DaysMap; settings: Settin
         </section>
       )}
 
-      <Link className="btn block more-btn" to={`/more/${c.area}`}>{t(`an.more.${c.area}` as MessageKey)} →</Link>
     </>
   );
 }

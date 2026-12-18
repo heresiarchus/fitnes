@@ -3,6 +3,7 @@ import { loginLinkFailed, sendCode, signInGoogle, signOut, useSession, verifyCod
 import { cloudConfigured, GOOGLE_LOGIN } from "../cloud/config";
 import { cloudSync, useCloudStatus } from "../cloud/sync";
 import { useI18n } from "../i18n";
+import { Head } from "./Head";
 
 const time = (iso: string | undefined, lang: string) =>
   iso ? new Date(iso).toLocaleString(lang === "uk" ? "uk-UA" : "en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
@@ -64,9 +65,9 @@ export function AccountCard() {
           <span className="or">{t("acc.or")}</span>
         </>
       )}
-      <label className="field"><span>{t("acc.email")}</span>
-        <input type="email" inputMode="email" autoComplete="email" autoCapitalize="none" value={email} onChange={(e) => { setEmail(e.target.value); setSent(false); }} />
-      </label>
+      <div className="field"><Head as="label" title={t("acc.email")} help={t("h.acc.email")} />
+        <input type="email" aria-label={t("acc.email")} inputMode="email" autoComplete="email" autoCapitalize="none" value={email} onChange={(e) => { setEmail(e.target.value); setSent(false); }} />
+      </div>
       {sent && (
         <label className="field"><span>{t("acc.codeIfAny")}</span>
           <input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={10} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />

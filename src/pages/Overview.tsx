@@ -13,6 +13,9 @@ import { fmtInt, fmtKg } from "../lib/format";
 import { periodStats } from "../lib/stats";
 import type { DaysMap, Settings } from "../lib/types";
 
+/** Analytics opened from here comes back here. */
+const HOME = { back: "/" };
+
 export function Overview({ days, settings }: { days: DaysMap; settings: Settings }) {
   const { t, lang } = useI18n();
   const td = days[iso(new Date())];
@@ -39,10 +42,10 @@ export function Overview({ days, settings }: { days: DaysMap; settings: Settings
           <HealthRefresh />
         </div>
         <ul className="today-items">
-          {!settings.hideWeight && <li className="t-weight"><Link to="/m/weight"><span>{t("cal.day.weight")}</span><b>{td?.weight != null ? `${fmtKg(td.weight, lang)} ${t("common.kg")}` : t("today.none")}</b></Link></li>}
-          <li className="t-steps"><Link to="/m/steps"><span>{t("cal.day.steps")}</span><b>{td?.steps != null ? fmtInt(td.steps, lang) : t("today.none")}</b></Link></li>
-          <li className="t-move"><Link to="/m/active"><span>{t("cal.day.walk")}</span><b>{td?.walkMin ? `${td.walkMin} ${t("common.min")}` : t("today.none")}</b></Link></li>
-          <li className="t-feel"><Link to="/m/feel"><span>{t("form.feeling")}</span><b>{td?.feel != null ? `${td.feel} / 5` : td?.flags?.length ? t("today.flags") : td?.ok ? t("today.ok") : t("today.none")}</b></Link></li>
+          {!settings.hideWeight && <li className="t-weight"><Link to="/more/weight?m=weight" state={HOME}><span>{t("cal.day.weight")}</span><b>{td?.weight != null ? `${fmtKg(td.weight, lang)} ${t("common.kg")}` : t("today.none")}</b></Link></li>}
+          <li className="t-steps"><Link to="/more/move?m=steps" state={HOME}><span>{t("cal.day.steps")}</span><b>{td?.steps != null ? fmtInt(td.steps, lang) : t("today.none")}</b></Link></li>
+          <li className="t-move"><Link to="/more/move?m=active" state={HOME}><span>{t("cal.day.walk")}</span><b>{td?.walkMin ? `${td.walkMin} ${t("common.min")}` : t("today.none")}</b></Link></li>
+          <li className="t-feel"><Link to="/more/health?m=feel" state={HOME}><span>{t("form.feeling")}</span><b>{td?.feel != null ? `${td.feel} / 5` : td?.flags?.length ? t("today.flags") : td?.ok ? t("today.ok") : t("today.none")}</b></Link></li>
         </ul>
         <Link className={"btn block" + (td ? "" : " invite")} to="/log">{td ? t("today.more") : t("today.fill")}</Link>
       </section>

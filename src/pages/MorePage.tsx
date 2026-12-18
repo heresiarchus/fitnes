@@ -1,6 +1,7 @@
 import { type ReactNode, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { Icon, type IconName } from "../components/Card";
+import { Head } from "../components/Head";
 import { WeekCard } from "../components/WeekCard";
 import { useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
@@ -13,11 +14,10 @@ import { fmt, fmtInt, fmtKg, monthName } from "../lib/format";
 import { exerciseName } from "../lib/report";
 import { bpSummary } from "../lib/stats";
 import type { DaysMap, DiaryItem, PainArea, Settings } from "../lib/types";
-import { type Area, hasEvent } from "./MetricPage";
+import { period } from "../lib/periods";
+import { AREA_METRICS, AREAS, type Area, hasEvent, initialPeriod, MetricView, type PageId, PeriodBar, type PeriodState } from "./MetricPage";
 
-const AREAS: Area[] = ["move", "weight", "sleep", "health"];
 const AREA_ICON: Record<Area, [IconName, string]> = { move: ["move", "move"], weight: ["weight", "weight"], sleep: ["moon", "moon"], health: ["heart", "heart"] };
-const RANGES = [30, 90, 365, 0] as const;
 
 /** Places to compare a walked distance with (km). Small and fixed: nothing is fetched or cached. */
 const TRIPS: [number, MessageKey][] = [[180, "trip.sumyKharkiv"], [330, "trip.sumyKyiv"], [475, "trip.kyivOdesa"], [540, "trip.kyivLviv"], [790, "trip.kyivWarsaw"], [1340, "trip.kyivBerlin"], [2400, "trip.kyivParis"], [40075, "trip.equator"]];
@@ -36,81 +36,120 @@ const WO_LABEL: Record<string, MessageKey> = {
   rowing: "wo.rowing", rowingMachine: "cardio.rower", yoga: "wo.yoga", pilates: "wo.pilates", dancing: "wo.dancing",
 };
 const workoutLabel = (t: (k: MessageKey) => string, type: string) => t(WO_LABEL[type] ?? "wo.other");
-function Sec({ title, c, children }: { title: string; c: string; children: ReactNode }) {
-  return <section className="block" data-c={c}><h2>{title}</h2><div className="mrows">{children}</div></section>;
+function Sec({ title, c, help, children }: { title: string; c: string; help?: ReactNode; children: ReactNode }) {
+  return <section className="block" data-c={c}><Head title={title} help={help} /><div className="mrows">{children}</div></section>;
 }
 
+/** Links that showed nothing (or have too few days yet), gathered into one line each instead of a row apiece. */
+interface Bag { none: string[]; few: string[] }
+const bag = (): Bag => ({ none: [], few: [] });
+function Quiet({ b }: { b: Bag }) {
+  const { t } = useI18n();
+  return (
+    <>
+      {b.none.length > 0 && <div className="mrow quiet"><span>{t("more.quiet")}</span><small>{b.none.join(" · ")}</small></div>}
+      {b.few.length > 0 && <div className="mrow quiet"><span>{t("more.quietFew")}</span><small>{b.few.join(" · ")}</small></div>}
+    </>
+  );
+}
+
+/** Analytics start: this week, then the four areas, then calendar, list and reports. */
 export function MorePage({ days, settings }: { days: DaysMap; settings: Settings }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <header className="page-head"><h1>{t("more.allTitle")}</h1></header>
+      <WeekCard days={days} settings={settings} />
+      <section className="block menu">
+        {AREAS.map((a) => (
+          <Link key={a} className="menu-row" to={`/more/${a}`} data-c={AREA_ICON[a][1]}>
+            <span className="card-ic"><Icon name={AREA_ICON[a][0]} /></span>
+            <span className="menu-t"><b>{t(`an.area.${a}` as MessageKey)}</b><small>{t(`an.areaSub.${a}` as MessageKey)}</small></span><span className="menu-go" aria-hidden="true">›</span>
+          </Link>
+        ))}
+      </section>
+      <section className="block menu">
+        <Link className="menu-row" to="/history" data-c="table">
+          <span className="card-ic"><Icon name="calendar" /></span>
+          <span className="menu-t"><b>{t("more.calendar")}</b><small>{t("more.calendarSub")}</small></span><span className="menu-go" aria-hidden="true">›</span>
+        </Link>
+        <Link className="menu-row" to="/history?view=list" data-c="table">
+          <span className="card-ic"><Icon name="diary" /></span>
+          <span className="menu-t"><b>{t("more.list")}</b></span><span className="menu-go" aria-hidden="true">›</span>
+        </Link>
+        <Link className="menu-row" to="/reports" data-c="table">
+          <span className="card-ic"><Icon name="data" /></span>
+          <span className="menu-t"><b>{t("more.reports")}</b><small>{t("more.reportsSub")}</small></span><span className="menu-go" aria-hidden="true">›</span>
+        </Link>
+      </section>
+    </>
+  );
+}
+
+/**
+ * One area (move, weight, sleep, health): its metric's chart on top, then the details and links,
+ * all for the period chosen in the one row above.
+ */
+export function AreaPage({ days, settings }: { days: DaysMap; settings: Settings }) {
   const { area: raw } = useParams();
+  const { t } = useI18n();
+  const [sp, setSp] = useSearchParams();
+  const state = useLocation().state as { back?: string } | null;
+  const [st, setSt] = useState<PeriodState>(initialPeriod);
+  const [view, setView] = useState<"chart" | "cal">("chart");
+  const first = useMemo(() => Object.keys(days).sort()[0], [days]);
+  if (!raw || !AREAS.includes(raw as Area)) return <Navigate to="/more" replace />;
+  const area = raw as Area;
+  const metrics = AREA_METRICS[area];
+  const pid = (metrics.includes(sp.get("m") as PageId) ? sp.get("m") : metrics[0]) as PageId;
+  const p = period(st.span, st.offset, { first, ...st.custom });
+  const change = (s: PeriodState) => { setSt(s); if (s.span !== "month") setView("chart"); };
+  const fromHome = state?.back === "/";
+  return (
+    <>
+      <header className="page-head">
+        <Link className="back" to={fromHome ? "/" : "/more"}>{t(fromHome ? "an.back" : "an.backMore")}</Link>
+        <div className="head-line mhead" data-c={AREA_ICON[area][1]}><span className="card-ic"><Icon name={AREA_ICON[area][0]} /></span><h1>{t(`an.area.${area}` as MessageKey)}</h1></div>
+        {metrics.length > 1 && (
+          <div className="seg full" role="radiogroup" aria-label={t("an.metric")}>
+            {metrics.map((m) => <button key={m} type="button" role="radio" aria-checked={pid === m} className={pid === m ? "on" : ""} onClick={() => setSp({ m }, { replace: true, state })}>{t(`an.m.${m}` as MessageKey)}</button>)}
+          </div>
+        )}
+      </header>
+      <PeriodBar st={st} p={p} onChange={change} />
+      <MetricView days={days} settings={settings} pid={pid} p={p} st={st} onChange={change} view={view} setView={setView} />
+      <AreaDetails area={area} dates={p.dates} days={days} settings={settings} />
+    </>
+  );
+}
+
+/** The detail sections of an area for the given days. */
+function AreaDetails({ area, dates, days, settings }: { area: Area; dates: string[]; days: DaysMap; settings: Settings }) {
   const { t, lang } = useI18n();
   const loc = lang === "uk" ? "uk-UA" : "en-GB";
   const workouts = useItems("workout") ?? [];
   const diaryItems = useItems("diary") ?? [];
-  const [range, setRange] = useState<(typeof RANGES)[number]>(90);
   const all = useMemo(() => Object.keys(days).filter((d) => !days[d].deleted).sort(), [days]);
-  const today = iso(new Date());
-
-  if (!raw || !AREAS.includes(raw as Area)) {
-    return (
-      <>
-        <header className="page-head"><h1>{t("more.allTitle")}</h1></header>
-        <WeekCard days={days} settings={settings} />
-        <section className="block menu">
-          {(["steps", "active", "weight", "sleep", "pulse", "bp", "feel"] as const).map((m) => (
-            <Link key={m} className="menu-row" to={`/m/${m}`} state={{ back: "/more" }} data-c={m === "steps" ? "steps" : m === "active" ? "move" : m === "weight" ? "weight" : m === "sleep" ? "moon" : m === "feel" ? "habits" : "heart"}>
-              <span className="card-ic"><Icon name={m === "steps" ? "watch" : m === "active" ? "move" : m === "weight" ? "weight" : m === "sleep" ? "moon" : m === "feel" ? "diary" : "heart"} /></span>
-              <span className="menu-t"><b>{t(`an.m.${m}` as MessageKey)}</b></span><span className="menu-go" aria-hidden="true">›</span>
-            </Link>
-          ))}
-        </section>
-        <section className="block menu">
-          <Link className="menu-row" to="/history" data-c="table">
-            <span className="card-ic"><Icon name="table" /></span>
-            <span className="menu-t"><b>{t("more.calendar")}</b><small>{t("more.calendarSub")}</small></span><span className="menu-go" aria-hidden="true">›</span>
-          </Link>
-          <Link className="menu-row" to="/history?view=list" data-c="table">
-            <span className="card-ic"><Icon name="diary" /></span>
-            <span className="menu-t"><b>{t("more.list")}</b></span><span className="menu-go" aria-hidden="true">›</span>
-          </Link>
-          <Link className="menu-row" to="/reports" data-c="table">
-            <span className="card-ic"><Icon name="data" /></span>
-            <span className="menu-t"><b>{t("more.reports")}</b></span><span className="menu-go" aria-hidden="true">›</span>
-          </Link>
-        </section>
-        <section className="block menu">
-          {AREAS.map((a) => (
-            <Link key={a} className="menu-row" to={`/more/${a}`} data-c={AREA_ICON[a][1]}>
-              <span className="card-ic"><Icon name={AREA_ICON[a][0]} /></span>
-              <span className="menu-t"><b>{t(`an.more.${a}` as MessageKey)}</b></span><span className="menu-go" aria-hidden="true">›</span>
-            </Link>
-          ))}
-        </section>
-      </>
-    );
-  }
-  const area = raw as Area;
-  const start = range ? iso(addDays(new Date(), -(range - 1))) : all[0] ?? today;
-  const dates = datesBetween(start < today ? start : today, today);
   const v = (m: MetricId) => series(days, m, dates);
   const dl = (d: string) => parseIso(d).toLocaleDateString(loc, { day: "numeric", month: "short", year: "numeric" });
   const few = (have: number, need: number) => t("more.few", { have, need });
 
-  // —— Links between metrics, worded for people ——
-  const corr = (title: string, a: MetricId, b: MetricId, lag: number, up: MessageKey, down: MessageKey) => {
-    const [x, y] = lagged(days, dates, a, b, lag);
-    const r = spearman(x, y);
-    const n = x.filter((q, i) => q != null && y[i] != null).length;
-    if (!r) return <Row key={title} label={title} value="—" sub={few(n, 21)} />;
+  // —— Links between metrics, worded for people. Only links that hold get a row; the rest go into one line. ——
+  const link = (b: Bag, title: string, r: ReturnType<typeof spearman>, up: MessageKey, down: MessageKey) => {
+    if (!r) { b.few.push(title); return null; }
     const s = linkStrength(r.rho);
-    if (!r.sure || s === "none") return <Row key={title} label={title} value={t("more.noLink")} sub={t("more.rho", { r: fmt(r.rho, lang, 2), n: r.n })} />;
-    return <Row key={title} label={title} value={`${t(`more.str.${s}` as MessageKey)}: ${t(r.rho > 0 ? up : down)}`} sub={`${t("more.rho", { r: fmt(r.rho, lang, 2), n: r.n })} · ${t("more.notCause")}`} />;
+    if (!r.sure || s === "none") { b.none.push(title); return null; }
+    return <Row key={title} label={title} value={`${t(`more.str.${s}` as MessageKey)}: ${t(r.rho > 0 ? up : down)}`} sub={t("more.linkSub", { n: r.n })} />;
   };
-  const diff = (title: string, a: number[], b: number[], unit: string, f: (x: number) => string, more: MessageKey, less: MessageKey) => {
-    const r = diffMeans(a, b);
-    if (!r) return <Row key={title} label={title} value="—" sub={t("more.fewGroups", { a: a.length, b: b.length })} />;
-    const range = `${f(r.lo)}…${f(r.hi)} ${unit}`;
-    if (!r.sure) return <Row key={title} label={title} value={t("more.noDiff")} sub={range} />;
-    return <Row key={title} label={title} value={`${t(r.diff > 0 ? more : less, { v: `${f(Math.abs(r.diff))} ${unit}` })}`} sub={`${range} · ${t("more.notCause")}`} tone={undefined} />;
+  const corr = (b: Bag, title: string, a: MetricId, c: MetricId, lag: number, up: MessageKey, down: MessageKey) => {
+    const [x, y] = lagged(days, dates, a, c, lag);
+    return link(b, title, spearman(x, y), up, down);
+  };
+  const diff = (b: Bag, title: string, a: number[], c: number[], unit: string, f: (x: number) => string, more: MessageKey, less: MessageKey) => {
+    const r = diffMeans(a, c);
+    if (!r) { b.few.push(title); return null; }
+    if (!r.sure) { b.none.push(title); return null; }
+    return <Row key={title} label={title} value={`${t(r.diff > 0 ? more : less, { v: `${f(Math.abs(r.diff))} ${unit}` })}`} sub={t("more.diffSub", { lo: f(r.lo), hi: f(r.hi), unit })} />;
   };
   const next = (d: string, k = 1) => iso(addDays(parseIso(d), k));
 
@@ -203,20 +242,22 @@ export function MorePage({ days, settings }: { days: DaysMap; settings: Settings
     );
     const goalSteps = settings.goals.find((g) => g.metric === "steps" && g.on)?.target ?? 7000;
     const sleepAfter = (ok: boolean) => present(dates.filter((d) => days[d]?.steps != null && (days[d]!.steps! >= goalSteps) === ok).map((d) => VALUE.sleep(days[next(d)])));
+    const mb = bag();
     const strWeeks = group(dates, dates.map((d) => (days[d]?.strength?.length ? 1 : 0)), "week", "sum");
     sections.push(
-      <Sec key="links" title={t("more.links")} c="table">
-        {diff(t("more.l.stepsSleep"), sleepAfter(true).map((h) => h * 60), sleepAfter(false).map((h) => h * 60), t("an.u.min"), (x) => fmt(x, lang, 0), "more.longer", "more.shorter")}
-        {corr(t("more.l.stepsFeel"), "steps", "feel", 0, "more.l.moreBetter", "more.l.moreWorse")}
-        {corr(t("more.l.stepsWeight"), "steps", "weight", 7, "more.l.moreHeavier", "more.l.moreLighter")}
+      <Sec key="links" title={t("more.links")} c="table" help={t("more.linksHelp")}>
+        {diff(mb, t("more.l.stepsSleep"), sleepAfter(true).map((h) => h * 60), sleepAfter(false).map((h) => h * 60), t("an.u.min"), (x) => fmt(x, lang, 0), "more.longer", "more.shorter")}
+        {corr(mb, t("more.l.stepsFeel"), "steps", "feel", 0, "more.l.moreBetter", "more.l.moreWorse")}
+        {corr(mb, t("more.l.stepsWeight"), "steps", "weight", 7, "more.l.moreHeavier", "more.l.moreLighter")}
         {(() => {
           const wv = trendLine(series(days, "weight", dates));
           const deltas = strWeeks.map((w) => {
             const i0 = dates.indexOf(w.start), i1 = dates.indexOf(w.end);
             return wv[i1] != null && wv[i0] != null ? { str: (w.v ?? 0) * 7 >= 2, d: wv[i1]! - wv[i0]! } : null;
           }).filter((x): x is { str: boolean; d: number } => x != null);
-          return diff(t("more.l.strWeight"), deltas.filter((x) => x.str).map((x) => x.d), deltas.filter((x) => !x.str).map((x) => x.d), "кг", (x) => fmt(x, lang, 2), "more.l.heavier", "more.l.lighter");
+          return diff(mb, t("more.l.strWeight"), deltas.filter((x) => x.str).map((x) => x.d), deltas.filter((x) => !x.str).map((x) => x.d), "кг", (x) => fmt(x, lang, 2), "more.l.heavier", "more.l.lighter");
         })()}
+        <Quiet b={mb} />
       </Sec>,
     );
   }
@@ -239,8 +280,8 @@ export function MorePage({ days, settings }: { days: DaysMap; settings: Settings
     const h = settings.heightCm;
     const b = cur && h ? bmi(cur, h) : null;
     sections.push(
-      <Sec key="bmi" title={t("more.bmi")} c="weight">
-        {b ? <Row label={t("more.bmiNow")} value={fmt(b, lang)} sub={`${t(`more.bmi.${bmiClass(b)}` as MessageKey)} · ${t("more.bmiWho")}`} /> : <Row label={t("more.bmiNow")} value="—" sub={<Link to="/settings/data">{t("more.needHeight")}</Link>} />}
+      <Sec key="bmi" title={t("more.bmi")} c="weight" help={t("more.bmiWho")}>
+        {b ? <Row label={t("more.bmiNow")} value={fmt(b, lang)} sub={t(`more.bmi.${bmiClass(b)}` as MessageKey)} /> : <Row label={t("more.bmiNow")} value="—" sub={<Link to="/settings/data">{t("more.needHeight")}</Link>} />}
         {b && present(allW).length > 1 && h && <Row label={t("more.bmiStart")} value={fmt(bmi(present(allW)[0], h), lang)} />}
       </Sec>,
     );
@@ -268,6 +309,7 @@ export function MorePage({ days, settings }: { days: DaysMap; settings: Settings
         {cur && <Row label={t("more.whatIf")} value={`≈ ${fmtInt(walkKcal(2000, cur, h ?? undefined) * 7, lang)} ${t("more.kcalWeek")}`} sub={t("more.whatIfSub", { kg: fmt((walkKcal(2000, cur, h ?? undefined) * 7) / 7700 * 4.3, lang, 1) })} />}
       </Sec>,
     );
+    const wb = bag();
     const sleepWeeks = group(dates, v("sleep"), "week", "mean");
     const trendW = trendLine(w);
     const pairs = sleepWeeks.map((sw) => {
@@ -275,9 +317,10 @@ export function MorePage({ days, settings }: { days: DaysMap; settings: Settings
       return sw.v != null && trendW[i0] != null && trendW[i1] != null && i1 - i0 >= 5 ? { s: sw.v, d: trendW[i1]! - trendW[i0]! } : null;
     }).filter((x): x is { s: number; d: number } => x != null);
     sections.push(
-      <Sec key="links" title={t("more.links")} c="table">
-        {diff(t("more.l.sleepWeight"), pairs.filter((x) => x.s < 6.5).map((x) => x.d), pairs.filter((x) => x.s >= 7).map((x) => x.d), "кг", (x) => fmt(x, lang, 2), "more.l.heavier", "more.l.lighter")}
-        {corr(t("more.l.stepsWeight"), "steps", "weight", 7, "more.l.moreHeavier", "more.l.moreLighter")}
+      <Sec key="links" title={t("more.links")} c="table" help={t("more.linksHelp")}>
+        {diff(wb, t("more.l.sleepWeight"), pairs.filter((x) => x.s < 6.5).map((x) => x.d), pairs.filter((x) => x.s >= 7).map((x) => x.d), "кг", (x) => fmt(x, lang, 2), "more.l.heavier", "more.l.lighter")}
+        {corr(wb, t("more.l.stepsWeight"), "steps", "weight", 7, "more.l.moreHeavier", "more.l.moreLighter")}
+        <Quiet b={wb} />
       </Sec>,
     );
   }
@@ -296,19 +339,21 @@ export function MorePage({ days, settings }: { days: DaysMap; settings: Settings
         <Row label={t("more.earliestBed")} value={earliest ? hm(earliest.m) : "—"} sub={earliest ? dl(earliest.d) : undefined} />
         <Row label={t("more.sleepStreak")} value={t("an.t.days", { n: s7.current })} sub={t("an.t.longest", { n: s7.longest.length })} />
       </Sec>,
-      <Sec key="rhythm" title={t("more.sleepRhythm")} c="moon">
+      <Sec key="rhythm" title={t("more.sleepRhythm")} c="moon" help={t("more.sleepHelp")}>
         <Row label={t("more.jetlag")} value={sv.jetlagMin == null ? "—" : `${sv.jetlagMin > 0 ? "+" : "−"}${fmtInt(Math.abs(sv.jetlagMin), lang)} ${t("an.u.min")}`} sub={t("more.jetlagSub")} tone={sv.jetlagMin != null && Math.abs(sv.jetlagMin) > 60 ? "bad" : undefined} />
         <Row label={t("more.debt")} value={sv.debt7 == null ? "—" : `${fmt(sv.debt7, lang)} ${t("an.u.h")}`} sub={t("more.debtSub")} tone={sv.debt7 != null && sv.debt7 >= 3 ? "bad" : undefined} />
         <Row label={t("an.t.regular")} value={sv.bedSd == null ? "—" : t("an.t.regularV", { b: Math.round(sv.bedSd), w: Math.round(sv.wakeSd ?? 0) })} sub={t("more.regSub")} />
       </Sec>,
     );
     const goalSteps = settings.goals.find((g) => g.metric === "steps" && g.on)?.target ?? 7000;
+    const sb = bag();
     const after = (ok: boolean) => present(dates.filter((d) => days[d]?.steps != null && (days[d]!.steps! >= goalSteps) === ok).map((d) => VALUE.sleep(days[next(d)]))).map((h) => h * 60);
     sections.push(
-      <Sec key="links" title={t("more.links")} c="table">
-        {diff(t("more.l.stepsSleep"), after(true), after(false), t("an.u.min"), (x) => fmt(x, lang, 0), "more.longer", "more.shorter")}
-        {corr(t("more.l.sleepFeel"), "sleep", "feel", 0, "more.l.longerBetter", "more.l.longerWorse")}
-        {corr(t("more.l.sleepEnergy"), "sleep", "energyAm", 0, "more.l.longerBetter", "more.l.longerWorse")}
+      <Sec key="links" title={t("more.links")} c="table" help={t("more.linksHelp")}>
+        {diff(sb, t("more.l.stepsSleep"), after(true), after(false), t("an.u.min"), (x) => fmt(x, lang, 0), "more.longer", "more.shorter")}
+        {corr(sb, t("more.l.sleepFeel"), "sleep", "feel", 0, "more.l.longerBetter", "more.l.longerWorse")}
+        {corr(sb, t("more.l.sleepEnergy"), "sleep", "energyAm", 0, "more.l.longerBetter", "more.l.longerWorse")}
+        <Quiet b={sb} />
       </Sec>,
     );
   }
@@ -316,12 +361,14 @@ export function MorePage({ days, settings }: { days: DaysMap; settings: Settings
   if (area === "health") {
     const hr = v("pulse");
     const short = dates.filter((d) => (VALUE.sleep(days[d]) ?? 99) < 6), normal = dates.filter((d) => (VALUE.sleep(days[d]) ?? 0) >= 7);
+    const hb = bag(), bb = bag(), fb = bag(), db = bag();
     const busy = dates.filter((d) => (days[d]?.steps ?? 0) >= 10000), calm = dates.filter((d) => days[d]?.steps != null && days[d]!.steps! < 5000);
     sections.push(
       <Sec key="hr" title={t("an.m.pulse")} c="heart">
         <Row label={t("more.hr90")} value={present(hr).length ? `${fmtInt(mean(present(hr)), lang)} ${t("an.u.bpm")}` : "—"} sub={(() => { const s = slope(hr); return s && s.n >= 10 ? t("an.t.per30v", { v: `${s.perDay > 0 ? "+" : "−"}${fmt(Math.abs(s.perDay * 30), lang)}` }) : undefined; })()} />
-        {diff(t("more.l.sleepHr"), present(short.map((d) => days[d]?.restingHr ?? null)), present(normal.map((d) => days[d]?.restingHr ?? null)), t("an.u.bpm"), (x) => fmt(x, lang, 1), "more.higher", "more.lower")}
-        {diff(t("more.l.loadHr"), present(busy.map((d) => days[next(d)]?.restingHr ?? null)), present(calm.map((d) => days[next(d)]?.restingHr ?? null)), t("an.u.bpm"), (x) => fmt(x, lang, 1), "more.higher", "more.lower")}
+        {diff(hb, t("more.l.sleepHr"), present(short.map((d) => days[d]?.restingHr ?? null)), present(normal.map((d) => days[d]?.restingHr ?? null)), t("an.u.bpm"), (x) => fmt(x, lang, 1), "more.higher", "more.lower")}
+        {diff(hb, t("more.l.loadHr"), present(busy.map((d) => days[next(d)]?.restingHr ?? null)), present(calm.map((d) => days[next(d)]?.restingHr ?? null)), t("an.u.bpm"), (x) => fmt(x, lang, 1), "more.higher", "more.lower")}
+        <Quiet b={hb} />
       </Sec>,
     );
     const sys = v("bpSys"), dia = v("bpDia");
@@ -331,10 +378,10 @@ export function MorePage({ days, settings }: { days: DaysMap; settings: Settings
     const episodes = dates.reduce((n, d) => n + (days[d]?.bpEpisodes?.length ?? 0), 0);
     const epHours = dates.flatMap((d) => (days[d]?.bpEpisodes ?? []).map((e) => e.time?.slice(0, 2))).filter(Boolean);
     sections.push(
-      <Sec key="bp" title={t("an.m.bp")} c="heart">
+      <Sec key="bp" title={t("an.m.bp")} c="heart" help={t("more.bpHelp")}>
         <Row label={t("more.bpTrend")} value={present(sys).length ? `${fmtInt(mean(present(sys)), lang)}/${fmtInt(mean(present(dia)), lang)}` : "—"} sub={(() => { const s = slope(sys); return s && s.n >= 10 ? t("more.bpSlope", { v: `${s.perDay > 0 ? "+" : "−"}${fmt(Math.abs(s.perDay * 30), lang)}` }) : few(present(sys).length, 10); })()} />
         <Row label={t("more.bpWeight")} value={s0 != null && s1 != null && w0 != null && w1 != null ? t("more.bpWeightV", { exp: fmt((w1 - w0) * 1.05, lang), act: fmt(s1 - s0, lang) }) : "—"} sub={t("more.bpWeightSub")} />
-        {diff(t("more.l.sleepBp"), present(short.map((d) => bpSummary(days[d]).morning?.sys ?? null)), present(normal.map((d) => bpSummary(days[d]).morning?.sys ?? null)), "мм", (x) => fmt(x, lang, 0), "more.higher", "more.lower")}
+        {diff(bb, t("more.l.sleepBp"), present(short.map((d) => bpSummary(days[d]).morning?.sys ?? null)), present(normal.map((d) => bpSummary(days[d]).morning?.sys ?? null)), "мм", (x) => fmt(x, lang, 0), "more.higher", "more.lower")}
         <Row label={t("more.bpEpisodes")} value={String(episodes)} sub={epHours.length ? t("more.bpEpHours", { h: [...new Set(epHours)].sort().join(", ") }) : undefined} />
         <Row label={t("more.bpShare")} value={(() => {
           const c = { ok: 0, elevated: 0, high: 0 };
@@ -342,6 +389,7 @@ export function MorePage({ days, settings }: { days: DaysMap; settings: Settings
           const n = c.ok + c.elevated + c.high;
           return n ? `${Math.round((c.ok / n) * 100)}% · ${Math.round((c.elevated / n) * 100)}% · ${Math.round((c.high / n) * 100)}%` : "—";
         })()} sub={t("an.t.catsV")} />
+        <Quiet b={bb} />
       </Sec>,
     );
     const am = v("energyAm"), pm = v("energyPm");
@@ -356,8 +404,9 @@ export function MorePage({ days, settings }: { days: DaysMap; settings: Settings
         <Row label={t("more.energy2")} value={`${fmt(mean(present(am)), lang)} / ${fmt(mean(present(pm)), lang)}`} sub={t("more.energySub")} />
         <Row label={t("more.flags")} value={flags.length ? String(flags.length) : "0"} sub={flagCounts.join(" · ") || t("more.noFlags")} tone={flags.length ? "bad" : "good"} />
         <Row label={t("more.painFree")} value={t("an.t.days", { n: painFree.current })} sub={t("an.t.longest", { n: painFree.longest.length })} />
-        {diff(t("more.l.goodSleep"), prevSleep(good), prevSleep(bad), t("an.u.min"), (x) => fmt(x, lang, 0), "more.longer", "more.shorter")}
-        {diff(t("more.l.goodSteps"), prevSteps(good), prevSteps(bad), t("an.u.steps"), (x) => fmtInt(x, lang), "more.moreSteps", "more.fewerSteps")}
+        {diff(fb, t("more.l.goodSleep"), prevSleep(good), prevSleep(bad), t("an.u.min"), (x) => fmt(x, lang, 0), "more.longer", "more.shorter")}
+        {diff(fb, t("more.l.goodSteps"), prevSteps(good), prevSteps(bad), t("an.u.steps"), (x) => fmtInt(x, lang), "more.moreSteps", "more.fewerSteps")}
+        <Quiet b={fb} />
       </Sec>,
     );
     const diary = diaryRatings(diaryItems, dates);
@@ -366,14 +415,9 @@ export function MorePage({ days, settings }: { days: DaysMap; settings: Settings
         <Row label={t("more.diaryAvg")} value={diary.avg == null ? "—" : `${fmt(diary.avg, lang)} / 10`} sub={diary.n ? t("more.diaryN", { n: diary.n }) : undefined} />
         {diary.best && <Row label={t("more.diaryBest")} value={`${diary.best.rating}/10`} sub={`${diary.best.event} · ${dl(diary.best.date)}`} tone="good" />}
         {diary.worst && <Row label={t("more.diaryWorst")} value={`${diary.worst.rating}/10`} sub={`${diary.worst.event} · ${dl(diary.worst.date)}`} tone="bad" />}
-        {(() => {
-          const r = spearman(dates.map((d) => diary.byDay.get(d) ?? null), v("sleep"));
-          return <Row label={t("more.l.diarySleep")} value={r && r.sure ? t(`more.str.${linkStrength(r.rho)}` as MessageKey) : r ? t("more.noLink") : "—"} sub={r ? t("more.rho", { r: fmt(r.rho, lang, 2), n: r.n }) : few(diary.byDay.size, 21)} />;
-        })()}
-        {(() => {
-          const r = spearman(dates.map((d) => diary.byDay.get(d) ?? null), v("steps"));
-          return <Row label={t("more.l.diarySteps")} value={r && r.sure ? t(`more.str.${linkStrength(r.rho)}` as MessageKey) : r ? t("more.noLink") : "—"} sub={r ? t("more.rho", { r: fmt(r.rho, lang, 2), n: r.n }) : few(diary.byDay.size, 21)} />;
-        })()}
+        {link(db, t("more.l.diarySleep"), spearman(dates.map((d) => diary.byDay.get(d) ?? null), v("sleep")), "more.l.higherBetter", "more.l.higherWorse")}
+        {link(db, t("more.l.diarySteps"), spearman(dates.map((d) => diary.byDay.get(d) ?? null), v("steps")), "more.l.higherBetter", "more.l.higherWorse")}
+        <Quiet b={db} />
       </Sec>,
     );
     // L11: every pair, only links that hold on these days.
@@ -385,28 +429,17 @@ export function MorePage({ days, settings }: { days: DaysMap; settings: Settings
       .filter((x) => x.r && x.r.sure && linkStrength(x.r.rho) !== "none")
       .sort((x, y) => Math.abs(y.r!.rho) - Math.abs(x.r!.rho));
     sections.push(
-      <Sec key="table" title={t("more.table")} c="table">
+      <Sec key="table" title={t("more.table")} c="table" help={t("more.tableHelp")}>
         {rows.length ? rows.map((x) => (
           <Row key={x.a + x.b + x.lag} label={`${t(`more.m.${x.a}` as MessageKey)} → ${t(`more.m.${x.b}` as MessageKey)}${x.lag ? ` ${t("more.nextDay")}` : ""}`}
-            value={`${t(`more.str.${linkStrength(x.r!.rho)}` as MessageKey)} ${x.r!.rho > 0 ? "↑↑" : "↑↓"}`} sub={t("more.rho", { r: fmt(x.r!.rho, lang, 2), n: x.r!.n })} />
+            value={`${t(`more.str.${linkStrength(x.r!.rho)}` as MessageKey)} ${x.r!.rho > 0 ? "↑↑" : "↑↓"}`} sub={t("more.linkSub", { n: x.r!.n })} />
         )) : <Row label={t("more.tableNone")} value="" sub={t("more.tableNoneSub")} />}
-        <p className="status" style={{ margin: 0 }}>{t("more.tableHelp")}</p>
       </Sec>,
     );
   }
 
-  return (
-    <>
-      <header className="page-head">
-        <Link className="back" to="/more">{t("more.back")}</Link>
-        <div className="head-line mhead" data-c={AREA_ICON[area][1]}><span className="card-ic"><Icon name={AREA_ICON[area][0]} /></span><h1>{t(`an.more.${area}` as MessageKey)}</h1></div>
-        <div className="seg full" role="radiogroup" aria-label={t("an.period")}>
-          {RANGES.map((r) => <button key={r} type="button" role="radio" aria-checked={range === r} className={range === r ? "on" : ""} onClick={() => setRange(r)}>{r === 365 ? t("an.span.year") : r ? t("more.days", { n: r }) : t("an.span.all")}</button>)}
-        </div>
-      </header>
-      {!dates.some((d) => days[d]) ? <section className="block"><p className="empty">{t("an.noData")}</p></section> : sections}
-    </>
-  );
+  if (!dates.some((d) => days[d])) return null;
+  return <>{sections}</>;
 }
 
 /** Diary ratings by day (the mean of that day's entries). */
