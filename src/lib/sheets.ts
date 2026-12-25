@@ -1,6 +1,6 @@
 import { addDays, iso } from "./date";
 import { sickBpReadings, sickBpsText, tempReadings, tempsText } from "./illness";
-import type { DayEntry, DiaryItem, Habit, Item, MonthItem, TaskItem, WorkoutItem } from "./types";
+import type { BpEpisode, BpReading, DayEntry, DayType, DiaryItem, Flag, Habit, HabitStatus, Item, MonthItem, PainArea, Symptom, TaskItem, WorkoutItem } from "./types";
 import { BP_SLOTS } from "./types";
 
 type Cell = string | number;
@@ -11,6 +11,66 @@ const yn = (v: boolean | undefined): Cell => (v == null ? "" : v ? "yes" : "no")
 const c = (v: string | number | null | undefined): Cell => (v == null ? "" : v);
 /** The day's highest temperature, or undefined without readings. */
 const tempMax = (d: DayEntry) => { const t = tempReadings(d); return t.length ? Math.max(...t.map((r) => r.value)) : undefined; };
+
+const SYMPTOM: Record<Symptom, string> = { runny: "нежить", throat: "біль у горлі", cough: "кашель", headache: "головний біль", aches: "ломота",
+  chills: "озноб", weak: "слабкість", nausea: "нудота", diarrhea: "діарея", smell: "втрата нюху чи смаку" };
+const FLAG: Record<Flag, string> = { chest: "біль або тиск у грудях", dizzy: "запаморочення", breath: "задишка", palp: "серцебиття", foot: "стопа гірше" };
+const PAIN: Record<PainArea, string> = { foot: "стопа", back: "спина", shoulder: "плече" };
+const DAY: Record<DayType, string> = { normal: "звичайний", duty: "чергування", postduty: "відсипний", off: "вихідний" };
+const STATUS: Record<HabitStatus, string> = { done: "зроблено", min: "мінімум", rest: "відпочинок", no: "ні" };
+/** Numbers with a dot, so a reader that sees the sheet as CSV can't mix up decimals and columns. */
+const n = (v: number) => String(Math.round(v * 10) / 10);
+const hm = (min: number) => `${Math.floor(min / 60)} год ${Math.round(min % 60)} хв`;
+const bpText = (r: BpReading | BpEpisode) => `${r.sys}/${r.dia}${r.pulse != null ? ` пульс ${r.pulse}` : ""}`;
+
+/**
+ * One day in plain words, for Claude reading the sheet through Google Drive: the Drive export drops
+ * empty cells, so in the wide "Дні" table a value can't be matched to its column.
+ */
+export function daySummary(d: DayEntry, workouts: WorkoutItem[], habits: Habit[]): string {
+  const p: string[] = [];
+  if (d.weight != null) p.push(`вага ${n(d.weight)} кг${d.weightCond === "morning" ? " (зранку)" : d.weightCond === "other" ? " (не зранку)" : ""}`);
+  if (d.steps != null) p.push(`кроки ${d.steps}`);
+  if (d.distanceKm != null) p.push(`відстань ${n(d.distanceKm)} км`);
+  if (d.activeKcal != null) p.push(`активні калорії ${Math.round(d.activeKcal)}`);
+  if (d.walkMin) p.push(`ходьба ${d.walkMin} хв${d.walkIntensity === "moderate" ? " (помірна)" : d.walkIntensity === "light" ? " (легка)" : ""}`);
+  if (d.cardioMin) p.push(`кардіо ${d.cardioMin} хв${d.cardioWhat ? ` (${d.cardioWhat})` : ""}`);
+  for (const w of workouts) {
+    p.push(`тренування з годинника: ${w.type} о ${w.start}, ${w.durationMin} хв${w.distanceKm ? `, ${n(w.distanceKm)} км` : ""}${w.avgHr ? `, пульс середній ${w.avgHr}` : ""}${w.maxHr ? `, макс ${w.maxHr}` : ""}`);
+  }
+  if (d.strength?.length) p.push(`силова: ${d.strength.map((e) => `${e.name ?? e.id ?? "вправа"} ${e.sets}×${e.reps}${e.kg ? ` з ${n(e.kg)} кг` : ""}`).join(", ")}`);
+  if (d.sleepMin != null) p.push(`сон ${hm(d.sleepMin)}${d.sleepStart && d.sleepEnd ? ` (${d.sleepStart}–${d.sleepEnd})` : ""}`);
+  if (d.napMin) p.push(`денний сон ${d.napMin} хв`);
+  if (d.restingHr != null) p.push(`пульс спокою ${d.restingHr}`);
+  const am = (["m1", "m2"] as const).map((k) => d.bp?.[k]).filter((v): v is BpReading => !!v);
+  const pm = (["e1", "e2"] as const).map((k) => d.bp?.[k]).filter((v): v is BpReading => !!v);
+  if (am.length) p.push(`тиск зранку ${am.map(bpText).join(", ")}`);
+  if (pm.length) p.push(`тиск увечері ${pm.map(bpText).join(", ")}`);
+  if (d.nightEpisode) p.push(`нічний епізод${d.episodeNote ? ` (${d.episodeNote})` : ""}`);
+  if (d.bpEpisodes?.length) p.push(`тиск під час епізоду ${d.bpEpisodes.map((v) => `${v.time} ${bpText(v)}`).join(", ")}`);
+  if (d.ill) p.push("хворів");
+  const temps = tempReadings(d);
+  if (temps.length) p.push(`температура ${temps.map((r) => `${r.time} ${n(r.value)}`).join(", ")}`);
+  const sick = sickBpReadings(d);
+  if (sick.length) p.push(`тиск під час хвороби ${sick.map((v) => `${v.time} ${bpText(v)}`).join(", ")}`);
+  const sym = [...(d.symptoms ?? []).map((k) => SYMPTOM[k] ?? k), ...(d.symptomsOther ? [d.symptomsOther] : [])];
+  if (sym.length) p.push(`симптоми: ${sym.join(", ")}`);
+  const pain = (Object.entries(d.pain ?? {}) as [PainArea, number | undefined][]).filter(([, v]) => v != null && v > 0);
+  if (pain.length) p.push(`біль (0–10): ${pain.map(([a, v]) => `${PAIN[a] ?? a} ${v}`).join(", ")}`);
+  if (d.flags?.length) p.push(`тривожні ознаки: ${d.flags.map((f) => FLAG[f] ?? f).join(", ")}`);
+  if (d.feel != null) p.push(`самопочуття ${d.feel}/5`);
+  const energy = [d.energyAm != null ? `зранку ${d.energyAm}/5` : "", d.energyPm != null ? `увечері ${d.energyPm}/5` : ""].filter(Boolean);
+  if (energy.length) p.push(`енергія ${energy.join(", ")}`);
+  const marks = (d.habitLog ?? []).map((m) => {
+    const h = habits.find((x) => x.id === m.habitId);
+    const val = m.value != null ? ` ${m.value}${h?.measure?.unit ? ` ${h.measure.unit}` : ""}` : "";
+    return `${h?.title ?? m.habitId} — ${STATUS[m.status] ?? m.status}${val}${m.reasonIfNo ? ` (${m.reasonIfNo})` : ""}`;
+  });
+  if (marks.length) p.push(`звички: ${marks.join(", ")}`);
+  if (d.dayType) p.push(`тип дня: ${DAY[d.dayType] ?? d.dayType}`);
+  if (d.note) p.push(`нотатка: ${d.note}`);
+  return p.join("; ");
+}
 
 /** Builds a table; columns named in `text` are marked so the sheet keeps them as text. */
 function table(header: string[], text: string[], rows: Cell[][]): SheetTable {
@@ -80,6 +140,9 @@ export function buildSheets(days: DayEntry[], items: Item[], habits: Habit[], no
   return {
     format: "fitnes-sheets", version: 1, sentAt: now.toISOString(),
     sheets: {
+      "Для Claude": table(["date", "day"], ["date", "day"], live.map((d): Cell[] => [
+        d.date, daySummary(d, workouts.filter((w) => w.date === d.date).sort((a, b) => a.start.localeCompare(b.start)), habits),
+      ]).filter((r) => r[1] !== "")),
       "Дні": table(dayHeader, dayText, dayRows.filter((r) => String(r[0]) >= recentFrom)),
       "Дні-архів": table(dayHeader, dayText, dayRows.filter((r) => String(r[0]) < recentFrom)),
       "Годинник-дні": table(["date", "stepsTotal", "sleepStart", "sleepEnd", "sleepMin", "napMin", "restingHr", "noWatch"], ["date", "sleepStart", "sleepEnd"],

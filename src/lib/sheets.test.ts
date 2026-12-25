@@ -30,6 +30,19 @@ describe("buildSheets", () => {
     expect(t.rows.every((r) => r.length === t.header.length)).toBe(true);
     expect(t.textCols).toContain(1);
   });
+  it("describes each day in words for Claude, without empty days", () => {
+    const t = p.sheets["Для Claude"];
+    expect(t.header).toEqual(["date", "day"]);
+    expect(t.textCols).toEqual([1, 2]);
+    expect(t.rows.map((r) => r[0])).toEqual(["2026-11-11"]);
+    const day = String(t.rows[0][1]);
+    expect(day).toContain("вага 136.2 кг (зранку)");
+    expect(day).toContain("кроки 5200");
+    expect(day).toContain("тиск зранку 132/84");
+    expect(day).toContain("тиск під час епізоду 03:10 150/95 пульс 110");
+    expect(day).toContain("самопочуття 4/5");
+    expect(day).not.toContain("прогулявся");
+  });
   it("splits strength, pressure and habits into their own sheets", () => {
     expect(p.sheets["Силова"].rows).toEqual([["2026-11-11", "chair", 1, 15, ""], ["2026-11-11", "Планка", 1, 3, 0]]);
     expect(p.sheets["Тиск"].rows).toEqual([["2026-11-11", "m1", "", 132, 84, "", ""], ["2026-11-11", "", "03:10", 150, 95, 110, "yes"]]);
