@@ -309,6 +309,9 @@ export function fromFormState(date: string, f: DayFormState, now = new Date(), o
 
 export type MissingField = "weight" | "feeling" | "energy" | "dayType" | "partner" | "diary";
 
+/** The questions `missingRequired` can ask. */
+const REQUIRED = 6;
+
 /**
  * Required answers that are still missing; each takes a tap or two to give.
  * A weight that arrived from the watch counts as answered.
@@ -323,6 +326,12 @@ export function missingRequired(f: DayFormState, weightFromWatch = false, hasDia
   if (!f.partnerHere) out.push("partner");
   if (!hasDiary) out.push("diary");
   return out;
+}
+
+/** How much of the day's record is answered: the required questions plus every habit of the day. */
+export function dayAnswers(f: DayFormState, habits: Habit[], weightFromWatch = false, hasDiary = true): { done: number; total: number } {
+  const total = REQUIRED + habits.length;
+  return { done: total - missingRequired(f, weightFromWatch, hasDiary).length - habits.filter((h) => !f.habits[h.id]?.status).length, total };
 }
 
 export const rowFromMark = (m: HabitMark | undefined): HabitRow => ({

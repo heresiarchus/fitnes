@@ -32,17 +32,18 @@ const preload = () => Object.values(pages).forEach((load) => void load());
 import { askNotifications, isNative, listenNativeOpens, syncReminders, updateWidget } from "./native";
 
 const ICONS: Record<string, string> = {
-  overview: "M3 13h4v8H3zM10 8h4v13h-4zM17 3h4v18h-4z",
+  overview: "M4 11.5 12 5l8 6.5V20h-5.5v-5h-5v5H4z",
   log: "M12 5v14M5 12h14",
-  analytics: "M3 17l6-6 4 4 8-8M15 7h6v6",
-  diary: "M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM9 9h6M9 13h6",
-  settings: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1",
+  analytics: "M4 17l5-6 4 4 7-9M20 10V6h-4",
+  diary: "M6 4h11a2 2 0 0 1 2 2v14H7.5A2.5 2.5 0 0 1 5 17.5V5a1 1 0 0 1 1-1zM5 17.5A2.5 2.5 0 0 1 7.5 15H19M9 8.5h6",
+  settings: "M4 7h8M18 7h2M4 17h2M12 17h8M15 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
 };
 
+/** The day's record sits in the middle, under either thumb: it is what the app is opened for. */
 const TABS = [
   { to: "/", key: "overview" },
-  { to: "/log", key: "log" },
   { to: "/diary", key: "diary" },
+  { to: "/log", key: "log" },
   { to: "/more", key: "analytics" },
   { to: "/settings", key: "settings" },
 ];
@@ -111,9 +112,11 @@ function Shell() {
       <nav className="tabbar no-print" aria-label="Main">
         <div className="side-brand" aria-hidden="true"><Logo size={36} /><b>Fitnes</b></div>
         {TABS.map((tab) => (
-          <NavLink key={tab.key} to={tab.to} end={tab.to === "/"} className={({ isActive }) => (isActive || (tab.key === "analytics" && /^\/(m|more|history|reports)(\/|$)/.test(location.pathname)) ? "on" : "")}>
+          <NavLink key={tab.key} to={tab.to} end={tab.to === "/"} className={({ isActive }) => (tab.key === "log" ? "add " : "") + (isActive || (tab.key === "analytics" && /^\/(m|more|history|reports)(\/|$)/.test(location.pathname)) ? "on" : "")}
+            aria-label={t(`nav.${tab.key}` as MessageKey)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[tab.key]} /></svg>
-            <span>{t(`nav.${tab.key}` as MessageKey)}</span>
+            {/* On the phone "Settings" is too long for a fifth of the screen; the computer has room for it. */}
+            {tab.key === "settings" ? <><span className="nav-s">{t("nav.more")}</span><span className="nav-l">{t("nav.settings")}</span></> : <span>{t(`nav.${tab.key}` as MessageKey)}</span>}
           </NavLink>
         ))}
       </nav>

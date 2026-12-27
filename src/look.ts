@@ -1,16 +1,39 @@
+import { SystemBars, SystemBarsStyle } from "@capacitor/core";
+import type { DayPhase } from "./components/Brand";
 import type { Palette, Theme } from "./lib/types";
+import { isNative } from "./native";
 
 const dark = () => window.matchMedia("(prefers-color-scheme: dark)").matches;
 
 /** What index.html reads before anything is drawn, so a dark app doesn't open with a white flash. */
 export const LOOK_KEY = "fitnes.look";
 
+/** Set while the home screen's sky lies under the phone's clock and battery. */
+let sky: DayPhase | null = null;
+
+/** The status bar's colour (browser) and its light or dark icons (phone) follow what is behind it. */
+function paintBars() {
+  const root = document.documentElement, dark = root.dataset.theme === "dark";
+  const hero = sky && document.querySelector(".hero");
+  const color = getComputedStyle(hero || root).getPropertyValue(hero ? "--k1" : "--bg").trim();
+  if (color) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
+  const lightIcons = dark || (!!hero && (sky === "evening" || sky === "night"));
+  if (isNative) void SystemBars.setStyle({ style: lightIcons ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => { /* an older shell */ });
+}
+
+/** The home screen is open: its sky is behind the bar. Returns what gives the bar back. */
+export function skyBehindBars(phase: DayPhase) {
+  sky = phase;
+  paintBars();
+  return () => { sky = null; paintBars(); };
+}
+
 /** The colour behind the phone's status bar follows the app's background. */
 function remember(theme: Theme, palette: Palette, resolved: string) {
   const root = document.documentElement;
   root.style.removeProperty("background");
   const bg = getComputedStyle(root).getPropertyValue("--bg").trim();
-  if (bg) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
+  paintBars();
   try { localStorage.setItem(LOOK_KEY, JSON.stringify({ t: theme, p: palette, r: resolved, b: bg })); } catch { /* private mode: only the flash comes back */ }
 }
 

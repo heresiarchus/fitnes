@@ -1,6 +1,7 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useI18n } from "../i18n";
 import { CHAR, fitLabels, type Scale, tickText } from "../lib/chart";
+import { useWidth } from "./useWidth";
 
 /** Where things go inside a chart, in real pixels. */
 export interface Frame { w: number; h: number; l: number; r: number; t: number; b: number; slot: number; X: (i: number) => number; Y: (v: number) => number }
@@ -22,16 +23,7 @@ export function Plot({ n, scale, labels, name, top = 14, right = 12, over, onBla
   children: (f: Frame) => ReactNode;
 }) {
   const { lang } = useI18n();
-  const box = useRef<HTMLDivElement>(null);
-  const [w, setW] = useState(0);
-  useLayoutEffect(() => {
-    const el = box.current!;
-    const measure = () => setW(Math.round(el.clientWidth));
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const [box, w] = useWidth<HTMLDivElement>();
   const { lo, hi, ticks } = scale;
   const h = Math.round(Math.min(260, Math.max(200, w * 0.5)));
   const l = Math.ceil(Math.max(...ticks.map((v) => tickText(v, lang).length)) * CHAR) + 10, b = 26;

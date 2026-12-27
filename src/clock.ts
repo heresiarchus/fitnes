@@ -22,6 +22,26 @@ export const useDayPhase = (): DayPhase => useSyncExternalStore(subscribe, () =>
 /** The current hour, for what depends on the time of day. */
 export const useHour = (): number => useSyncExternalStore(subscribe, () => new Date().getHours());
 
+/**
+ * True for a while after the screen is opened (or returned to), then false: decorative motion
+ * runs only then, so a phone left on the page draws nothing.
+ */
+export function useAwake(ms = 10 * 1000): boolean {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    let id = setTimeout(() => setOn(false), ms);
+    const back = () => {
+      clearTimeout(id);
+      const seen = document.visibilityState === "visible";
+      setOn(seen);
+      if (seen) id = setTimeout(() => setOn(false), ms);
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => { clearTimeout(id); document.removeEventListener("visibilitychange", back); };
+  }, [ms]);
+  return on;
+}
+
 /** Away from the screen this long means the person comes back to a new visit, not to the same one. */
 const NEW_VISIT_MS = 30 * 60 * 1000;
 
