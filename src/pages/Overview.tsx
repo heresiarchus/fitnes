@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { SyncBadge, SyncWarning } from "../components/SyncBadge";
+import { AccountWarning } from "../components/AccountWarning";
 import { HabitsToday } from "../components/HabitsToday";
 import { QuestionsCard } from "../components/QuestionsCard";
 import { GoalsCard } from "../components/GoalsCard";
@@ -33,9 +33,8 @@ export function Overview({ days, settings }: { days: DaysMap; settings: Settings
           <Logo size={44} />
           <div><span className="brand-name">Fitnes</span><h1>{t(`greet.${phase}` as MessageKey)}</h1></div>
         </div>
-        <SyncBadge />
       </header>
-      <SyncWarning />
+      <AccountWarning />
 
       <section className={"today-card sky-" + phase} aria-label={t("today.title")}>
         <SkyArt phase={phase} />

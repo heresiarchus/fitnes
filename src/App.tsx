@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Logo } from "./components/Brand";
 import { applyLook } from "./look";
 import { HashRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { AskHost } from "./components/Ask";
 import { PwaPrompt } from "./components/PwaPrompt";
 import { DueScreen } from "./components/DueScreen";
 import { useToday } from "./clock";
@@ -118,6 +119,7 @@ function Shell() {
       </nav>
       <PwaPrompt />
       {days && <DueScreen days={days} settings={settings} />}
+      <AskHost />
     </>
   );
 }

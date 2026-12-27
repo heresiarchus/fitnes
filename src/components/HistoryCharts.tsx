@@ -1,73 +1,86 @@
+import { useState } from "react";
 import { useItems } from "../db";
 import { useI18n } from "../i18n";
-import { fmt } from "../lib/format";
+import type { Bucket } from "../lib/analytics";
+import { axis } from "../lib/chart";
+import { fmt, fmtKg, monthName } from "../lib/format";
 import { monthlyWeights } from "../lib/history";
 import type { DaysMap } from "../lib/types";
 import { Head } from "./Head";
+import { MetricChart } from "./MetricChart";
+import { Plot } from "./Plot";
 
-const W = 700, H = 240, L = 46, R = 16, T = 14, B = 30;
-const mm = (m: string) => m.slice(5) + "." + m.slice(2, 4);
 const monthIndex = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5)) - 1;
+/** Every month from the first to the last, "2024-05". */
+const monthsBetween = (a: string, b: string) => Array.from({ length: monthIndex(b) - monthIndex(a) + 1 }, (_, i) => {
+  const k = monthIndex(a) + i;
+  return `${Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, "0")}`;
+});
+/** Years under the chart: at each January, or at the start when there is none. */
+const yearAt = (m: string, i: number, all: string[]) => (m.endsWith("-01") || (i === 0 && !all.some((x) => x.endsWith("-01"))) ? m.slice(0, 4) : "");
 
 /** All-time view: monthly weight and monthly kilometres from imported history plus logged days. */
 export function HistoryCharts({ days }: { days: DaysMap }) {
   const { t, lang } = useI18n();
+  const [pickedW, setPickedW] = useState<number | null>(null);
+  const [pickedM, setPickedM] = useState<number | null>(null);
   const weights = monthlyWeights(days);
   const months = [...(useItems("hmonth") ?? [])].sort((a, b) => a.month.localeCompare(b.month));
   if (weights.length < 2 && !months.length) return <section className="block"><p className="empty">{t("hist.empty")}</p></section>;
 
   const wChart = () => {
-    const i0 = monthIndex(weights[0].month), span = Math.max(1, monthIndex(weights[weights.length - 1].month) - i0);
-    const vs = weights.map((w) => w.kg);
-    const lo = Math.floor((Math.min(...vs) - 2) / 5) * 5, hi = Math.ceil((Math.max(...vs) + 2) / 5) * 5;
-    const X = (m: string) => L + ((W - L - R) * (monthIndex(m) - i0)) / span;
-    const Y = (v: number) => T + ((H - T - B) * (hi - v)) / (hi - lo);
-    const step = hi - lo > 40 ? 10 : 5;
-    const ticks: number[] = []; for (let v = lo; v <= hi; v += step) ticks.push(v);
-    const years: string[] = []; for (let y = Number(weights[0].month.slice(0, 4)); y <= Number(weights[weights.length - 1].month.slice(0, 4)); y++) years.push(String(y));
-    // Break the line where more than a year passed without a weigh-in.
-    let d = "";
-    weights.forEach((w, i) => { const gap = i > 0 && monthIndex(w.month) - monthIndex(weights[i - 1].month) > 12; d += (i === 0 || gap ? "M" : "L") + X(w.month).toFixed(1) + " " + Y(w.kg).toFixed(1) + " "; });
-    const last = weights[weights.length - 1];
+    const all = monthsBetween(weights[0].month, weights[weights.length - 1].month);
+    const kg = new Map(weights.map((w) => [w.month, w.kg]));
+    const buckets: Bucket[] = all.map((m) => ({ key: m, start: m + "-01", end: m + "-28", v: kg.get(m) ?? null, n: kg.has(m) ? 1 : 0 }));
+    const name = (b: Bucket) => monthName(b.start, lang);
     return (
-      <div className="chart-wrap">
-        <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${t("hist.weight")}: ${fmt(last.kg, lang)}`}>
-          {ticks.map((v) => <g key={v}><line className="grid" x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} /><text className="axis" x={L - 6} y={Y(v) + 4} textAnchor="end">{v}</text></g>)}
-          {years.filter((y) => monthIndex(y + "-01") >= i0).map((y) => <text key={y} className="axis" x={X(y + "-01")} y={H - 8} textAnchor="middle">{y}</text>)}
-          <path className="avg" d={d} />
-          {weights.map((w) => <circle key={w.month} className="dot" cx={X(w.month)} cy={Y(w.kg)} r={3}><title>{mm(w.month)}: {fmt(w.kg, lang)}</title></circle>)}
-          <circle className="end" cx={X(last.month)} cy={Y(last.kg)} r={5} />
-        </svg>
-      </div>
+      <MetricChart buckets={buckets} kind="line" hue={["#a78bfa", "#7c3aed"]} zeroBase={false} minSpan={10} breakAfter={12} picked={pickedW} onPick={setPickedW}
+        label={(b) => (b.v == null ? "" : `${name(b)}: ${fmtKg(b.v, lang)}`)} tick={(b) => yearAt(b.key, all.indexOf(b.key), all)}
+        pop={(b) => <><span>{name(b)}</span><b>{b.v == null ? t("hist.noMonth") : `${fmtKg(b.v, lang)} ${t("common.kg")}`}</b></>} />
     );
   };
 
   const aChart = () => {
-    const i0 = monthIndex(months[0].month), n = monthIndex(months[months.length - 1].month) - i0 + 1;
-    const max = Math.max(...months.map((m) => m.walkKm + m.runKm + m.bikeKm), 10);
-    const hi = Math.ceil(max / 25) * 25;
-    const slot = (W - L - R) / n, bw = Math.max(2, slot * 0.72);
-    const Y = (v: number) => T + ((H - T - B) * (hi - v)) / hi;
-    const ticks: number[] = []; for (let v = 0; v <= hi; v += hi > 100 ? 50 : 25) ticks.push(v);
-    const years: string[] = []; for (let y = Number(months[0].month.slice(0, 4)); y <= Number(months[months.length - 1].month.slice(0, 4)); y++) years.push(String(y));
+    const all = monthsBetween(months[0].month, months[months.length - 1].month);
+    const by = new Map(months.map((m) => [m.month, m]));
+    const scale = axis(months.map((m) => m.walkKm + m.runKm + m.bikeKm).concat(10), { zero: true });
+    const say = (i: number) => {
+      const m = by.get(all[i]);
+      return m ? [["k-walk", t("hist.walk"), m.walkKm], ["k-run", t("hist.run"), m.runKm], ["k-bike", t("hist.bike"), m.bikeKm]] as [string, string, number][] : [];
+    };
     return (
       <>
-        <div className="chart-wrap">
-          <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("hist.activity")}>
-            {ticks.map((v) => <g key={v}><line className="grid" x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} /><text className="axis" x={L - 6} y={Y(v) + 4} textAnchor="end">{v}</text></g>)}
-            {months.map((m) => {
-              const x = L + slot * (monthIndex(m.month) - i0) + (slot - bw) / 2;
-              const parts: [string, number][] = [["k-walk", m.walkKm], ["k-run", m.runKm], ["k-bike", m.bikeKm]];
-              let base = 0;
+        <div className="mchart">
+          <Plot n={all.length} scale={scale} labels={all.map((m, i) => ({ i, text: yearAt(m, i, all) })).filter((x) => x.text)} name={t("hist.activity")} onBlank={() => setPickedM(null)}
+            over={(f) => pickedM != null && (
+              <div className="mpop" role="dialog" aria-label={monthName(all[pickedM] + "-01", lang)} style={{ left: Math.min(f.w - 82, Math.max(82, f.X(pickedM))) }}>
+                <span>{monthName(all[pickedM] + "-01", lang)}</span>
+                {say(pickedM).filter((x) => x[2] > 0).map(([k, what, v]) => <small key={k}>{what}: <b className="inl">{fmt(v, lang)} {t("an.u.km")}</b></small>)}
+                {!say(pickedM).some((x) => x[2] > 0) && <b>{t("hist.noMonth")}</b>}
+              </div>
+            )}>
+            {({ X, Y, slot, h, t: top, b }) => {
+              const bw = Math.max(2, Math.min(24, slot * 0.72));
               return (
-                <g key={m.id}>
-                  <title>{mm(m.month)}: {t("hist.walk")} {fmt(m.walkKm, lang)}, {t("hist.run")} {fmt(m.runKm, lang)}, {t("hist.bike")} {fmt(m.bikeKm, lang)}</title>
-                  {parts.map(([cls, v]) => { const y = Y(base + v); const h = Y(base) - y; base += v; return v > 0 ? <rect key={cls} className={cls} x={x} y={y} width={bw} height={h} /> : null; })}
-                </g>
+                <>
+                  {all.map((m, i) => {
+                    let base = 0;
+                    return say(i).map(([k, , v]) => {
+                      const y = Y(base + v), height = Y(base) - y;
+                      base += v;
+                      return v > 0 ? <rect key={m + k} className={k} x={X(i) - bw / 2} y={y} width={bw} height={Math.max(0.5, height - (base > v ? 1 : 0))} rx={Math.min(2, bw / 2)} /> : null;
+                    });
+                  })}
+                  {pickedM != null && <line className="pickline" x1={X(pickedM)} x2={X(pickedM)} y1={top - 6} y2={h - b} />}
+                  {all.map((m, i) => (
+                    <rect key={m} className="hit" x={X(i) - slot / 2} y={0} width={slot} height={h} onClick={() => setPickedM(pickedM === i ? null : i)}>
+                      <title>{[monthName(m + "-01", lang), ...say(i).map(([, what, v]) => `${what} ${fmt(v, lang)}`)].join(", ")}</title>
+                    </rect>
+                  ))}
+                </>
               );
-            })}
-            {years.filter((y) => monthIndex(y + "-01") >= i0).map((y) => <text key={y} className="axis" x={L + slot * (monthIndex(y + "-01") - i0)} y={H - 8} textAnchor="start">{y}</text>)}
-          </svg>
+            }}
+          </Plot>
         </div>
         <div className="legend"><span><i className="k-walk" />{t("hist.walk")}</span><span><i className="k-run" />{t("hist.run")}</span><span><i className="k-bike" />{t("hist.bike")}</span></div>
       </>

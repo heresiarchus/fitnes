@@ -5,7 +5,7 @@ Source: the owner's answers on the checklist page "Аналітика Fitnes"
 Build only when the owner says so.
 
 ## Principle: main factors first, the rest on demand
-- The home screen stays lean: today card, goals, habits, tasks. No secondary statistics there.
+- The home screen stays lean: today card, goals, habits. No secondary statistics there.
 - Tapping a home card opens that metric's screen: headline number, chart with a period
   choice and 3–4 main statistics.
 - Secondary statistics and links between metrics live behind buttons:

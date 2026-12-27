@@ -58,12 +58,15 @@ async function push(userId: string, rows: Row[]): Promise<Row[]> {
 
 let running: Promise<void> | null = null;
 let again = false;
+/** Called after each sync that went through. */
+let onSynced: (() => void) | undefined;
 
 /** Pulls what changed on the account, merges by timestamp, pushes local changes. */
 export function cloudSync(): Promise<void> {
   if (running) { again = true; return running; }
   running = (async () => {
     try { do { again = false; await once(); } while (again); } finally { running = null; }
+    if (status.state === "idle") onSynced?.();
   })();
   return running;
 }
@@ -102,8 +105,9 @@ async function once() {
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 /** Syncs on start, on sign-in, after edits, on return to the app and every 2 minutes. */
-export function startCloudSync() {
+export function startCloudSync(after?: () => void) {
   if (!cloudConfigured()) return;
+  onSynced = after;
   // After the first screen is drawn: the account library loads in the background.
   const start = async () => {
     const c = await cloud();
