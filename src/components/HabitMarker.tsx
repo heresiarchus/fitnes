@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useI18n } from "../i18n";
-import type { HabitRow } from "../lib/dayForm";
+import { type HabitRow, markFromRow } from "../lib/dayForm";
 import { fmt } from "../lib/format";
 import type { Habit } from "../lib/types";
 import { HABIT_STATUSES } from "../lib/types";
@@ -19,8 +20,13 @@ interface Props {
 }
 
 /** One habit, answered with the control chosen in the habit builder. No streaks, no counters. */
-export function HabitMarker({ habit, row, onChange, note, compact = false }: Props) {
+export function HabitMarker({ habit, row, onChange: save, note, compact = false }: Props) {
   const { t, lang } = useI18n();
+  // The tick draws itself only for the tap that earned it, not every time the screen opens.
+  const [drawn, setDrawn] = useState(false);
+  const counts = (r: HabitRow) => { const s = markFromRow(habit, r)?.status; return s === "done" || s === "min"; };
+  const ticked = counts(row);
+  const onChange = (r: HabitRow) => { const now = counts(r); if (now !== ticked) setDrawn(now); save(r); };
   const m = habit.measure;
   const type = m?.type ?? "status";
   const did = row.status === "done" || row.status === "min";
@@ -83,7 +89,7 @@ export function HabitMarker({ habit, row, onChange, note, compact = false }: Pro
 
   return (
     <div className={"habit" + (row.status ? " marked s-" + row.status : "")}>
-      <Head as="label" title={<b className="habit-title">{habit.title}</b>} help={habit.minVersion ? t("habit.min", { min: habit.minVersion }) : undefined} />
+      <Head as="label" title={<b className="habit-title">{habit.title}{habit.title && <svg className={"tick" + (ticked ? " on" : "") + (drawn ? " draw" : "")} viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12.5l5.500 5.500L20 7" /></svg>}</b>} help={habit.minVersion ? t("habit.min", { min: habit.minVersion }) : undefined} />
       {control}
       {type !== "status" && (
         <div className="pill-row">

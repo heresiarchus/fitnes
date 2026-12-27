@@ -1,20 +1,19 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { memo, type ReactNode, useEffect, useRef, useState } from "react";
 import { useAwake, useDayPhase } from "../clock";
+import { lastSeen, setSeen } from "../lib/seen";
 import { trail } from "../lib/trail";
 import type { DayPhase } from "./Brand";
 import { useWidth } from "./useWidth";
 
-/** Where the person stood last, so the next visit walks on from there instead of from the start. */
-const stood = new Map<string, number>();
 const WALK_MS = 1200;
 
-/** Moves from the last shown share to the new one. The first time it starts at `from`. */
-function useWalk(key: string, target: number, from: number): { p: number; walking: boolean } {
-  const [p, setP] = useState(() => stood.get(key) ?? from);
+/** Moves from the share shown last to the new one. The first time it starts at `from`. */
+function useWalk(key: string, target: number, from: number, day?: string): { p: number; walking: boolean } {
+  const [p, setP] = useState(() => lastSeen(key) ?? from);
   const now = useRef(p);
   useEffect(() => {
     const start = now.current;
-    stood.set(key, target);
+    setSeen(key, target, day);
     if (start === target) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { now.current = target; setP(target); return; }
     let t0 = 0, id = requestAnimationFrame(function step(t) {
@@ -25,7 +24,7 @@ function useWalk(key: string, target: number, from: number): { p: number; walkin
       if (k < 1) id = requestAnimationFrame(step);
     });
     return () => cancelAnimationFrame(id);
-  }, [key, target]);
+  }, [key, target, day]);
   return { p, walking: p !== target };
 }
 
@@ -39,7 +38,7 @@ const SUN: Record<DayPhase, number> = { morning: 0.44, day: 0.32, evening: 0.46,
  * the share of the goal that is done. At the goal they stand by the flag with raised arms, the
  * flag flies, and for a moment they jump.
  */
-export function Landscape({ id, progress, height, flag = true, from = 0, figure = 1 }: {
+export const Landscape = memo(function Landscape({ id, progress, height, flag = true, from = 0, figure = 1, day }: {
   /** What the progress belongs to (page and date), to continue from the last shown place. */
   id: string;
   /** 0–1, or null when there is no goal: then there is no path, only the view. */
@@ -49,12 +48,14 @@ export function Landscape({ id, progress, height, flag = true, from = 0, figure 
   from?: number;
   /** Size of the person and the flag. */
   figure?: number;
+  /** Remember the place after the app is closed too, for this day. */
+  day?: string;
 }) {
   const [box, w] = useWidth<HTMLDivElement>();
   const phase = useDayPhase();
   const awake = useAwake();
   const goal = progress != null && flag;
-  const { p, walking } = useWalk(id, progress ?? 0, from);
+  const { p, walking } = useWalk(id, progress ?? 0, from, day);
   const met = goal && p >= 1;
   let art: ReactNode = null;
   if (w > 0) {
@@ -104,4 +105,4 @@ export function Landscape({ id, progress, height, flag = true, from = 0, figure 
     );
   }
   return <div ref={box} className={"land sky-" + phase + (awake ? " awake" : "")} style={{ height }} aria-hidden="true">{art}</div>;
-}
+});

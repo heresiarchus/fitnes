@@ -12,10 +12,10 @@ import { previousBp, previousWeight } from "../lib/stats";
 import type { DayEntry, DaysMap, DayType, Habit, Settings } from "../lib/types";
 import { DAY_TYPES } from "../lib/types";
 import { AnswersTrail } from "./AnswersTrail";
-import { DiaryAdd } from "./Diary";
+import { DiaryAdd, DiaryList } from "./Diary";
 import { Card, Icon } from "./Card";
 import { HabitMarker } from "./HabitMarker";
-import { dayAnswers, type HabitRow, markFromRow, rowFromMark, toFormState } from "../lib/dayForm";
+import { dayAnswers, type HabitRow, markFromRow, rowFromMark, stampRow, toFormState } from "../lib/dayForm";
 import { ChipScale } from "./ChipScale";
 import { ScaleButton } from "./ScaleButton";
 import { Stepper } from "./Stepper";
@@ -23,12 +23,16 @@ import { WeightPicker } from "./WeightPicker";
 import { YesterdaySheet } from "./Yesterday";
 
 const SNOOZE_MIN = 30;
+/** How long the screen stays after the last answer, to see it and change one's mind. */
+const CLOSE_MS = 2500;
+const keyOf = (x: DueItem) => (x.kind === "habit" ? "h:" + x.habit.id : x.kind);
 
 /**
  * Reminder screen in the spirit of medication apps: once a reminder time has
  * passed and something is still missing, it covers the app and asks for exactly
- * those answers. It has no close button — only "remind me in 30 minutes" — and
- * disappears by itself when everything is answered.
+ * those answers. It has no close button — only "remind me in 30 minutes". What is
+ * answered stays in its place and can be changed; a moment after the last answer the
+ * screen goes away by itself, unless it is touched again: then it waits for "Done".
  */
 export function DueScreen({ days, settings }: { days: DaysMap; settings: Settings }) {
   const { t, lang } = useI18n();
@@ -45,8 +49,26 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
   const diaryItems = useItems("diary");
   const diary = diaryItems ? new Set(diaryItems.map((d) => d.date)) : undefined;
   const due = dueItems(settings, days, now, diary);
-  const today = due?.date ?? iso(now);
-  const items = due?.items ?? [];
+  const live = due?.items ?? [];
+  // On the day form the person is already filling the day in: don't cover it.
+  const onForm = useLocation().pathname === "/log";
+  const asking = live.length > 0 && now.getTime() >= snooze && !onForm;
+  /** Everything asked since the screen opened, answered or not. */
+  const [held, setHeld] = useState<{ date: string; items: DueItem[] } | null>(null);
+  const [touched, setTouched] = useState(false);
+  if (asking) {
+    if (held?.date !== due!.date) { setHeld({ date: due!.date, items: live }); setTouched(false); }
+    else if (live.some((x) => !held.items.some((y) => keyOf(y) === keyOf(x)))) setHeld({ ...held, items: [...held.items, ...live.filter((x) => !held.items.some((y) => keyOf(y) === keyOf(x)))] });
+  } else if (held && (onForm || live.length > 0)) setHeld(null);
+  const today = held?.date ?? due?.date ?? iso(now);
+  const items = held?.items ?? live;
+  const finished = !!held && !live.length;
+  useEffect(() => { if (!finished) setTouched(false); }, [finished]);
+  useEffect(() => {
+    if (!finished || touched) return;
+    const id = setTimeout(() => setHeld(null), CLOSE_MS);
+    return () => clearTimeout(id);
+  }, [finished, touched]);
   const day: DayEntry = days[today] ?? { date: today, updatedAt: "" };
   const prevW = previousWeight(days, today);
   const [w, setW] = useState("");
@@ -54,45 +76,46 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
   const lastBp = previousBp(days, today);
   const last = lastBp?.e1 ?? lastBp?.m1;
 
-  const visible = items.length > 0 && now.getTime() >= snooze;
+  const visible = asking || (finished && !onForm);
   // Opened over the lock screen by a reminder: once done (or put off), stop showing over it.
   useEffect(() => { if (!visible) reminderDueClosed(); }, [visible]);
-  // On the day form the person is already filling the day in: don't cover it.
-  const onForm = useLocation().pathname === "/log";
   const navigate = useNavigate();
 
   // Not asking now: yesterday may still be unfinished (that window has its own rules).
-  if (!visible || onForm) return <YesterdaySheet days={days} settings={settings} />;
-  const save = (patch: Partial<DayEntry>) => updateDay(today, (d) => ({ ...d, ...patch }));
+  if (!visible) return <YesterdaySheet days={days} settings={settings} />;
+  const save = (patch: Partial<DayEntry>) => updateDay(today, (d) => Object.fromEntries(Object.entries({ ...d, ...patch }).filter(([, v]) => v !== undefined)) as unknown as DayEntry);
   const later = () => {
     const until = Date.now() + SNOOZE_MIN * 60 * 1000;
     putSnooze(until);
     setSnooze(until);
+    setHeld(null);
   };
 
   const habits = activeHabits(settings.habits, today);
   const answers = dayAnswers(toFormState(days[today], "light", null, habits), habits, false, !diary || diary.has(today));
 
+  const ok = (text = "✓") => ({ text, tone: "ok" as const });
   const render = (it: DueItem) => {
+    const done = !live.some((x) => keyOf(x) === keyOf(it));
     if (it.kind === "weight") {
       const value = w || String(prevW?.weight ?? "");
       return (
-        <Card key="w" icon="weight" title={t("form.weight")}>
+        <Card key="w" icon="weight" title={t("form.weight")} status={!done ? undefined : ok(day.weight != null ? `${fmtKg(day.weight, lang)} ${t("common.kg")}` : t("form.noWeightChosen"))}>
           <WeightPicker value={value} onChange={setW} />
           <ScaleButton onWeight={(kg) => setW(String(kg))} />
           <div className="pill-row">
-            <button type="button" className="primary compact" onClick={() => { const v = num(value); if (v) void save({ weight: v, weightCond: "other" }); }}>
+            <button type="button" className="primary compact" onClick={() => { const v = num(value); if (v) void save({ weight: v, weightCond: "other", noWeight: undefined, weightTime: today === iso(new Date()) ? new Date().toTimeString().slice(0, 5) : undefined }); }}>
               {t("due.save")} {value ? fmtKg(num(value), lang) : ""}
             </button>
-            <button type="button" className="pill" onClick={() => void save({ noWeight: true })}>{t("form.weightRemove")}</button>
+            <button type="button" className="pill" onClick={() => void save({ noWeight: true, weight: undefined, weightCond: undefined, weightTime: undefined })}>{t("form.weightRemove")}</button>
           </div>
         </Card>
       );
     }
     if (it.kind === "feel") {
       return (
-        <Card key="f" icon="moon" title={t("form.feel")}>
-          <ChipScale value="" onChange={(v) => v && void save({ feel: Number(v) })} values={[1, 2, 3, 4, 5]} label={t("form.feel")} clearable={false} />
+        <Card key="f" icon="moon" title={t("form.feel")} status={done ? ok() : undefined}>
+          <ChipScale value={day.feel == null ? "" : String(day.feel)} onChange={(v) => v && void save({ feel: Number(v) })} values={[1, 2, 3, 4, 5]} label={t("form.feel")} clearable={false} />
           <div className="scale-ends"><span>{t("form.feel.1")}</span><span>{t("form.feel.5")}</span></div>
         </Card>
       );
@@ -104,7 +127,7 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
         </div>
       );
       return (
-        <Card key="ctx" icon="moon" title={t("ctx.title")}>
+        <Card key="ctx" icon="moon" title={t("ctx.title")} status={done ? ok() : undefined}>
           {scale("energyAm")}
           {scale("energyPm")}
           <label className="field"><span>{t("ctx.dayType")}</span>
@@ -125,13 +148,16 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
     }
     if (it.kind === "diary") {
       return (
-        <Card key="diary" icon="diary" title={t("diary.title")}>
+        <Card key="diary" icon="diary" title={t("diary.title")} status={done ? ok() : undefined}>
+          <DiaryList entries={(diaryItems ?? []).filter((x) => x.date === today)} showDate={false} />
           <DiaryAdd date={today} compact />
         </Card>
       );
     }
     if (it.kind === "bp") {
-      const ok = num(bp.sys) && num(bp.dia);
+      const full = num(bp.sys) && num(bp.dia), was = day.bp?.e2 ?? day.bp?.e1;
+      // Another "save" here would add a second reading, so a saved one is corrected on the day's page.
+      if (done) return <Card key="bp" icon="heart" title={t("cal.bpAdd")} sub={t("due.bpFix")} status={ok(`${was?.sys ?? "—"}/${was?.dia ?? "—"}`)} />;
       return (
         <Card key="bp" icon="heart" title={t("cal.bpAdd")}>
           <div className="ex-steps">
@@ -139,38 +165,39 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
             <div><span>{t("form.bpDia")}</span><Stepper value={bp.dia} onChange={(v) => setBp((p) => ({ ...p, dia: v }))} step={1} min={30} max={180} start={last?.dia ?? 80} label={t("form.bpDia")} /></div>
             <div><span>{t("form.bpPulse")}</span><Stepper value={bp.pulse} onChange={(v) => setBp((p) => ({ ...p, pulse: v }))} step={1} min={30} max={220} start={last?.pulse ?? 70} label={t("form.bpPulse")} /></div>
           </div>
-          <div className="pill-row"><button type="button" className="primary compact" disabled={!ok} onClick={() => void save({ bp: { ...(day.bp ?? {}), [day.bp?.e1 ? "e2" : "e1"]: { sys: num(bp.sys), dia: num(bp.dia), pulse: num(bp.pulse) } } })}>{t("due.save")}</button></div>
+          <div className="pill-row"><button type="button" className="primary compact" disabled={!full} onClick={() => void save({ bp: { ...(day.bp ?? {}), [day.bp?.e1 ? "e2" : "e1"]: { sys: num(bp.sys), dia: num(bp.dia), pulse: num(bp.pulse) } } })}>{t("due.save")}</button></div>
         </Card>
       );
     }
-    return <DueHabit key={it.habit.id} habit={it.habit} date={today} />;
+    return <DueHabit key={it.habit.id} habit={it.habit} date={today} done={done} />;
   };
 
   return (
     <div className="due-screen" role="dialog" aria-modal="true" aria-labelledby="due-title">
-      <div className="due-sheet">
+      <div className="due-sheet" onPointerDown={() => finished && setTouched(true)} onKeyDown={() => finished && setTouched(true)}>
         <AnswersTrail date={today} {...answers} />
         <div className="due-top">
           <span className="card-ic"><Icon name="bell" /></span>
           <div><h2 id="due-title">{t("due.title")}</h2>{today !== iso(now) && <p>{t("due.forDay", { d: ddmm(today) })}</p>}</div>
         </div>
         {items.map(render)}
+        {finished && <button type="button" className="primary" onClick={() => setHeld(null)}>{t("due.done")}</button>}
         <button type="button" onClick={() => navigate(`/log?date=${today}`)}>{t("due.openDay")}</button>
-        <button type="button" onClick={later}>{t("due.later")}</button>
+        {!finished && <button type="button" onClick={later}>{t("due.later")}</button>}
       </div>
     </div>
   );
 }
 
 /** One habit on the reminder screen: statuses save on tap, measured answers on "Save". */
-function DueHabit({ habit, date }: { habit: Habit; date: string }) {
+function DueHabit({ habit, date, done }: { habit: Habit; date: string; done: boolean }) {
   const { t } = useI18n();
   const [row, setRow] = useState<HabitRow>(() => rowFromMark(undefined));
   const measured = (habit.measure?.type ?? "status") !== "status";
-  const save = (r: HabitRow) => { const mk = markFromRow(habit, r); if (mk) void updateDay(date, (d) => withMark(d, habit.id, mk)); };
+  const save = (r: HabitRow) => { const now = stampRow(undefined, r, date); setRow(now); void updateDay(date, (d) => withMark(d, habit.id, markFromRow(habit, now))); };
   return (
-    <Card icon="habits" title={habit.title}>
-      <HabitMarker habit={{ ...habit, title: "" }} row={row} onChange={(r) => { setRow(r); if (!measured || r.status === "rest") save(r); }} />
+    <Card icon="habits" title={habit.title} status={done ? { text: "✓", tone: "ok" } : undefined}>
+      <HabitMarker habit={{ ...habit, title: "" }} row={row} onChange={(r) => { if (!measured || r.status === "rest" || (r.status === "" && r.value === "")) save(r); else setRow(r); }} />
       {measured && <div className="pill-row"><button type="button" className="primary compact" disabled={row.value === ""} onClick={() => save(row)}>{t("due.save")}</button></div>}
     </Card>
   );

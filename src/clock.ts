@@ -19,6 +19,8 @@ function subscribe(onTick: () => void) {
 export const useToday = (): string => useSyncExternalStore(subscribe, () => iso(new Date()));
 /** Morning, day, evening or night, changing while the app is open. */
 export const useDayPhase = (): DayPhase => useSyncExternalStore(subscribe, () => dayPhase());
+/** Minutes from midnight, to the nearest five: a clock hand has no use for more. */
+export const useMinutes = (): number => useSyncExternalStore(subscribe, () => { const d = new Date(); return Math.floor((d.getHours() * 60 + d.getMinutes()) / 5) * 5; });
 /** The current hour, for what depends on the time of day. */
 export const useHour = (): number => useSyncExternalStore(subscribe, () => new Date().getHours());
 

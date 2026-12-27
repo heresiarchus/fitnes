@@ -10,7 +10,7 @@ export interface CustomRow extends SetRow { key: number; name: string }
 export interface BpRow { sys: string; dia: string; pulse: string }
 export interface TempRow { value: string; time: string }
 export interface SickBpRow extends BpRow { time: string }
-export interface HabitRow { status: HabitStatus | ""; detail: string; reason: string; extra: Record<string, string>; value: string }
+export interface HabitRow { status: HabitStatus | ""; detail: string; reason: string; extra: Record<string, string>; value: string; /** When it was marked, HH:MM. */ at?: string }
 const yn = (v: boolean | undefined): "" | "yes" | "no" => (v == null ? "" : v ? "yes" : "no");
 
 /** Raw (string) state of the day form, mirrors the inputs one to one. */
@@ -336,8 +336,16 @@ export function dayAnswers(f: DayFormState, habits: Habit[], weightFromWatch = f
 
 export const rowFromMark = (m: HabitMark | undefined): HabitRow => ({
   status: m?.status ?? "", detail: m?.detail ?? "", reason: m?.reasonIfNo ?? "", extra: { ...(m?.extra ?? {}) },
-  value: m?.value == null ? "" : String(m.value),
+  value: m?.value == null ? "" : String(m.value), ...(m?.at ? { at: m.at } : {}),
 });
+
+/** A changed answer gets the time it was given, but only on the day it is about. */
+export function stampRow(prev: HabitRow | undefined, next: HabitRow, date: string, now = new Date()): HabitRow {
+  const { at: _, ...row } = next;
+  if (prev && prev.status === next.status && prev.value === next.value) return prev.at ? { ...row, at: prev.at } : row;
+  const given = next.status !== "" || next.value !== "";
+  return given && date === iso(now) ? { ...row, at: now.toTimeString().slice(0, 5) } : row;
+}
 
 /**
  * A habit's form row as a mark, or null when unanswered. For measured habits the
@@ -356,6 +364,7 @@ export function markFromRow(h: Habit, row: HabitRow): Omit<HabitMark, "habitId">
   if (!status) return null;
   const mark: Omit<HabitMark, "habitId"> = { status };
   if (value !== undefined) mark.value = value;
+  if (row.at) mark.at = row.at;
   const detail = row.detail.trim(), reason = row.reason.trim();
   if (detail) mark.detail = detail;
   if (status === "no" && reason) mark.reasonIfNo = reason;

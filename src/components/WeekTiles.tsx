@@ -1,16 +1,20 @@
-import { Link } from "react-router-dom";
+import { type MouseEvent, type ReactNode, useRef } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useToday } from "../clock";
 import { type MessageKey, useI18n } from "../i18n";
 import { ddmm } from "../lib/date";
 import { fmt, fmtInt, fmtKg, hmin } from "../lib/format";
 import type { DaysMap, Settings } from "../lib/types";
-import { type Tile, type TileId, weekTiles } from "../lib/week";
+import { mainGoal, type Tile, type TileId, weekTiles } from "../lib/week";
+import { morph } from "../morph";
+import { Burst, useCheer } from "./Cheer";
 import { METRIC_PAGE } from "./Hero";
 import { useWidth } from "./useWidth";
+import { WeekWeather } from "./WeekWeather";
 
-const PAGE: Record<TileId, string> = { ...METRIC_PAGE, weight: "/more/weight?m=weight", feel: "/more/health?m=feel" };
+const PAGE: Record<TileId, string> = { ...METRIC_PAGE, weight: "/more/weight?m=weight" };
 const NAME: Record<TileId, MessageKey> = {
-  steps: "goal.steps", sleepH: "goal.sleepH", weight: "cal.day.weight", activeMin: "goal.activeMin", activeKcal: "goal.activeKcal", distanceKm: "goal.distanceKm", feel: "form.feeling",
+  steps: "goal.steps", sleepH: "goal.sleepH", weight: "cal.day.weight", activeMin: "goal.activeMin", activeKcal: "goal.activeKcal", distanceKm: "goal.distanceKm",
 };
 
 /** Today beside the six days before it, one tile per measure. A tap opens that measure in Analytics. */
@@ -18,16 +22,13 @@ export function WeekTiles({ days, settings }: { days: DaysMap; settings: Setting
   const { t, lang } = useI18n();
   const today = useToday();
   const tiles = weekTiles(days, settings, today);
-  const day = days[today];
+  const main = mainGoal(settings)?.metric;
 
   const show = (id: TileId, v: number) => (id === "sleepH" ? hmin(v * 60) : id === "weight" ? fmtKg(v, lang) : id === "distanceKm" ? fmt(v, lang) : fmtInt(v, lang));
-  const unit = (id: TileId) => (id === "weight" ? t("common.kg") : id === "activeMin" ? t("common.min") : id === "activeKcal" ? t("an.u.kcal") : id === "distanceKm" ? t("an.u.km") : id === "feel" ? "/ 5" : "");
+  const unit = (id: TileId) => (id === "weight" ? t("common.kg") : id === "activeMin" ? t("common.min") : id === "activeKcal" ? t("an.u.kcal") : id === "distanceKm" ? t("an.u.km") : "");
   const value = (x: Tile) => {
     const v = x.id === "weight" ? x.last?.v : x.today;
     if (v != null) return <b>{show(x.id, v)}{unit(x.id) && <i> {unit(x.id)}</i>}</b>;
-    // Without a rating the day may still say something: a warning sign, or the old "all good".
-    if (x.id === "feel" && day?.flags?.length) return <b className="word">{t("today.flags")}</b>;
-    if (x.id === "feel" && day?.ok) return <b className="word">{t("today.ok")}</b>;
     return <b>—</b>;
   };
   const note = (x: Tile) => {
@@ -43,7 +44,7 @@ export function WeekTiles({ days, settings }: { days: DaysMap; settings: Setting
       return x.before == null ? "" : d === 0 ? t("tile.same") : t("tile.week", { d: `${d > 0 ? "+" : "−"}${fmt(Math.abs(d), lang)}` });
     }
     if (x.before == null) return "";
-    return t("tile.avg", { v: x.id === "feel" ? fmt(x.before, lang) : show(x.id, x.before) });
+    return t("tile.avg", { v: show(x.id, x.before) });
   };
 
   return (
@@ -51,16 +52,31 @@ export function WeekTiles({ days, settings }: { days: DaysMap; settings: Setting
       <div className="head-row"><h2>{t("tile.title")}</h2><Link className="link" to="/settings/goals">{t("tile.goals")}</Link></div>
       <div className="tile-grid">
         {tiles.map((x) => (
-          <Link key={x.id} className={"tile" + (x.done ? " done" : "")} data-c={x.id} to={PAGE[x.id]} state={{ back: "/" }}>
+          <TileLink key={x.id} id={x.id} done={x.done} cheers={x.done && x.id !== main} today={today}>
             <span>{t(NAME[x.id])}</span>
             {value(x)}
-            {x.id === "weight" ? <Dots week={x.week} /> : <Bars week={x.week} top={Math.max(x.goal ?? 0, x.id === "feel" ? 5 : 0)} />}
+            {x.id === "weight" ? <Dots week={x.week} /> : <Bars week={x.week} top={x.goal ?? 0} />}
             <small>{note(x)}</small>
-          </Link>
+          </TileLink>
         ))}
       </div>
+      <WeekWeather days={days} />
     </section>
   );
+}
+
+/** One tile. It grows into its page on a tap, and its goal, once reached, is celebrated on it. */
+function TileLink({ id, done, cheers, today, children }: { id: TileId; done: boolean; /** The main goal has its celebration on the logo above. */ cheers: boolean; today: string; children: ReactNode }) {
+  const navigate = useNavigate();
+  const box = useRef<HTMLAnchorElement>(null);
+  const cheer = useCheer(box, id, cheers, today);
+  const state = { back: "/", tile: id };
+  const open = (e: MouseEvent) => {
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    morph(box.current, () => navigate(PAGE[id], { state }), ".mmain");
+  };
+  return <Link ref={box} className={"tile" + (done ? " done" : "")} data-c={id} to={PAGE[id]} state={state} onClick={open}>{children}{cheer && <Burst />}</Link>;
 }
 
 const H = 44;

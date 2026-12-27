@@ -39,7 +39,7 @@ describe("backup import", () => {
     const full: Required<Omit<DayEntry, "deleted" | "noWeight" | "ok" | "temp" | "tempTime" | "sickBp">> = {
       date: "2026-11-11", updatedAt: "x", weight: 130.5, weightCond: "other", weightTime: "08:10", weightOrigin: "ваги", steps: 7000, walkMin: 30, walkIntensity: "moderate",
       cardioMin: 20, cardioWhat: "басейн", strength: [{ id: "chair", sets: 2, reps: 10, kg: 5 }], bp: { e1: { sys: 130, dia: 80, pulse: 60 } }, pain: { back: 3 }, flags: ["palp"], note: "n",
-      bpEpisodes: [{ time: "03:00", sys: 150, dia: 90, pulse: 100 }], habitLog: [{ habitId: "h", status: "done", value: 3 }], dayType: "duty", partnerHere: true, nightEpisode: true, episodeNote: "e",
+      bpEpisodes: [{ time: "03:00", sys: 150, dia: 90, pulse: 100 }], habitLog: [{ habitId: "h", status: "done", value: 3, at: "19:05" }], dayType: "duty", partnerHere: true, nightEpisode: true, episodeNote: "e",
       sleepMin: 400, sleepStart: "23:00", sleepEnd: "06:00", activeKcal: 510, activeMin: 77, distanceKm: 5.4, napMin: 25, restingHr: 61, feel: 4, positive: "p", energyAm: 3, energyPm: 2,
       ill: true, temps: [{ time: "10:00", value: 37.5 }], sickBps: [{ time: "10:05", sys: 120, dia: 80, pulse: null }], symptoms: ["cough"], symptomsOther: "o", painOn: true,
     };

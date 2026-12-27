@@ -1,18 +1,19 @@
 /**
  * Monday summary: last week (Mon–Sun) against the week before, in a few lines with numbers,
  * plus warning signals, milestones, an explained weight jump and a step-goal suggestion.
- * Texts are built by the caller from these facts, so this stays testable.
+ * Texts are built from these facts elsewhere (weekStory), so this stays testable.
  */
 import { change, datesBetween, mean, present, record, series, streaks, sum, trendLine } from "./analytics";
 import { addDays, iso, mondayOf, parseIso } from "./date";
 import { bpSummary } from "./stats";
 import type { DaysMap, Settings } from "./types";
+import { startWeight } from "./weightPath";
 
 export type Fact =
-  | { k: "steps"; avg: number; pct: number | null }
+  | { k: "steps"; avg: number; pct: number | null; total: number; n: number; best: { date: string; v: number } }
   | { k: "active"; min: number; goal: number }
-  | { k: "weight"; d: number }
-  | { k: "sleep"; avg: number; ok: number; n: number }
+  | { k: "weight"; d: number; /** Weeks in a row the trend has moved the same way, this one included. */ run: number }
+  | { k: "sleep"; avg: number; ok: number; n: number; low: { date: string; v: number } }
   | { k: "pulse"; avg: number; d: number | null }
   | { k: "bp"; sys: number; dia: number }
   | { k: "sig.stepsDrop"; pct: number }
@@ -35,16 +36,23 @@ export function weeklySummary(days: DaysMap, s: Settings, today = new Date()): {
   const facts: Fact[] = [];
   const stepGoal = s.goals.find((g) => g.metric === "steps" && g.on)?.target ?? s.stepGoal ?? 7000;
 
-  const st = present(series(days, "steps", week)), stPrev = present(series(days, "steps", before));
-  if (st.length) facts.push({ k: "steps", avg: mean(st)!, pct: change(mean(st), mean(stPrev)) });
+  const stWeek = series(days, "steps", week), st = present(stWeek), stPrev = present(series(days, "steps", before));
+  if (st.length) facts.push({ k: "steps", avg: mean(st)!, pct: change(mean(st), mean(stPrev)), total: sum(st), n: st.length, best: { date: week[stWeek.indexOf(Math.max(...st))], v: Math.max(...st) } });
   const act = sum(present(series(days, "active", week))), actGoal = s.activeWeekGoal ?? 150;
   if (present(series(days, "active", week)).length) facts.push({ k: "active", min: act, goal: actGoal });
   const wAll = series(days, "weight", all), trend = trendLine(wAll);
   const tEnd = trend[all.indexOf(end)] ?? trend[all.length - 1], tStartIdx = all.findIndex((d) => d >= start) - 1;
   const tStart = tStartIdx >= 0 ? trend[tStartIdx] : null;
-  if (tEnd != null && tStart != null) facts.push({ k: "weight", d: tEnd - tStart });
-  const sl = present(series(days, "sleep", week));
-  if (sl.length) facts.push({ k: "sleep", avg: mean(sl)!, ok: sl.filter((h) => h >= 7).length, n: sl.length });
+  if (tEnd != null && tStart != null) {
+    // The trend at the end of each earlier week, to see how long it has been going this way.
+    const ends = Array.from({ length: 13 }, (_, k) => { const d = iso(addDays(thisMon, -1 - 7 * k)); return trend[all.reduce<number>((a, x, i) => (x <= d ? i : a), -1)] ?? null; });
+    const way = Math.sign(tEnd - tStart);
+    let run = 1;
+    while (run < 12 && ends[run] != null && ends[run + 1] != null && Math.sign(ends[run]! - ends[run + 1]!) === way && Math.abs(ends[run]! - ends[run + 1]!) >= 0.1) run++;
+    facts.push({ k: "weight", d: tEnd - tStart, run });
+  }
+  const slWeek = series(days, "sleep", week), sl = present(slWeek);
+  if (sl.length) facts.push({ k: "sleep", avg: mean(sl)!, ok: sl.filter((h) => h >= 7).length, n: sl.length, low: { date: week[slWeek.indexOf(Math.min(...sl))], v: Math.min(...sl) } });
   const hr = present(series(days, "pulse", week)), hrPrev = present(series(days, "pulse", before));
   if (hr.length) facts.push({ k: "pulse", avg: mean(hr)!, d: hrPrev.length ? mean(hr)! - mean(hrPrev)! : null });
   const bps = week.flatMap((d) => { const b = bpSummary(days[d]); return [b.morning, b.evening].filter((x) => x != null); });
@@ -69,7 +77,7 @@ export function weeklySummary(days: DaysMap, s: Settings, today = new Date()): {
   if (rec && rec.date >= start) facts.push({ k: "win.stepRecord", v: rec.v, date: rec.date });
   const streak = streaks(all, stAll, (x) => x >= stepGoal, iso(today));
   if (streak.longest.end != null && streak.longest.end >= start && streak.longest.length >= 5) facts.push({ k: "win.streak", n: streak.longest.length });
-  const first = present(wAll)[0];
+  const first = startWeight(s, days);
   if (first && tStart != null && tEnd != null) {
     const crossed = [10, 5, 3].find((m) => (first - tEnd) / first >= m / 100 && (first - tStart) / first < m / 100);
     if (crossed) facts.push({ k: "win.milestone", pct: crossed });

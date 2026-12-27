@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { useToday } from "../clock";
 import { updateDay } from "../db";
 import { useI18n } from "../i18n";
-import { type HabitRow, markFromRow, rowFromMark } from "../lib/dayForm";
+import { type HabitRow, markFromRow, rowFromMark, stampRow } from "../lib/dayForm";
 import { activeHabits, markOf, withMark } from "../lib/habits";
 import type { DaysMap, Settings } from "../lib/types";
 import { HabitMarker } from "./HabitMarker";
@@ -17,7 +17,7 @@ export function HabitsToday({ days, settings }: { days: DaysMap; settings: Setti
   const day = days[today];
 
   function save(h: (typeof habits)[number], row: HabitRow) {
-    void updateDay(today, (d) => withMark(d, h.id, markFromRow(h, row)));
+    void updateDay(today, (d) => withMark(d, h.id, markFromRow(h, stampRow(rowFromMark(markOf(d, h.id)), row, today))));
   }
 
   return (

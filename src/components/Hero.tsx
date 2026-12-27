@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useDayPhase, useToday } from "../clock";
 import { useItems } from "../db";
@@ -12,7 +12,9 @@ import type { DayEntry, GoalMetric, Settings } from "../lib/types";
 import { mainGoal } from "../lib/week";
 import { skyBehindBars } from "../look";
 import { Logo } from "./Brand";
-import { HealthRefresh } from "./HealthFreshness";
+import { Burst, useCheer } from "./Cheer";
+import { Count } from "./Count";
+import { HealthRefresh, usePull, useRefresh } from "./HealthFreshness";
 import { Landscape } from "./Landscape";
 
 const HOME = { back: "/" };
@@ -31,29 +33,36 @@ export function Hero({ day, settings }: { day: DayEntry | undefined; settings: S
   const goal = mainGoal(settings);
   const metric = goal?.metric ?? "steps";
   const value = goalValue(metric, day);
-  const show = (v: number) => (metric === "sleepH" || metric === "distanceKm" ? fmt(v, lang) : fmtInt(v, lang));
+  const show = (v: number) => (metric === "sleepH" || metric === "distanceKm" ? fmt(v, lang) : fmtInt(Math.round(v), lang));
   const share = goal ? Math.min(1, (value ?? 0) / goal.target) : null;
   const left = goal ? goal.target - (value ?? 0) : 0;
   const unit = t(`hero.u.${metric}` as MessageKey);
   const habits = activeHabits(settings.habits, today);
   const answers = dayAnswers(toFormState(day, "light", null, habits), habits, false, diary === undefined || diary.some((d) => d.date === today));
 
+  const refresh = useRefresh();
+  const pull = usePull(!!refresh, () => refresh?.run());
+  const mark = useRef<HTMLSpanElement>(null);
+  const cheer = useCheer(mark, metric, share != null && share >= 1, today);
+
   // The phone's own clock and battery are drawn over this sky.
   useEffect(() => skyBehindBars(phase), [phase, settings.theme, settings.palette]);
 
   return (
     <section className={"hero sky-" + phase} aria-label={t("today.title")}>
-      <Landscape id={"home:" + today} progress={share} height={HEIGHT} figure={1.25} />
+      <Landscape id={"home:" + today} progress={share} height={HEIGHT} figure={1.25} day={today} />
       <header className="hero-h">
-        <Logo size={40} progress={share ?? undefined} />
+        <span className={"hero-mark" + (pull != null ? " pull" : "")} ref={mark} style={pull != null ? { transform: `translateY(${pull * 6}px) scale(${1 + pull * 0.3})` } : undefined}>
+          <Logo size={40} progress={pull ?? share ?? undefined} />{cheer && <Burst />}
+        </span>
         <div>
           <h1>{t(`greet.${phase}` as MessageKey)}</h1>
-          <span>{parseIso(today).toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", { weekday: "long", day: "numeric", month: "long" })}</span>
+          <span role={pull != null ? "status" : undefined}>{pull != null ? t(pull >= 1 ? "hf.letGo" : "hf.pull") : refresh?.state === "busy" ? t("hf.busy") : parseIso(today).toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", { weekday: "long", day: "numeric", month: "long" })}</span>
         </div>
-        <HealthRefresh />
+        {refresh && <HealthRefresh r={refresh} />}
       </header>
       <Link className="hero-n" to={METRIC_PAGE[metric]} state={HOME}>
-        <b>{value == null ? "—" : show(value)}</b>
+        <b>{value == null ? "—" : <Count key={metric + today} id={`n:${metric}:${today}`} value={value} day={today} show={show} />}</b>
         <span>{!goal ? unit : left > 0 ? t("hero.left", { unit, n: show(left) }) : left < 0 ? t("hero.over", { unit, n: show(-left) }) : t("hero.met", { unit })}</span>
       </Link>
       {!goal && <Link className="hero-goal" to="/settings/goals">{t("hero.setGoal")}</Link>}

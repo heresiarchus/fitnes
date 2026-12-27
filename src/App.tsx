@@ -4,6 +4,7 @@ import { applyLook } from "./look";
 import { HashRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { AskHost } from "./components/Ask";
 import { PwaPrompt } from "./components/PwaPrompt";
+import { ScrollKeeper } from "./components/ScrollKeeper";
 import { DueScreen } from "./components/DueScreen";
 import { useToday } from "./clock";
 import { useDays, useItems, useSettings, useStoredSettings } from "./db";
@@ -88,6 +89,7 @@ function Shell() {
 
   return (
     <>
+      <ScrollKeeper />
       <main>
         {days === undefined ? (
           <p className="empty">…</p>

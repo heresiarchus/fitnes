@@ -5,6 +5,7 @@ import { AnswersTrail } from "../components/AnswersTrail";
 import { AccountWarning } from "../components/AccountWarning";
 import { ask } from "../components/Ask";
 import { Card } from "../components/Card";
+import { DayDial, type TimeOf } from "../components/DayDial";
 import { DiaryAdd, DiaryList } from "../components/Diary";
 import { SamsungLine } from "../components/SamsungLine";
 import { ScaleButton } from "../components/ScaleButton";
@@ -17,7 +18,7 @@ import { useHour, useOpenedDay, useToday } from "../clock";
 import { deleteDay, deleteItem, saveDay, saveItem, useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { addDays, ddmm, iso, parseIso } from "../lib/date";
-import { carriedOver, dayAnswers, type DayFormState, emptySickBp, emptyTemp, fromFormState, missingRequired, type SetRow, sickBpOf, tempOf, toFormState } from "../lib/dayForm";
+import { carriedOver, dayAnswers, type DayFormState, emptySickBp, emptyTemp, fromFormState, missingRequired, type SetRow, sickBpOf, stampRow, tempOf, toFormState } from "../lib/dayForm";
 import { byTime } from "../lib/illness";
 import { fmtKg, num } from "../lib/format";
 import { activeHabits } from "../lib/habits";
@@ -186,14 +187,17 @@ function DayForm({ date, today, entry, days, settings, rolled, onDate }: FormPro
   const dirty = useRef(false);
   const firstRender = useRef(true);
 
+  /** The day as the form would save it. */
+  const toEntry = (form: DayFormState, keep: DayEntry | undefined) => fromFormState(date, form, new Date(), {
+    habits, keep, watch,
+    labels: { walk: t("cal.day.walk").toLowerCase(), strength: t("cal.day.strength").toLowerCase(), min: t("common.min"), auto: t("habit.auto") },
+  });
+
   async function persist() {
     if (!dirty.current) return;
     dirty.current = false;
     const keep = entryRef.current;
-    const data = fromFormState(date, fRef.current, new Date(), {
-      habits, keep, watch,
-      labels: { walk: t("cal.day.walk").toLowerCase(), strength: t("cal.day.strength").toLowerCase(), min: t("common.min"), auto: t("habit.auto") },
-    });
+    const data = toEntry(fRef.current, keep);
     try {
       // Everything on the form was cleared: the saved day has to go too, or it would come back.
       if (!data) { if (keep) { await deleteDay(date); setSavedAt(new Date().toTimeString().slice(0, 5)); } return; }
@@ -236,6 +240,18 @@ function DayForm({ date, today, entry, days, settings, rolled, onDate }: FormPro
     await deleteDay(date);
     navigate("/history");
   }
+
+  // Times from the watch are the watch's; those noted by the app itself can be corrected.
+  const canEditTime = (x: TimeOf) => {
+    if (x.kind === "weight") return !watchWeight && f.weightChoice === "yes";
+    const row = f.habits[x.id];
+    return !!row && (row.status !== "" || row.value !== "");
+  };
+  const setTime = (x: TimeOf, time: string) => setF((p) => {
+    if (x.kind === "weight") return { ...p, weightTime: time };
+    const { at: _, ...row } = p.habits[x.id];
+    return { ...p, habits: { ...p.habits, [x.id]: time ? { ...row, at: time } : row } };
+  });
 
   const shift = (n: number) => onDate(iso(addDays(parseIso(date), n)));
   const dateLabel = (() => {
@@ -318,7 +334,7 @@ function DayForm({ date, today, entry, days, settings, rolled, onDate }: FormPro
         <Card icon="habits" title={t("habit.title")} status={habitsDone === habits.length ? okChip("✓") : todoChip(`${habitsDone}/${habits.length}`)}>
           {habits.map((h) => (
             <HabitMarker key={h.id} habit={h} row={f.habits[h.id] ?? { status: "", detail: "", reason: "", extra: {} }}
-              onChange={(row) => setF((p) => ({ ...p, habits: { ...p.habits, [h.id]: row } }))} />
+              onChange={(row) => setF((p) => ({ ...p, habits: { ...p.habits, [h.id]: stampRow(p.habits[h.id], row, date) } }))} />
           ))}
         </Card>
       )}
@@ -544,6 +560,8 @@ function DayForm({ date, today, entry, days, settings, rolled, onDate }: FormPro
           {foot && <div className="alert" role="alert"><b>{t("form.alertFootTitle")}</b> {t("form.alertFoot")}</div>}
         </Card>
       )}
+
+      <DayDial day={toEntry(f, entry) ?? undefined} date={date} today={today} settings={settings} canEdit={canEditTime} onTime={setTime} />
 
       {entry && <div className="pill-row day-delete"><button type="button" className="danger compact" onClick={onDelete}>{t("form.deleteDay")}</button></div>}
     </>
