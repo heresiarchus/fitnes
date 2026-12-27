@@ -7,14 +7,15 @@ import { type MessageKey, useI18n } from "../i18n";
 import { ddmm, iso } from "../lib/date";
 import { dueItems, type DueItem } from "../lib/due";
 import { fmtKg, num } from "../lib/format";
-import { withMark } from "../lib/habits";
+import { activeHabits, withMark } from "../lib/habits";
 import { previousBp, previousWeight } from "../lib/stats";
 import type { DayEntry, DaysMap, DayType, Habit, Settings } from "../lib/types";
 import { DAY_TYPES } from "../lib/types";
+import { AnswersTrail } from "./AnswersTrail";
 import { DiaryAdd } from "./Diary";
 import { Card, Icon } from "./Card";
 import { HabitMarker } from "./HabitMarker";
-import { type HabitRow, markFromRow, rowFromMark } from "../lib/dayForm";
+import { dayAnswers, type HabitRow, markFromRow, rowFromMark, toFormState } from "../lib/dayForm";
 import { ChipScale } from "./ChipScale";
 import { ScaleButton } from "./ScaleButton";
 import { Stepper } from "./Stepper";
@@ -68,6 +69,9 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
     putSnooze(until);
     setSnooze(until);
   };
+
+  const habits = activeHabits(settings.habits, today);
+  const answers = dayAnswers(toFormState(days[today], "light", null, habits), habits, false, !diary || diary.has(today));
 
   const render = (it: DueItem) => {
     if (it.kind === "weight") {
@@ -145,9 +149,10 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
   return (
     <div className="due-screen" role="dialog" aria-modal="true" aria-labelledby="due-title">
       <div className="due-sheet">
+        <AnswersTrail date={today} {...answers} />
         <div className="due-top">
           <span className="card-ic"><Icon name="bell" /></span>
-          <div><h2 id="due-title">{t("due.title")}</h2><p>{today !== iso(now) ? t("due.forDay", { d: ddmm(today) }) : t("due.sub", { n: items.length })}</p></div>
+          <div><h2 id="due-title">{t("due.title")}</h2>{today !== iso(now) && <p>{t("due.forDay", { d: ddmm(today) })}</p>}</div>
         </div>
         {items.map(render)}
         <button type="button" onClick={() => navigate(`/log?date=${today}`)}>{t("due.openDay")}</button>

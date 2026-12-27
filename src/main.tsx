@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "@fontsource-variable/onest";
 import "./styles.css";
-import "./design.css";
 import { runMigrations } from "./db";
 import { cloudSync, startCloudSync } from "./cloud/sync";
 import { retireOldCopy } from "./sync/oldCopy";

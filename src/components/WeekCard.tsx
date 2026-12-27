@@ -3,14 +3,13 @@ import { useI18n } from "../i18n";
 import { ddmm, weekDates } from "../lib/date";
 import type { DaysMap, Settings } from "../lib/types";
 import { PeriodNav } from "./PeriodNav";
-import { StatGrid } from "./StatGrid";
+import { SparkRows } from "./SparkRows";
 
 /** The week's numbers against the targets, with arrows to older weeks. */
 export function WeekCard({ days, settings }: { days: DaysMap; settings: Settings }) {
   const { t } = useI18n();
   const [offset, setOffset] = useState(0);
   const dates = weekDates(offset);
-  const prev = weekDates(offset - 1);
   return (
     <section className="block" data-c="table" aria-label={t("week.title")}>
       <PeriodNav
@@ -18,7 +17,7 @@ export function WeekCard({ days, settings }: { days: DaysMap; settings: Settings
         offset={offset} onChange={setOffset}
         prevLabel={t("week.prev")} nextLabel={t("week.next")} nowLabel={t("week.now")}
       />
-      <StatGrid days={days} dates={dates} prevDates={prev} settings={settings} weekly />
+      <SparkRows days={days} settings={settings} kind="week" offset={offset} />
     </section>
   );
 }

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ChipScale } from "../components/ChipScale";
+import { AnswersTrail } from "../components/AnswersTrail";
 import { AccountWarning } from "../components/AccountWarning";
 import { ask } from "../components/Ask";
 import { Card } from "../components/Card";
@@ -16,7 +17,7 @@ import { useHour, useOpenedDay, useToday } from "../clock";
 import { deleteDay, deleteItem, saveDay, saveItem, useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { addDays, ddmm, iso, parseIso } from "../lib/date";
-import { carriedOver, type DayFormState, emptySickBp, emptyTemp, fromFormState, missingRequired, type SetRow, sickBpOf, tempOf, toFormState } from "../lib/dayForm";
+import { carriedOver, dayAnswers, type DayFormState, emptySickBp, emptyTemp, fromFormState, missingRequired, type SetRow, sickBpOf, tempOf, toFormState } from "../lib/dayForm";
 import { byTime } from "../lib/illness";
 import { fmtKg, num } from "../lib/format";
 import { activeHabits } from "../lib/habits";
@@ -246,6 +247,7 @@ function DayForm({ date, today, entry, days, settings, rolled, onDate }: FormPro
 
   const todayDiary = (diary ?? []).filter((x) => x.date === date);
   const habitsDone = habits.filter((h) => f.habits[h.id]?.status).length;
+  const answers = dayAnswers(f, habits, watchWeight, diary === undefined || hasDiary);
   const strengthDone = EXERCISES.filter((id) => f.ex[id].reps).length + f.custom.filter((c) => c.reps).length;
   const bpCount = BP_SLOTS.filter((sl) => f.bp[sl].sys && f.bp[sl].dia).length;
   const okChip = (text: string) => ({ text, tone: "ok" as const });
@@ -254,7 +256,8 @@ function DayForm({ date, today, entry, days, settings, rolled, onDate }: FormPro
   return (
     <>
       {date === today && <YesterdayCard days={days} settings={settings} />}
-      <section className="block">
+      <section className="block day-top">
+        <AnswersTrail date={date} {...answers} />
         {rolled && (
           <div className="rolled" role="status">
             <span>{t("day.rolled")}</span>

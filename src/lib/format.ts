@@ -17,6 +17,11 @@ export function num(v: string | number | null | undefined): number | null {
   const n = Number(String(v).trim().replace(",", "."));
   return Number.isFinite(n) ? n : null;
 }
+/** Minutes as hours and minutes: 340 → "5:40". */
+export function hmin(min: number): string {
+  const m = Math.round(min);
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+}
 export function monthName(isoDate: string, lang: Lang): string {
   const [y, m] = isoDate.split("-").map(Number);
   return new Date(y, m - 1, 1).toLocaleDateString(locale(lang), { month: "long", year: "numeric" });

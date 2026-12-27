@@ -5,7 +5,7 @@ import { DoctorReport } from "../components/DoctorReport";
 import { Head } from "../components/Head";
 import { HistoryCharts } from "../components/HistoryCharts";
 import { PeriodNav } from "../components/PeriodNav";
-import { StatGrid } from "../components/StatGrid";
+import { SparkRows } from "../components/SparkRows";
 import { MetricChart } from "../components/MetricChart";
 import { useI18n } from "../i18n";
 import { daysToCsv } from "../lib/csv";
@@ -86,7 +86,7 @@ export function Reports({ days, settings }: { days: DaysMap; settings: Settings 
       <section className="block">
         <PeriodNav label={label} offset={offset} onChange={(n) => { setOffset(n); setPicked(null); }}
           prevLabel={t("common.prev")} nextLabel={t("common.next")} nowLabel={t("common.current")} />
-        <StatGrid days={days} dates={dates} prevDates={prev} settings={settings} weekly={kind === "week"} />
+        <SparkRows days={days} settings={settings} kind={kind} offset={offset} />
       </section>
 
       <section className="block">
