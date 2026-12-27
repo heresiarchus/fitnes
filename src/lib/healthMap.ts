@@ -389,3 +389,15 @@ export function workoutItem(w: HcWorkout, hr: number[], now = new Date()): Worko
   }
   return item;
 }
+
+/** The share of a walk's minutes for which Samsung Health wrote separate steps (a record of two minutes at most). */
+export function minuteShare(w: { startDate: string; endDate?: string; duration: number }, recs: StepRecord[]): number {
+  const M = 60_000, from = Date.parse(w.startDate), to = w.endDate ? Date.parse(w.endDate) : from + w.duration * 1000;
+  const all = Math.max(1, Math.round((to - from) / M)), seen = new Set<number>();
+  for (const r of recs) {
+    const a = Date.parse(r.startDate), b = Date.parse(r.endDate);
+    if (!isSamsung(r.sourceName) || r.value <= 0 || b - a > 2 * M) continue;
+    for (let m = Math.floor(Math.max(a, from) / M); m * M < Math.min(Math.max(b, a + 1), to); m++) seen.add(m);
+  }
+  return Math.min(1, seen.size / all);
+}

@@ -52,7 +52,7 @@ export function DayLog({ days, settings }: { days: DaysMap; settings: Settings }
   // while live DB updates for the same date don't wipe unsaved edits.
   return (
     <DayForm key={date} date={date} today={today} entry={days[date]} days={days} settings={settings}
-      rolled={rolled === date && date !== today}
+      rolled={rolled === date && date !== today} goTo={params.get("at")}
       onDate={(d) => { setRolled(null); if (d === today) follow(); setParams(d === today ? {} : { date: d }, { replace: true }); }} />
   );
 }
@@ -65,6 +65,8 @@ interface FormProps {
   settings: Settings;
   /** Midnight passed while this day's form was open. */
   rolled: boolean;
+  /** The part to open at: "weight" or "evening" (the icon's quick actions). */
+  goTo: string | null;
   onDate: (d: string) => void;
 }
 
@@ -76,9 +78,24 @@ function cardioKindOf(what: string, t: (k: MessageKey) => string, hasMinutes: bo
   return w || hasMinutes ? "other" : "";
 }
 
-function DayForm({ date, today, entry, days, settings, rolled, onDate }: FormProps) {
+/** Brings a part of the form up once it is drawn; the drawings above it get their height a little later. */
+function useGoTo(part: string | null) {
+  useEffect(() => {
+    if (!part) return;
+    let on = true, tries = 0;
+    const go = () => { if (on && tries++ < 6) { document.getElementById("day-" + part)?.scrollIntoView({ block: "start" }); setTimeout(go, 80); } };
+    const stop = () => { on = false; };
+    go();
+    window.addEventListener("touchstart", stop, { passive: true });
+    window.addEventListener("wheel", stop, { passive: true });
+    return () => { stop(); window.removeEventListener("touchstart", stop); window.removeEventListener("wheel", stop); };
+  }, [part]);
+}
+
+function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: FormProps) {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
+  useGoTo(goTo);
   const prevW = previousWeight(days, date);
   const habits = activeHabits(settings.habits, date);
   const diary = useItems("diary");
@@ -302,7 +319,7 @@ function DayForm({ date, today, entry, days, settings, rolled, onDate }: FormPro
       <AccountWarning />
 
       {!isWatch("weight") && (
-        <Card icon="weight" title={t("form.weight")}
+        <Card id="day-weight" icon="weight" title={t("form.weight")}
           status={f.weightChoice === "yes" ? okChip(`${fmtKg(num(f.weight), lang)} ${t("common.kg")}`) : f.weightChoice === "no" ? okChip(t("form.noWeightChosen")) : todoChip(t("form.required"))}>
           <div className={"weight-box" + (f.weightChoice === "yes" ? "" : " pending")}>
             <WeightPicker value={f.weight} onChange={(v) => setF((p) => weighed(p, v))} />
@@ -444,7 +461,7 @@ function DayForm({ date, today, entry, days, settings, rolled, onDate }: FormPro
         </Card>
       )}
 
-      <Card icon="moon" title={t("day.evening")} fold open={evening || !!f.feel || todayDiary.length > 0 || f.ill || f.painOn}
+      <Card id="day-evening" icon="moon" title={t("day.evening")} fold open={evening || goTo === "evening" || !!f.feel || todayDiary.length > 0 || f.ill || f.painOn}
         status={!eveningLeft.length ? okChip("✓") : evening ? todoChip(t("form.required")) : undefined}>
         <span className="sub-h">{t("form.feel")}</span>
         <ChipScale value={f.feel} onChange={(v) => set("feel", v)} values={[1, 2, 3, 4, 5]} label={t("form.feel")} clearable={false} />

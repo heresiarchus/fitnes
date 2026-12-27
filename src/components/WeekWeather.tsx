@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { useToday } from "../clock";
 import { useI18n } from "../i18n";
-import { addDays, iso, parseIso } from "../lib/date";
+import { addDays, dayTitle, iso, parseIso } from "../lib/date";
 import type { DaysMap } from "../lib/types";
 
 const RAYS = Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4, p = (r: number) => `${(20 + r * Math.cos(a)).toFixed(1)} ${(20 + r * Math.sin(a)).toFixed(1)}`; return `M${p(13)}L${p(16.5)}`; }).join("");
@@ -36,7 +36,7 @@ export function WeekWeather({ days }: { days: DaysMap }) {
           const v = days[d]?.feel ?? null, day = parseIso(d);
           return (
             <Link key={d} className={d === today ? "on" : undefined} to={d === today ? "/log" : `/log?date=${d}`}
-              aria-label={`${day.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" })}: ${v == null ? t("wx.none") : t("wx.of", { v })}`}>
+              aria-label={`${dayTitle(day, lang)}: ${v == null ? t("wx.none") : t("wx.of", { v })}`}>
               <small>{day.toLocaleDateString(loc, { weekday: "short" })}</small>
               <Weather v={v} />
               <b>{v ?? "?"}</b>

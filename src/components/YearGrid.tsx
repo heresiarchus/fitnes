@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useToday } from "../clock";
 import { type MessageKey, useI18n } from "../i18n";
 import { VALUE } from "../lib/analytics";
-import { addDays, iso, parseIso } from "../lib/date";
+import { addDays, dayTitle, iso, parseIso } from "../lib/date";
 import { fmt, fmtInt, hmin } from "../lib/format";
 import type { DaysMap } from "../lib/types";
 import { BP_CLASSES, type Half, halves, YEAR_METRICS, YEAR_STEPS, yearLevel, type YearMetric } from "../lib/year";
@@ -56,7 +56,7 @@ export function YearGrid({ days }: { days: DaysMap }) {
       </p>
       <div className="year-day">
         <button type="button" aria-label={t("form.prevDay")} onClick={() => shift(-1)}>‹</button>
-        <div aria-live="polite"><small>{parseIso(picked).toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" })}</small><b className={value ? undefined : "none"}>{value ?? t("an.noDay")}</b></div>
+        <div aria-live="polite"><small>{dayTitle(picked, lang)}</small><b className={value ? undefined : "none"}>{value ?? t("an.noDay")}</b></div>
         <button type="button" aria-label={t("form.nextDay")} disabled={picked >= today} onClick={() => shift(1)}>›</button>
       </div>
       <Link className="btn block" to={`/log?date=${picked}`}>{t(day ? "cal.openDay" : "cal.addEntry")}</Link>

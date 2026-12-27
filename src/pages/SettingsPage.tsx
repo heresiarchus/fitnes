@@ -3,8 +3,10 @@ import { ReminderStylePicker } from "../components/ReminderStylePicker";
 import { applyLook } from "../look";
 import { Head } from "../components/Head";
 import { AccountCard } from "../components/AccountCard";
+import { EveningDays } from "../components/EveningDays";
 import { HabitEditor } from "../components/HabitEditor";
 import { Stepper } from "../components/Stepper";
+import { WidgetSettings } from "../components/WidgetSettings";
 import { OldCopyCard } from "../components/OldCopyCard";
 import { Link, useParams } from "react-router-dom";
 import { SettingsMenu } from "./SettingsMenu";
@@ -256,6 +258,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
                     {steps.day && Object.entries(steps.day.byDevice).map(([dev, n]) => <li key={dev}>{t("hc.t.device", { dev: t(`hc.dev.${dev}` as MessageKey) || dev, n })}</li>)}
                     <li>{t("hc.t.active", { v: steps.day?.activeMin ?? "—" })}</li>
                     <li>{t("hc.t.kcal", { a: Math.round(steps.kcal.active), tot: steps.kcal.total ?? "—", bmr: steps.kcal.bmr != null ? Math.round(steps.kcal.bmr) : "—", est: steps.kcal.estimate ?? "—" })}</li>
+                    {!!steps.walks?.all && <li>{t("hc.t.walks", steps.walks)}</li>}
                     <li className="status">{t("hc.t.compare")}</li>
                   </ul>
                 )}
@@ -378,7 +381,6 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
           );
           return (
             <>
-              {isNative && <p className="status" style={{ margin: 0 }}>{t("remind.widgetHint")}</p>}
               <SubH title={t("remind.evening")} help={t("h.rem.evening")} />
               {onOff(ev.on, (v) => setReminder("evening", { on: v }), t("remind.evening"))}
               <div className="fields two">
@@ -396,6 +398,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
                   </select>
                 </div>
               </div>
+              <EveningDays settings={settings} onChange={(p) => setReminder("evening", p)} />
               {ev.on && <ReminderStylePicker value={ev.style} every={ev.every ?? 5} onChange={(style) => setReminder("evening", { style })}
                 sound={ev.sound} soundTitle={ev.soundTitle} onSound={(sound, soundTitle) => setReminder("evening", { sound, soundTitle: soundTitle ?? ev.soundTitle })} />}
               <SubH title={t("remind.includeBp")} help={t("h.rem.bp")} />
@@ -411,6 +414,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
       </section>
         </>
       )}
+      {cat === "widget" && <WidgetSettings settings={settings} />}
       {cat === "habits" && (
         <>
       <section className="block">

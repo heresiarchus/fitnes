@@ -1,10 +1,13 @@
 import { useSyncExternalStore } from "react";
 import { useI18n } from "../i18n";
+import { APK_URL } from "../native";
 import { Icon } from "./Card";
 import { Sheet } from "./Sheet";
 
 interface Question { title: string; text?: string; yes: string }
-let open: { q: Question; answer: (v: boolean) => void } | null = null;
+/** Things only to be told, from places that have no texts of their own. */
+type Notice = "old" | "save" | "print";
+let open: { q: Question | Notice; answer: (v: boolean) => void } | null = null;
 const listeners = new Set<() => void>();
 const show = (o: typeof open) => { open = o; listeners.forEach((l) => l()); };
 
@@ -26,11 +29,26 @@ export function ask(q: Question): Promise<boolean> {
   });
 }
 
+/** Says why something asked for can't be done here. */
+export function tell(what: Notice): void {
+  open?.answer(false);
+  show({ q: what, answer: () => show(null) });
+}
+
 /** Draws the open question; placed once, above everything else. */
 export function AskHost() {
   const { t } = useI18n();
   const o = useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => open);
   if (!o) return null;
+  if (typeof o.q === "string") {
+    return (
+      <Sheet title={t(`tell.${o.q}` as const)} icon={<Icon name="more" />} onClose={() => o.answer(false)}>
+        <p className="yd-left">{t(`tell.${o.q}.text` as const)}</p>
+        {o.q === "old" && <a className="btn primary block" href={APK_URL}>{t("remind.getApk")}</a>}
+        <button type="button" onClick={() => o.answer(false)}>{t("tell.ok")}</button>
+      </Sheet>
+    );
+  }
   return (
     <Sheet title={o.q.title} icon={<Icon name="pain" />} onClose={() => o.answer(false)}>
       {o.q.text && <p className="yd-left">{o.q.text}</p>}

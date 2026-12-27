@@ -6,6 +6,7 @@ import { saveBlob } from "../lib/download";
 import { fmtInt } from "../lib/format";
 import type { DaysMap } from "../lib/types";
 import { isNative } from "../native";
+import { hasShell } from "../shell";
 import { Head } from "./Head";
 
 /** The month as a flower: a petal a day, as long as its steps and in the colour of its rating. */
@@ -38,8 +39,8 @@ export function MonthBloom({ days, dates }: { days: DaysMap; dates: string[] }) 
         {BLOOM.map((c, i) => <span key={c}><i className="lg-dot" style={{ background: c }} />{i + 1}</span>)}
         {ps.some((p) => p.len != null && p.feel == null) && <span><i className="lg-dot" style={{ background: "#8a9793" }} />{t("wx.none")}</span>}
       </p>
-      {/* The Android shell can't take files from a page; there the button would do nothing. */}
-      {!isNative && <div className="actions no-print"><button type="button" onClick={() => void save()}>{t("bloom.save")}</button></div>}
+      {/* An older Android app can't take files from a page; there the button would do nothing. */}
+      {(!isNative || hasShell()) && <div className="actions no-print"><button type="button" onClick={() => void save()}>{t("bloom.save")}</button></div>}
       {err && <p className="status err" role="alert" style={{ margin: 0 }}>{t("bloom.err")}</p>}
     </section>
   );

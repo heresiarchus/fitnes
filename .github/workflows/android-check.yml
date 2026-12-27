@@ -1,0 +1,56 @@
+name: Android check
+
+# By hand (Actions → Android check → Run workflow), before an APK with changes inside: about 12 minutes.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: android-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [36, 34]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - run: npm run build
+      # The checked app shows this very build, not the published site.
+      - run: |
+          sed -i 's#server: { url: "[^"]*" }#server: { url: "http://localhost:4173/", cleartext: true }#' capacitor.config.ts
+          grep -n "server:" capacitor.config.ts
+          npx cap sync android
+      - working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+          ls -l app/build/outputs/apk/*/*.apk app/build/outputs/apk/*/*/*.apk || true
+      # The published app and the one that will replace it.
+      - if: matrix.api == 36
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download --pattern fitnes.apk --output /tmp/old.apk
+          git checkout capacitor.config.ts && npx cap sync android >/dev/null
+          cd android && GITHUB_RUN_NUMBER=9999 ./gradlew :app:assembleRelease --no-daemon | tail -3 && cp app/build/outputs/apk/release/app-release.apk /tmp/new.apk && ls -l /tmp/*.apk
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i playwright >/dev/null
+          pip3 install -q --break-system-packages pillow imageio-ffmpeg && sudo ln -sf "$(python3 -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" /usr/local/bin/ffmpeg && ffmpeg -version | head -1
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash .github/android-check/run.sh

@@ -260,6 +260,26 @@ details:not(.ex-card)[open] > summary { margin-bottom: 12px; }
 .remind-ctl input { padding: 0 10px; }
 .remind-ctl { display: grid; grid-template-columns: minmax(0, 1fr) 138px; gap: 8px; align-items: center; }
 .remind-ctl input:disabled { opacity: 0.5; }
+.ev-days summary small { display: block; color: var(--muted); font-size: var(--fs-2); font-weight: 500; }
+.ev-list { display: grid; }
+.ev-list li { display: grid; grid-template-columns: minmax(0, 1fr) 138px; gap: 10px; align-items: center; padding: 6px 0; min-height: 56px; }
+.ev-list li + li { border-top: 1px solid var(--line); }
+.ev-list b { display: block; font-weight: 600; }
+.ev-list b::first-letter { text-transform: uppercase; }
+.ev-list small { color: var(--muted); font-size: var(--fs-2); }
+.ev-list .link { padding: 0 12px 0 0; text-align: left; min-height: 40px; }
+.ev-list .own .num { color: var(--ink); font-weight: 650; }
+.ev-list input { padding: 0 10px; }
+.wdg-list { display: grid; }
+.wdg-list li { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; }
+.wdg-list li + li { border-top: 1px solid var(--line); }
+.wdg-list b, .wdg-list small { display: block; }
+.wdg-list small { color: var(--muted); font-size: var(--fs-2); }
+.wdg-list small.ok { color: var(--good); font-weight: 650; }
+.wdg-list .help-text { grid-column: 1 / -1; margin: 0; }
+/* As many cells as the widget takes, in its own colours. */
+.wdg-prev { width: calc(var(--w) * 15px); height: calc(var(--h) * 15px); border-radius: 7px; background: repeating-linear-gradient(90deg, transparent 0 14px, rgb(255 255 255 / 0.75) 14px 15px), repeating-linear-gradient(transparent 0 14px, rgb(255 255 255 / 0.75) 14px 15px), linear-gradient(#1a6a5d, #1a6a5d) bottom / 100% 34% no-repeat, linear-gradient(#86ccff, #c4e8ff); }
+
 
 /* Habits, diary */
 .habit { display: grid; gap: 8px; min-width: 0; }
@@ -477,6 +497,10 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .yd-go b, .yd-go small { display: block; }
 .yd-go small { color: var(--muted); font-size: var(--fs-2); font-weight: 500; }
 .yd-go .chev { font-size: var(--fs-6); line-height: 1; width: auto; height: auto; }
+.duty .yd-go { grid-column: 1 / -1; padding-right: 14px; }
+.tick { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--muted); display: grid; place-items: center; }
+.tick.on { background: var(--accent); border-color: var(--accent); }
+.tick.on::after { content: ""; width: 6px; height: 11px; margin-top: -3px; border: solid var(--on-accent); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
 .yd-card .yd-x { min-width: 48px; min-height: 48px; padding: 0; background: none; color: var(--muted); }
 .rolled { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: var(--r-m); background: var(--accent-soft); font-size: var(--fs-3); font-weight: 600; }
 
@@ -803,7 +827,7 @@ html.pulls { overscroll-behavior-y: none; }
 
 /* Report rows: the measure, its line over eight periods, the number, the change */
 .srows { margin-top: 4px; display: grid; grid-template-columns: minmax(0, 1fr) 72px auto auto; column-gap: 10px; }
-.srow { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; row-gap: 1px; padding: 10px 0; border-top: 1px solid var(--line); }
+.srow { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 72px auto auto; grid-template-columns: subgrid; align-items: center; gap: 1px 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .srow:first-child { border-top: 0; padding-top: 0; }
 .srow > span { font-weight: 650; line-height: 1.25; }
 .srow > b { font-size: var(--fs-5); font-weight: 800; text-align: right; }
@@ -834,6 +858,12 @@ html.pulls { overscroll-behavior-y: none; }
 .acc-ava { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: var(--fs-5); flex: none; background: linear-gradient(135deg, #2b78ba, #0b2f47); color: #fff; box-shadow: 0 10px 22px -10px #2b78ba; }
 
 /* Sheets (reminder, weighing) */
+/* The Android start screen's mark on its way to the header (Launch.tsx). */
+.launch { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; }
+.launch i { position: absolute; inset: 0; background: var(--bg); }
+.launch .logo { position: relative; will-change: transform; }
+.launch .logo-ring { transition-duration: 0.45s; }
+.launching .hero-mark { visibility: hidden; }
 .due-screen { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / 0.45); display: grid; align-items: end; justify-items: center; animation: fade 0.25s ease both; }
 .due-sheet { width: min(640px, 100%); max-height: 94vh; overflow-y: auto; border-radius: var(--r-xl) var(--r-xl) 0 0; padding: 18px 14px calc(18px + env(safe-area-inset-bottom)); display: grid; gap: 12px; box-shadow: 0 -10px 40px rgb(0 0 0 / 0.3);
   background: radial-gradient(130% 40% at 50% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%), var(--bg);

@@ -52,7 +52,7 @@ export function YesterdaySheet({ days, settings }: { days: DaysMap; settings: Se
   if (!gap || !here || !settings.reminders.evening.on || hour >= YESTERDAY_UNTIL || asked === gap.date || snooze > Date.now()) return null;
   // The evening check is still running: "not now" also puts its next reminders off.
   const later = () => {
-    if (eveningDay(settings, new Date()) === gap.date) setSnooze(Date.now() + 30 * 60 * 1000);
+    if (eveningDay(settings, days, new Date()) === gap.date) setSnooze(Date.now() + 30 * 60 * 1000);
     write(ASKED, gap.date);
   };
   return (

@@ -17,6 +17,7 @@ const ICONS = {
   table: "M4 5h16v14H4zM4 10h16M10 5v14",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h2M14 14h2M8 17h2",
   edit: "M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4",
+  widget: "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01",
   user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
   ill: "M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0zM12 10v7",
   pain: "M12 3l10 18H2zM12 10v5M12 18h.01",

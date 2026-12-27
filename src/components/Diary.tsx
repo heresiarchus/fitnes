@@ -21,7 +21,7 @@ function RatingChips({ value, onChange }: { value: number | null; onChange: (v: 
 }
 
 /** Adds one diary entry: what happened and how good it was (0–10). */
-export function DiaryAdd({ date, compact = false, initial = "" }: { date: string; compact?: boolean; initial?: string }) {
+export function DiaryAdd({ date, compact = false, initial = "", focus }: { date: string; compact?: boolean; initial?: string; /** Ready to write at once. */ focus?: boolean }) {
   const { t } = useI18n();
   const [text, setText] = useState(initial);
   const [rating, setRating] = useState<number | null>(null);
@@ -41,7 +41,7 @@ export function DiaryAdd({ date, compact = false, initial = "" }: { date: string
 
   return (
     <div className="ctx">
-      <textarea className={compact ? "short" : ""} maxLength={500} value={text} placeholder={t("diary.eventPh")} aria-label={t("diary.event")}
+      <textarea autoFocus={focus} className={compact ? "short" : ""} maxLength={500} value={text} placeholder={t("diary.eventPh")} aria-label={t("diary.event")}
         onChange={(e) => setText(e.target.value)} />
       <RatingChips value={rating} onChange={setRating} />
       <div className="pill-row between">

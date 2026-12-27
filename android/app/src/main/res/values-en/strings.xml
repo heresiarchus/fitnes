@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_action">+ Log</string>
+    <string name="widget_start">Open the app to see the day</string>
+    <string name="widget_start_short">Open the app</string>
+    <string name="widget_2x1">Fitnes 2×1: steps</string>
+    <string name="widget_2x2">Fitnes 2×2: steps and log</string>
+    <string name="widget_3x2">Fitnes 3×2: the day</string>
+    <string name="widget_4x2">Fitnes 4×2: the day</string>
+    <string name="widget_4x3">Fitnes 4×3: day and week</string>
+    <string name="widget_2x1_d">Steps and the way to the flag</string>
+    <string name="widget_2x2_d">Steps, the way to the flag and a button to the log</string>
+    <string name="widget_3x2_d">Steps, two more goals and a button to the log</string>
+    <string name="widget_4x2_d">Steps, three more goals and a button to the log</string>
+    <string name="widget_4x3_d">The whole day and seven days as bars</string>
+    <string name="sc_weight">Weight</string>
+    <string name="sc_weight_long">Log weight</string>
+    <string name="sc_diary">Diary</string>
+    <string name="sc_diary_long">Write in the diary</string>
+    <string name="sc_evening">Evening</string>
+    <string name="sc_evening_long">Finish the day</string>
+</resources>

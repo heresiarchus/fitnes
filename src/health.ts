@@ -2,7 +2,7 @@ import { Health } from "@capgo/capacitor-health";
 import { db, getHealthState, getSettings, saveDays, saveItems, setHealthState, updateSettings } from "./db";
 import { loadLang, makeT, type MessageKey } from "./i18n";
 import { addDays, iso } from "./lib/date";
-import { activeFromTotal, cleanWorkouts, coveredWorkouts, dayRanges, goneMinutes, type HcAggregate, type HcSample, type HcWorkout, isQuotaError, isSamsung, itemKey, type KcalRecord, latestSamsung, mapHealth, samsungDay, samsungTotal, seenWorkouts, splitByDay, staleWorkouts, type StepDay, type StepRecord, workoutItem } from "./lib/healthMap";
+import { activeFromTotal, cleanWorkouts, coveredWorkouts, dayRanges, goneMinutes, type HcAggregate, type HcSample, type HcWorkout, isQuotaError, isSamsung, isWalk, itemKey, type KcalRecord, latestSamsung, mapHealth, MIN_WORKOUT_S, minuteShare, samsungDay, samsungTotal, seenWorkouts, splitByDay, staleWorkouts, type StepDay, type StepRecord, workoutItem } from "./lib/healthMap";
 import { applySamsung } from "./lib/samsung";
 import type { DayEntry, DaysMap, Settings, SourceKey, WorkoutItem } from "./lib/types";
 import { SOURCE_KEYS } from "./lib/types";
@@ -212,11 +212,26 @@ export async function healthReport(): Promise<string> {
     const w = (await Health.queryWorkouts({ startDate: r.start.toISOString(), endDate: r.end.toISOString(), limit: 50, ascending: true })).workouts as HcWorkout[];
     lines.push(`Workouts: ${w.map((x) => `${x.workoutType} ${at(x.startDate)} ${Math.round(x.duration / 60)} min`).join("; ") || "none"}`);
   } catch { /* none */ }
+  try { const m = await minuteWalks(); lines.push(`Walks with steps by the minute, last ${WALKS_DAYS} days: ${m.minutes} of ${m.all}`); } catch { /* none */ }
   return lines.join("\n");
 }
 
+const WALKS_DAYS = 14, WALKS_MAX = 15;
+/** The last walks from Samsung Health, and how many of them have steps minute by minute (enough to tell how brisk they were). */
+async function minuteWalks(): Promise<{ all: number; minutes: number }> {
+  const w = (await Health.queryWorkouts({ startDate: addDays(new Date(), -WALKS_DAYS).toISOString(), endDate: new Date().toISOString(), limit: WORKOUT_LIMIT, ascending: true })).workouts as HcWorkout[];
+  const walks = w.filter((x) => isWalk(x.workoutType) && isSamsung(x.sourceName) && x.duration >= MIN_WORKOUT_S).slice(-WALKS_MAX);
+  let minutes = 0;
+  for (const x of walks) {
+    const end = x.endDate ?? new Date(Date.parse(x.startDate) + x.duration * 1000).toISOString();
+    const recs = (await Health.readSamples({ dataType: "steps", startDate: x.startDate, endDate: end, limit: 1000 })).samples as StepRecord[];
+    if (minuteShare(x, recs) >= 0.8) minutes++;
+  }
+  return { all: walks.length, minutes };
+}
+
 /** Today in detail, for the diagnostics: steps per device, active minutes, calories every way. */
-export async function todayHealth(): Promise<{ day: StepDay | null; merged: number; kcal: { active: number; total: number | null; bmr: number | null; estimate: number | null } }> {
+export async function todayHealth(): Promise<{ day: StepDay | null; merged: number; walks: { all: number; minutes: number } | null; kcal: { active: number; total: number | null; bmr: number | null; estimate: number | null } }> {
   const r = dayRanges(new Date(), 1)[0];
   const recs = (await Health.readSamples({ dataType: "steps", startDate: r.start.toISOString(), endDate: r.end.toISOString(), limit: 5000 })).samples as StepRecord[];
   const safe = async <T,>(f: () => Promise<T>, d: T) => { try { return await f(); } catch { return d; } };
@@ -225,7 +240,7 @@ export async function todayHealth(): Promise<{ day: StepDay | null; merged: numb
   const bmr = await safe(latestBmr, null);
   const own = totalRecs.filter((x) => isSamsung(x.sourceName));
   return {
-    day: samsungDay(recs), merged: await aggregateDay(r.start, r.end),
+    day: samsungDay(recs), merged: await aggregateDay(r.start, r.end), walks: await safe(minuteWalks, null),
     kcal: { active, total: own.length ? Math.round(own.reduce((a, b) => a + b.value, 0)) : null, bmr, estimate: activeFromTotal(totalRecs, bmr, r.start) },
   };
 }

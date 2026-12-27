@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useDayPhase, useToday } from "../clock";
 import { useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
-import { parseIso } from "../lib/date";
+import { dayTitle } from "../lib/date";
 import { dayAnswers, toFormState } from "../lib/dayForm";
 import { fmt, fmtInt } from "../lib/format";
 import { goalValue } from "../lib/goals";
@@ -57,7 +57,7 @@ export function Hero({ day, settings }: { day: DayEntry | undefined; settings: S
         </span>
         <div>
           <h1>{t(`greet.${phase}` as MessageKey)}</h1>
-          <span role={pull != null ? "status" : undefined}>{pull != null ? t(pull >= 1 ? "hf.letGo" : "hf.pull") : refresh?.state === "busy" ? t("hf.busy") : parseIso(today).toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", { weekday: "long", day: "numeric", month: "long" })}</span>
+          <span role={pull != null ? "status" : undefined}>{pull != null ? t(pull >= 1 ? "hf.letGo" : "hf.pull") : refresh?.state === "busy" ? t("hf.busy") : dayTitle(today, lang)}</span>
         </div>
         {refresh && <HealthRefresh r={refresh} />}
       </header>

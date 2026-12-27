@@ -1,5 +1,5 @@
 import { App as CapApp } from "@capacitor/app";
-import { getSettings } from "./db";
+import { getSettings, liveDays } from "./db";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import type { MessageKey, TFn } from "./i18n";
@@ -10,13 +10,31 @@ import { eveningDay, eveningMissing } from "./lib/due";
 import { EVENING_ID, EVENINGS_AHEAD, type PlannedReminder, planReminders, styleOf } from "./lib/reminders";
 import { getSnooze, setSnooze } from "./lib/snooze";
 import type { DaysMap, Lang, ReminderStyle, Settings } from "./lib/types";
+import { fromWatch } from "./lib/types";
+import { widgetData } from "./lib/widget";
 
 /** True inside the Android app; false in a browser or installed web app. */
 export const isNative = Capacitor.isNativePlatform();
 
 export const APK_URL = "https://github.com/heresiarchus/fitnes/releases/latest/download/fitnes.apk";
 
-interface WidgetPlugin { update(data: Record<string, string>): Promise<void>; openApp(o: { package: string }): Promise<void> }
+export const WIDGET_SIZES = ["2x1", "2x2", "3x2", "4x2", "4x3"] as const;
+export type WidgetSize = (typeof WIDGET_SIZES)[number];
+export interface WidgetInfo {
+  /** The home screen lets an app put a widget there itself (the person confirms). */
+  canPin: boolean;
+  placed: Record<WidgetSize, number>;
+  /** Steps read by the phone without the app; `at` is the last time, in ms. */
+  background: { supported: boolean; allowed: boolean; on: boolean; at?: number };
+}
+interface WidgetPlugin {
+  update(data: Record<string, string>): Promise<void>;
+  openApp(o: { package: string }): Promise<void>;
+  /** From here on: only with hasShell(). */
+  info(): Promise<WidgetInfo>;
+  pin(o: { size: WidgetSize }): Promise<{ asked: boolean }>;
+  background(o: { on: boolean }): Promise<WidgetInfo>;
+}
 const Widget = registerPlugin<WidgetPlugin>("FitnesWidget");
 /** Opens Samsung Health (newer shells only); false when it can't. */
 export async function openSamsungHealth(): Promise<boolean> {
@@ -24,12 +42,16 @@ export async function openSamsungHealth(): Promise<boolean> {
   try { await Widget.openApp({ package: "com.sec.android.app.shealth" }); return true; } catch { return false; }
 }
 
-/** Pushes today's goal progress to the home-screen widget (first three enabled goals). */
+export const widgetInfo = () => Widget.info();
+export const pinWidget = (size: WidgetSize) => Widget.pin({ size }).then((r) => r.asked);
+export const widgetBackground = (on: boolean) => Widget.background({ on });
+
+/** Pushes the day to the home-screen widget: `json` for its present form, the rest for older shells (three goals). */
 export async function updateWidget(days: DaysMap, t: TFn, lang: Lang, settings?: Settings) {
   if (!isNative || !settings) return;
   const today = iso(new Date());
   const none = t("today.none");
-  const data: Record<string, string> = { date: today, title: t("goals.today"), empty: none, action: t("widget.action") };
+  const data: Record<string, string> = { json: JSON.stringify(widgetData(days, settings, t, lang, new Date())), date: today, title: t("goals.today"), empty: none, action: t("widget.action") };
   goalProgress(settings, days[today]).slice(0, 3).forEach((g, i) => {
     const def = GOAL_DEFS.find((d) => d.metric === g.metric)!;
     const f = (v: number) => (def.step < 1 ? fmt(v, lang) : fmtInt(v, lang));
@@ -98,7 +120,7 @@ let syncing: Promise<void> = Promise.resolve();
 
 async function replan(settings: Settings, days: DaysMap, t: TFn, diary?: ReadonlySet<string>): Promise<void> {
   try {
-    const evening = eveningDay(settings, new Date()) ?? iso(new Date());
+    const evening = eveningDay(settings, days, new Date()) ?? iso(new Date());
     const done = eveningMissing(settings, days[evening], evening, diary).length === 0;
     const native = nativeReminders();
     // Clear delivered reminders that are no longer true (the data has been logged).
@@ -116,8 +138,10 @@ async function replan(settings: Settings, days: DaysMap, t: TFn, diary?: Readonl
       return { title: t("remind.missing.title"), body: names.length ? t("remind.missing.body", { list: names.join(", ") }) : t("remind.missing.generic") };
     };
     const allowed = await notificationsAllowed();
+    // Asked for an exact time without the right to it, the plugin opens Android's settings by itself, at every start.
+    const exact = !native || (await Reminders.permissions()).exact;
     const snooze = getSnooze();
-    const key = JSON.stringify([allowed, snooze, settings.reminders.evening.style, settings.reminders.evening.sound, plan.map((p) => [p.id, p.at.getTime(), text(p)])]);
+    const key = JSON.stringify([allowed, exact, snooze, settings.reminders.evening.style, settings.reminders.evening.sound, plan.map((p) => [p.id, p.at.getTime(), text(p)])]);
     if (key === planned) return;
     planned = "";
     const pending = await LocalNotifications.getPending();
@@ -135,7 +159,7 @@ async function replan(settings: Settings, days: DaysMap, t: TFn, diary?: Readonl
     await LocalNotifications.schedule({
       notifications: local.map((p) => {
         if (p.kind === "review") {
-          return { id: p.id, title: t("remind.review.title"), body: t("remind.review.body"), schedule: { at: p.at, allowWhileIdle: true }, extra: { route: "/" } };
+          return { id: p.id, title: t("remind.review.title"), body: t("remind.review.body"), isExactNotification: exact, schedule: { at: p.at, allowWhileIdle: true }, extra: { route: "/" } };
         }
         return {
           id: p.id, ...text(p),
@@ -153,18 +177,24 @@ async function replan(settings: Settings, days: DaysMap, t: TFn, diary?: Readonl
   }
 }
 
-/** Opens the right screen when the app is started from the widget or a reminder. */
+/** The day an evening's record belongs to now: after midnight it may still be yesterday. */
+async function evening(): Promise<string> {
+  const [st, list] = await Promise.all([getSettings(), liveDays()]);
+  return eveningDay(st, Object.fromEntries(list.map((d) => [d.date, d])), new Date()) ?? iso(new Date());
+}
+
+/** Opens the right screen when the app is started from the widget, the icon's quick actions or a reminder. */
 export function listenNativeOpens(go: (route: string) => void) {
   if (!isNative) return;
   void CapApp.addListener("appUrlOpen", (e) => {
     if (e.url.includes("://auth")) { void import("./cloud/client").then((m) => m.finishNativeLogin(e.url)); go("/settings/account"); return; }
     if (e.url.includes("://log")) go("/log");
-    // An evening reminder was tapped or opened the app by itself: show the evening screen now.
+    // The icon's quick actions. A weight that comes from the watch isn't typed: then its page opens.
+    if (e.url.includes("://diary")) go("/diary?new=1");
+    if (e.url.includes("://weight")) void getSettings().then((st) => go(fromWatch(st, "weight") ? "/more/weight" : "/log?at=weight"));
+    if (e.url.includes("://evening")) void evening().then((d) => go(`/log?date=${d}&at=evening`));
     // An evening reminder was tapped or opened the app: go straight to filling in that evening's day.
-    if (e.url.includes("://due")) {
-      setSnooze(0);
-      void getSettings().then((st) => go(`/log?date=${eveningDay(st, new Date()) ?? iso(new Date())}`));
-    }
+    if (e.url.includes("://due")) { setSnooze(0); void evening().then((d) => go(`/log?date=${d}`)); }
   });
   void LocalNotifications.addListener("localNotificationActionPerformed", (e) => {
     const route = (e.notification.extra as { route?: string } | undefined)?.route;

@@ -36,3 +36,10 @@ export function monthDates(offset: number, today = new Date()): string[] {
   const len = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   return rangeDates(iso(first), len);
 }
+
+/** "Sunday, 27 December". The weekday is asked for by itself: next to a date some Android web views write it in Ukrainian in the accusative («Неділю, 27 грудня»). */
+export function dayTitle(d: string | Date, lang: string): string {
+  const day = typeof d === "string" ? parseIso(d) : d, rest = { day: "numeric", month: "long" } as const;
+  if (lang !== "uk") return day.toLocaleDateString("en-GB", { weekday: "long", ...rest });
+  return `${day.toLocaleDateString("uk-UA", { weekday: "long" })}, ${day.toLocaleDateString("uk-UA", rest)}`;
+}

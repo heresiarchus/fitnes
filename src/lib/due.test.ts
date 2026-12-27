@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "../db";
-import { dueItems, eveningDay, yesterdayGaps } from "./due";
-import { activeFromTotal, latestSamsung, samsungDay, samsungSteps, type StepRecord } from "./healthMap";
+import { dueItems, eveningDay, eveningOf, yesterdayGaps } from "./due";
+import { activeFromTotal, latestSamsung, minuteShare, samsungDay, samsungSteps, type StepRecord } from "./healthMap";
 
 const SH = "com.sec.android.app.shealth";
 
@@ -11,16 +11,35 @@ const kinds = (r: ReturnType<typeof dueItems>) => r?.items.map((x) => (x.kind ==
 
 describe("evening check", () => {
   it("runs from 23:20 past midnight, still about the evening's day", () => {
-    expect(eveningDay(s, at(12, 21, 0))).toBeNull();
-    expect(eveningDay(s, at(12, 23, 20))).toBe("2026-11-12");
-    expect(eveningDay(s, at(13, 0, 40))).toBe("2026-11-12");
-    expect(eveningDay(s, at(13, 9, 0))).toBeNull();
+    expect(eveningDay(s, {}, at(12, 21, 0))).toBeNull();
+    expect(eveningDay(s, {}, at(12, 23, 20))).toBe("2026-11-12");
+    expect(eveningDay(s, {}, at(13, 0, 40))).toBe("2026-11-12");
+    expect(eveningDay(s, {}, at(13, 9, 0))).toBeNull();
   });
   it("a check set for after midnight is about the day that just ended", () => {
     const late = { ...s, reminders: { ...s.reminders, evening: { ...s.reminders.evening, time: "00:30", until: "02:00" } } };
-    expect(eveningDay(late, at(13, 0, 40))).toBe("2026-11-12");
-    expect(eveningDay(late, at(13, 0, 10))).toBeNull();
-    expect(eveningDay(late, at(13, 22, 0))).toBeNull();
+    expect(eveningDay(late, {}, at(13, 0, 40))).toBe("2026-11-12");
+    expect(eveningDay(late, {}, at(13, 0, 10))).toBeNull();
+    expect(eveningDay(late, {}, at(13, 22, 0))).toBeNull();
+  });
+  it("has its own time on some weekdays and on a duty, and lasts as long as usual", () => {
+    // 12 November 2026 is a Thursday.
+    const own = { ...s, reminders: { ...s.reminders, evening: { ...s.reminders.evening, days: { 4: "21:00", 5: "00:15" }, duty: { on: true, time: "19:30" } } } };
+    const duty = { "2026-11-12": { date: "2026-11-12", updatedAt: "x", dayType: "duty" as const } };
+    expect(eveningOf(own, "2026-11-12", undefined)).toEqual({ from: 21 * 60, to: 22 * 60 + 40 });
+    expect(eveningOf(own, "2026-11-13", undefined)).toEqual({ from: 24 * 60 + 15, to: 24 * 60 + 115 });
+    expect(eveningOf(own, "2026-11-14", undefined)).toEqual({ from: 23 * 60 + 20, to: 25 * 60 });
+    expect(eveningOf(own, "2026-11-12", duty["2026-11-12"])).toEqual({ from: 19 * 60 + 30, to: 21 * 60 + 10 });
+    // The mark means nothing while duties have no time of their own.
+    expect(eveningOf({ ...own, reminders: { ...own.reminders, evening: { ...own.reminders.evening, duty: { on: false, time: "19:30" } } } }, "2026-11-12", duty["2026-11-12"])?.from).toBe(21 * 60);
+    expect(eveningDay(own, {}, at(12, 20, 59))).toBeNull();
+    expect(eveningDay(own, {}, at(12, 21, 0))).toBe("2026-11-12");
+    expect(eveningDay(own, duty, at(12, 19, 30))).toBe("2026-11-12");
+    // Friday's check starts after midnight, so on Friday evening nothing is asked yet.
+    expect(eveningDay(own, {}, at(13, 23, 30))).toBeNull();
+    expect(eveningDay(own, {}, at(14, 0, 10))).toBeNull();
+    expect(eveningDay(own, {}, at(14, 0, 15))).toBe("2026-11-13");
+    expect(eveningOf({ ...own, reminders: { ...own.reminders, evening: { ...own.reminders.evening, on: false } } }, "2026-11-12", undefined)).toBeNull();
   });
   it("knows what yesterday still lacks", () => {
     const some = { "2026-11-10": { date: "2026-11-10", updatedAt: "x", steps: 1 } };
@@ -90,6 +109,15 @@ describe("Samsung Health step total", () => {
     const r = { ...rec("12:00", "12:10", 950), deviceType: "watch" };
     // 95 a minute is active, 5 a minute (300 over an hour) is not.
     expect(samsungDay([r, { ...r }, { ...rec("13:00", "14:00", 300), deviceType: "watch" }])).toMatchObject({ steps: 1250, activeMin: 10 });
+  });
+  it("tells walks with steps by the minute from walks with one total", () => {
+    const at = (min: number) => `2026-11-12T10:${String(min).padStart(2, "0")}:00Z`;
+    const walk = { startDate: at(0), endDate: at(20), duration: 1200 };
+    const minutes = Array.from({ length: 18 }, (_, m) => ({ startDate: at(m), endDate: at(m + 1), value: 100, sourceName: SH }));
+    expect(minuteShare(walk, minutes)).toBeCloseTo(0.9);
+    expect(minuteShare(walk, [{ startDate: at(0), endDate: at(20), value: 2000, sourceName: SH }])).toBe(0);
+    expect(minuteShare(walk, minutes.map((r) => ({ ...r, sourceName: "com.google.android.apps.fitness" })))).toBe(0);
+    expect(minuteShare({ startDate: at(0), duration: 0 }, [])).toBe(0);
   });
   it("returns null when Samsung Health wrote nothing", () => {
     expect(samsungSteps([rec("08:00", "09:00", 500, "com.google.android.apps.fitness")])).toBeNull();

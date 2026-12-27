@@ -1,5 +1,5 @@
 import { addDays, iso } from "./date";
-import { eveningMissing, hm, startsAfterMidnight } from "./due";
+import { eveningMissing, eveningOf, hm } from "./due";
 import type { DayEntry, DaysMap, ReminderStyle, Settings } from "./types";
 
 export interface PlannedReminder {
@@ -32,7 +32,7 @@ const MAX_EVENING_ALARMS = 400;
 
 /**
  * Notifications for the next `daysAhead` evenings. The evening check repeats from
- * its time every `every` minutes until `until` (which may be after midnight).
+ * its time (see eveningOf) every `every` minutes to its end, which may be after midnight.
  * A start after midnight means the night after that day. Evenings that are already complete
  * get nothing. As many whole evenings are planned as Android's alarm limit allows.
  * The weekly review fires on Sundays.
@@ -40,17 +40,15 @@ const MAX_EVENING_ALARMS = 400;
 export function planReminders(s: Settings, days: DaysMap, now: Date, daysAhead: number, diary?: ReadonlySet<string>): PlannedReminder[] {
   const out: PlannedReminder[] = [];
   const ev = s.reminders.evening;
-  const start = hm(ev.time), end = hm(ev.until ?? ev.time);
   const every = Math.max(1, ev.every ?? 30);
-  if (ev.on && start != null && end != null) {
-    const from = startsAfterMidnight(start) ? start + 24 * 60 : start;
-    const stop = from + ((end - start + 24 * 60) % (24 * 60)); // may cross midnight
+  if (ev.on) {
     for (let i = -1; i < daysAhead; i++) {
       const day = addDays(now, i);
       const date = iso(day);
-      if (!eveningMissing(s, days[date], date, diary).length) continue;
+      const time = eveningOf(s, date, days[date]);
+      if (!time || !eveningMissing(s, days[date], date, diary).length) continue;
       const evening: PlannedReminder[] = [];
-      for (let m = from, rep = 0; m <= stop; m += every, rep++) {
+      for (let m = time.from, rep = 0; m <= time.to; m += every, rep++) {
         const at = atMinutes(day, m);
         if (at.getTime() > now.getTime()) evening.push({ id: EVENING_ID + out.length + evening.length, kind: "evening", at, date, rep });
       }

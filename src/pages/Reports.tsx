@@ -16,7 +16,7 @@ import { fmtInt, fmtKg, monthName } from "../lib/format";
 import { weightSeries } from "../lib/stats";
 import { buildReport } from "../lib/report";
 import type { DaysMap, Settings } from "../lib/types";
-import { downloadFile } from "../lib/download";
+import { downloadFile, printPage } from "../lib/download";
 
 type Kind = "week" | "month" | "all";
 
@@ -123,7 +123,7 @@ export function Reports({ days, settings }: { days: DaysMap; settings: Settings 
         <Head title={t("reports.export")} />
         <div className="actions">
           <button type="button" onClick={exportCsv}>{t("reports.csv")}</button>
-          <button type="button" onClick={() => window.print()}>{t("reports.print")}</button>
+          <button type="button" onClick={() => printPage("Fitnes")}>{t("reports.print")}</button>
         </div>
       </section>
     </>

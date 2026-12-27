@@ -14,7 +14,7 @@
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
-            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:theme="@style/Splash_mint"
             android:launchMode="singleTask"
             android:exported="true">
 
@@ -22,6 +22,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!-- A long press on the icon: weight, diary, evening. -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
 
             <!-- Return from Google sign-in in the phone's browser: app.fitnes.journal://auth?code=… -->
             <intent-filter>
@@ -33,16 +38,68 @@
 
         </activity>
 
+        <!-- The same widget in several sizes; the first one is the oldest, its name must stay. -->
         <receiver
             android:name=".FitnesWidget"
-            android:exported="false">
+            android:exported="false"
+            android:label="@string/widget_4x2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/fitnes_widget_info" />
+                android:resource="@xml/widget_4x2" />
         </receiver>
+        <receiver
+            android:name=".FitnesWidget$Strip"
+            android:exported="false"
+            android:label="@string/widget_2x1">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_2x1" />
+        </receiver>
+        <receiver
+            android:name=".FitnesWidget$Square"
+            android:exported="false"
+            android:label="@string/widget_2x2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_2x2" />
+        </receiver>
+        <receiver
+            android:name=".FitnesWidget$Medium"
+            android:exported="false"
+            android:label="@string/widget_3x2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_3x2" />
+        </receiver>
+        <receiver
+            android:name=".FitnesWidget$Tall"
+            android:exported="false"
+            android:label="@string/widget_4x3">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_4x3" />
+        </receiver>
+
+        <!-- Reads today's steps about once an hour for the widget. -->
+        <service
+            android:name=".StepsJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -77,6 +134,10 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
+    <!-- The widget's steps without opening the app; asked for only when it is switched on in the settings. -->
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+    <!-- A short buzz when a goal is reached or a habit is ticked. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- OKOK scale: listen to its Bluetooth broadcast; location is never derived from it. -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
