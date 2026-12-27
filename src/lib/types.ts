@@ -148,6 +148,9 @@ export interface ReminderCfg {
   /** Evening check: last repeat (may be after midnight) and minutes between repeats. */
   until?: string;
   every?: number;
+  /** Evening check only: its own start for some weekdays (0 = Sunday) and for a day marked as a duty. It lasts as long as usual. */
+  days?: Partial<Record<number, string>>;
+  duty?: { on: boolean; time: string };
   /** Evening check only; unset means "fullscreen". */
   style?: ReminderStyle;
   /** Sound: "raw:fitnes_chime" (default), "raw:…", "default" (the phone's), "uri:…" (picked on the phone) or "none". */

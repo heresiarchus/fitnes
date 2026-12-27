@@ -2,6 +2,7 @@ import { SystemBars, SystemBarsStyle } from "@capacitor/core";
 import type { DayPhase } from "./components/Brand";
 import type { Palette, Theme } from "./lib/types";
 import { isNative } from "./native";
+import { shellLook } from "./shell";
 
 const dark = () => window.matchMedia("(prefers-color-scheme: dark)").matches;
 
@@ -34,6 +35,7 @@ function remember(theme: Theme, palette: Palette, resolved: string) {
   root.style.removeProperty("background");
   const bg = getComputedStyle(root).getPropertyValue("--bg").trim();
   paintBars();
+  shellLook(theme, palette);
   try { localStorage.setItem(LOOK_KEY, JSON.stringify({ t: theme, p: palette, r: resolved, b: bg })); } catch { /* private mode: only the flash comes back */ }
 }
 

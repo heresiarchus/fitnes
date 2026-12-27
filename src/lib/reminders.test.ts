@@ -23,6 +23,15 @@ describe("evening notifications", () => {
       habitLog: [{ habitId: "move_before_pc", status: "done" as const }, { habitId: "eat_before_pc", status: "no" as const }] } };
     expect(planReminders(s, done, now, 1).filter((p) => p.date === "2026-11-12")).toEqual([]);
   });
+  it("come at a day's own time, and at the duty time once the day is marked", () => {
+    const own = { ...s, reminders: { ...s.reminders, evening: { ...s.reminders.evening, every: 30, days: { 5: "20:00" }, duty: { on: true, time: "18:00" } } } };
+    const now = new Date(2026, 10, 12, 12, 0);
+    const firsts = (days: Parameters<typeof planReminders>[1]) => { const seen = new Map<string, string>(); planReminders(own, days, now, 3).forEach((p) => { if (!seen.has(p.date)) seen.set(p.date, hhmm(p.at)); }); return [...seen.values()]; };
+    expect(firsts({})).toEqual(["12 23:20", "13 20:00", "14 23:20"]);
+    expect(firsts({ "2026-11-12": { date: "2026-11-12", updatedAt: "x", dayType: "duty" } })).toEqual(["12 18:00", "13 20:00", "14 23:20"]);
+    // As long as usual: 100 minutes, every half an hour.
+    expect(planReminders(own, {}, now, 3).filter((p) => p.date === "2026-11-13").map((p) => hhmm(p.at))).toEqual(["13 20:00", "13 20:30", "13 21:00", "13 21:30"]);
+  });
   it("schedules the Sunday review", () => {
     const withReview = { ...s, reminders: { ...s.reminders, evening: { ...s.reminders.evening, on: false }, review: { on: true, time: "22:20" } } };
     expect(planReminders(withReview, {}, new Date(2026, 10, 11, 12, 0), 7).map((p) => [p.kind, p.at.getDay(), hhmm(p.at)])).toEqual([["review", 0, "15 22:20"]]);

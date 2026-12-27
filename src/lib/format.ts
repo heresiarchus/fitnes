@@ -33,3 +33,6 @@ export function fmtKg(kg: number | null | undefined, lang: Lang, min = 1): strin
   const hundredths = Math.round(kg * 100) % 10 !== 0;
   return fmt(kg, lang, hundredths ? 2 : min);
 }
+
+/** Minutes from a midnight as a clock shows them: 1500 is 01:00 of the next day. */
+export const clock = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;

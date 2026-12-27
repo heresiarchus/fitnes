@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The start screen: the mark on its tile, as in the app's header (124 of 288 dp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <group
+        android:scaleX="1.24"
+        android:scaleY="1.24"
+        android:translateX="82"
+        android:translateY="82">
+        <path android:pathData="M26,0 h48 a26,26 0 0,1 26,26 v48 a26,26 0 0,1 -26,26 h-48 a26,26 0 0,1 -26,-26 v-48 a26,26 0 0,1 26,-26z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="100"
+                    android:endY="100"
+                    android:startX="0"
+                    android:startY="0"
+                    android:type="linear">
+                    <item android:color="#FFA9DCFF" android:offset="0" />
+                    <item android:color="#FF5FB2F7" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <group>
+            <!-- The ring stops short of the letter on both sides. -->
+            <clip-path android:pathData="M0,0h41v100h-41z M59,0h41v100h-41z" />
+            <path
+                android:pathData="M50,31 a23,23 0 1,1 0,46 a23,23 0 1,1 0,-46"
+                android:strokeAlpha="0.32"
+                android:strokeColor="#0B2F47"
+                android:strokeWidth="10.5" />
+            <path
+                android:pathData="M50,31 a23,23 0 1,1 0,46 a23,23 0 1,1 0,-46"
+                android:strokeColor="#FFFFFF"
+                android:strokeWidth="10.5"
+                android:trimPathEnd="0.74" />
+        </group>
+        <path
+            android:pathData="M50,86 L50,34"
+            android:strokeColor="#0B2F47"
+            android:strokeLineCap="round"
+            android:strokeWidth="10" />
+        <group
+            android:pivotX="50"
+            android:pivotY="17">
+            <path
+                android:fillColor="#0B2F47"
+                android:pathData="M50,17 m-8,0 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0" />
+        </group>
+    </group>
+</vector>

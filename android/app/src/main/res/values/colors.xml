@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's background in every style, the page background in src/styles.css (checked by src/lib/shell.test.ts). -->
+<resources>
+    <color name="bg_mint_light">#E9EDEE</color>
+    <color name="bg_mint_dark">#0C0F0F</color>
+    <color name="bg_mint">@color/bg_mint_light</color>
+    <color name="bg_steel_light">#E8EBEF</color>
+    <color name="bg_steel_dark">#0B0D11</color>
+    <color name="bg_steel">@color/bg_steel_light</color>
+    <color name="bg_sand_light">#EFEBE5</color>
+    <color name="bg_sand_dark">#110E0B</color>
+    <color name="bg_sand">@color/bg_sand_light</color>
+    <color name="bg_graphite_light">#E6E6E6</color>
+    <color name="bg_graphite_dark">#000000</color>
+    <color name="bg_graphite">@color/bg_graphite_light</color>
+    <color name="bg_gold_light">#F6F4EF</color>
+    <color name="bg_gold_dark">#100E0A</color>
+    <color name="bg_gold">@color/bg_gold_light</color>
+    <color name="bg_lavender_light">#F2F0F5</color>
+    <color name="bg_lavender_dark">#0C0B0F</color>
+    <color name="bg_lavender">@color/bg_lavender_light</color>
+    <color name="bg_forest_light">#F0F4F3</color>
+    <color name="bg_forest_dark">#0B0F0D</color>
+    <color name="bg_forest">@color/bg_forest_light</color>
+    <color name="bg_ocean_light">#F0F4F5</color>
+    <color name="bg_ocean_dark">#0B0E0F</color>
+    <color name="bg_ocean">@color/bg_ocean_light</color>
+    <color name="bg_rose_light">#F5F0F2</color>
+    <color name="bg_rose_dark">#0F0B0D</color>
+    <color name="bg_rose">@color/bg_rose_light</color>
+    <color name="bg_coral_light">#F5F1EF</color>
+    <color name="bg_coral_dark">#0F0C0A</color>
+    <color name="bg_coral">@color/bg_coral_light</color>
+    <color name="bg_olive_light">#F3F4F0</color>
+    <color name="bg_olive_dark">#0D0F0B</color>
+    <color name="bg_olive">@color/bg_olive_light</color>
+    <color name="bg_indigo_light">#F0F0F5</color>
+    <color name="bg_indigo_dark">#0B0B0F</color>
+    <color name="bg_indigo">@color/bg_indigo_light</color>
+</resources>

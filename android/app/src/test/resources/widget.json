@@ -1,0 +1,64 @@
+{
+ "v": 1,
+ "date": "2026-09-16",
+ "at": 1789560000000,
+ "lang": "uk",
+ "theme": "auto",
+ "none": "—",
+ "action": "+ Запис",
+ "unit": "кроків",
+ "left": "{unit}, ще {n} до прапорця",
+ "over": "{unit}: ціль є, і ще +{n}",
+ "met": "{unit}: ціль досягнуто!",
+ "metShort": "{unit}, ціль є",
+ "of": "{unit} із {n}",
+ "weekTitle": "Кроки за 7 днів",
+ "asOf": "станом на {t}",
+ "auto": true,
+ "goal": true,
+ "main": {
+  "m": "steps",
+  "label": "Кроки",
+  "unit": "",
+  "v": 3400,
+  "target": 6000,
+  "dec": 0
+ },
+ "others": [
+  {
+   "m": "activeKcal",
+   "label": "Калорії",
+   "unit": "ккал",
+   "v": 310,
+   "target": 500,
+   "dec": 0
+  },
+  {
+   "m": "activeMin",
+   "label": "Активність",
+   "unit": "хв",
+   "v": 95,
+   "target": 90,
+   "dec": 0,
+   "floor": 95
+  }
+ ],
+ "week": [
+  null,
+  null,
+  5200,
+  8800,
+  null,
+  7100,
+  3400
+ ],
+ "days": [
+  "нд",
+  "пн",
+  "вт",
+  "ср",
+  "чт",
+  "пт",
+  "сб"
+ ]
+}

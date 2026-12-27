@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The start screen in every style of the app: by the phone's theme, always light, always dark. -->
+<resources>
+    <style name="Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="windowSplashScreenAnimationDuration">600</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+        <item name="android:windowBackground">@color/bg_mint</item>
+    </style>
+    <style name="Splash_mint" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_mint</item>
+    </style>
+    <style name="Splash_mint_light" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_mint_light</item>
+    </style>
+    <style name="Splash_mint_dark" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_mint_dark</item>
+    </style>
+    <style name="Splash_steel" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_steel</item>
+    </style>
+    <style name="Splash_steel_light" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_steel_light</item>
+    </style>
+    <style name="Splash_steel_dark" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_steel_dark</item>
+    </style>
+    <style name="Splash_sand" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_sand</item>
+    </style>
+    <style name="Splash_sand_light" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_sand_light</item>
+    </style>
+    <style name="Splash_sand_dark" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_sand_dark</item>
+    </style>
+    <style name="Splash_graphite" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_graphite</item>
+    </style>
+    <style name="Splash_graphite_light" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_graphite_light</item>
+    </style>
+    <style name="Splash_graphite_dark" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_graphite_dark</item>
+    </style>
+    <style name="Splash_gold" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_gold</item>
+    </style>
+    <style name="Splash_gold_light" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_gold_light</item>
+    </style>
+    <style name="Splash_gold_dark" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_gold_dark</item>
+    </style>
+    <style name="Splash_lavender" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_lavender</item>
+    </style>
+    <style name="Splash_lavender_light" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_lavender_light</item>
+    </style>
+    <style name="Splash_lavender_dark" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_lavender_dark</item>
+    </style>
+    <style name="Splash_forest" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_forest</item>
+    </style>
+    <style name="Splash_forest_light" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_forest_light</item>
+    </style>
+    <style name="Splash_forest_dark" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_forest_dark</item>
+    </style>
+    <style name="Splash_ocean" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_ocean</item>
+    </style>
+    <style name="Splash_ocean_light" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_ocean_light</item>
+    </style>
+    <style name="Splash_ocean_dark" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_ocean_dark</item>
+    </style>
+    <style name="Splash_rose" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_rose</item>
+    </style>
+    <style name="Splash_rose_light" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_rose_light</item>
+    </style>
+    <style name="Splash_rose_dark" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_rose_dark</item>
+    </style>
+    <style name="Splash_coral" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_coral</item>
+    </style>
+    <style name="Splash_coral_light" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_coral_light</item>
+    </style>
+    <style name="Splash_coral_dark" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_coral_dark</item>
+    </style>
+    <style name="Splash_olive" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_olive</item>
+    </style>
+    <style name="Splash_olive_light" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_olive_light</item>
+    </style>
+    <style name="Splash_olive_dark" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_olive_dark</item>
+    </style>
+    <style name="Splash_indigo" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_indigo</item>
+    </style>
+    <style name="Splash_indigo_light" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_indigo_light</item>
+    </style>
+    <style name="Splash_indigo_dark" parent="Splash">
+        <item name="windowSplashScreenBackground">@color/bg_indigo_dark</item>
+    </style>
+</resources>

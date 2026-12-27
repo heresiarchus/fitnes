@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Logo } from "./components/Brand";
+import { Launch } from "./components/Launch";
 import { applyLook } from "./look";
 import { HashRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { AskHost } from "./components/Ask";
@@ -49,7 +50,7 @@ const TABS = [
   { to: "/settings", key: "settings" },
 ];
 
-function Shell() {
+function Shell({ ready }: { /** The settings are read. */ ready: boolean }) {
   const { t, lang } = useI18n();
   const days = useDays();
   const settings = useSettings();
@@ -85,7 +86,7 @@ function Shell() {
     void updateWidget(days, t, lang, settings);
     void syncReminders(settings, days, t, new Set(diaryKey ? diaryKey.split(",") : []));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [days, diaryKey, settings.reminders, settings.habits, settings.goals, lang, notifOk, snoozed, today]);
+  }, [days, diaryKey, settings.reminders, settings.habits, settings.goals, settings.theme, settings.sources, settings.healthLinked, lang, notifOk, snoozed, today]);
 
   return (
     <>
@@ -125,6 +126,7 @@ function Shell() {
       <PwaPrompt />
       {days && <DueScreen days={days} settings={settings} />}
       <AskHost />
+      <Launch drawn={ready && days !== undefined} />
     </>
   );
 }
@@ -147,7 +149,7 @@ export function App() {
   return (
     <I18nProvider lang={settings.lang}>
       <HashRouter>
-        <Shell />
+        <Shell ready={ready} />
       </HashRouter>
     </I18nProvider>
   );

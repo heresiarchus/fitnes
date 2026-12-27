@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { whenSeen } from "../launch";
 import { lastSeen, setSeen } from "../lib/seen";
 
 const MS = 900;
@@ -11,14 +12,15 @@ export function Count({ id, value, day, show }: { /** What the number is, with t
     const from = now.current;
     setSeen(id, value, day);
     if (from === value || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { now.current = value; setV(value); return; }
-    let t0 = 0, raf = requestAnimationFrame(function step(t) {
+    let t0 = 0, raf = 0;
+    const off = whenSeen(() => { raf = requestAnimationFrame(function step(t) {
       t0 ||= t;
       const k = Math.min(1, (t - t0) / MS);
       now.current = k === 1 ? value : from + (value - from) * (1 - (1 - k) ** 3);
       setV(now.current);
       if (k < 1) raf = requestAnimationFrame(step);
-    });
-    return () => cancelAnimationFrame(raf);
+    }); });
+    return () => { off(); cancelAnimationFrame(raf); };
   }, [id, value, day]);
   return <>{show(v)}</>;
 }

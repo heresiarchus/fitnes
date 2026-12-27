@@ -20,18 +20,21 @@ android {
     signingConfigs {
         // A fixed key kept in the repository so every build has the same signature
         // and updates install without removing the app. Not a secret.
-        debug {
+        fitnes {
             storeFile file('fitnes.keystore')
             storePassword 'android'
             keyAlias 'fitnes'
             keyPassword 'android'
         }
     }
+    // The widget's data as the app writes it (see src/lib/widget.test.ts), for the tests on a phone as well.
+    sourceSets { androidTest { assets.srcDirs = ['src/test/resources'] } }
     buildTypes {
         debug {
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.fitnes
         }
         release {
+            signingConfig signingConfigs.fitnes
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -51,6 +54,8 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
+    // Android's own org.json is an empty stub in tests that run on a computer.
+    testImplementation "org.json:json:20250517"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')

@@ -1,5 +1,6 @@
 import { memo, type ReactNode, useEffect, useRef, useState } from "react";
 import { useAwake, useDayPhase } from "../clock";
+import { whenSeen } from "../launch";
 import { lastSeen, setSeen } from "../lib/seen";
 import { trail } from "../lib/trail";
 import type { DayPhase } from "./Brand";
@@ -16,14 +17,15 @@ function useWalk(key: string, target: number, from: number, day?: string): { p: 
     setSeen(key, target, day);
     if (start === target) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { now.current = target; setP(target); return; }
-    let t0 = 0, id = requestAnimationFrame(function step(t) {
+    let t0 = 0, id = 0;
+    const off = whenSeen(() => { id = requestAnimationFrame(function step(t) {
       t0 ||= t;
       const k = Math.min(1, (t - t0) / WALK_MS), e = 1 - (1 - k) ** 3;
       now.current = k === 1 ? target : start + (target - start) * e;
       setP(now.current);
       if (k < 1) id = requestAnimationFrame(step);
-    });
-    return () => cancelAnimationFrame(id);
+    }); });
+    return () => { off(); cancelAnimationFrame(id); };
   }, [key, target, day]);
   return { p, walking: p !== target };
 }

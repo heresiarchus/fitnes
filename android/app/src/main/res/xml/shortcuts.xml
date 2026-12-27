@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_sc_weight"
+        android:shortcutId="weight"
+        android:shortcutLongLabel="@string/sc_weight_long"
+        android:shortcutShortLabel="@string/sc_weight">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="app.fitnes.journal://weight"
+            android:targetClass="app.fitnes.journal.MainActivity"
+            android:targetPackage="app.fitnes.journal" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_sc_diary"
+        android:shortcutId="diary"
+        android:shortcutLongLabel="@string/sc_diary_long"
+        android:shortcutShortLabel="@string/sc_diary">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="app.fitnes.journal://diary"
+            android:targetClass="app.fitnes.journal.MainActivity"
+            android:targetPackage="app.fitnes.journal" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_sc_evening"
+        android:shortcutId="evening"
+        android:shortcutLongLabel="@string/sc_evening_long"
+        android:shortcutShortLabel="@string/sc_evening">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="app.fitnes.journal://evening"
+            android:targetClass="app.fitnes.journal.MainActivity"
+            android:targetPackage="app.fitnes.journal" />
+    </shortcut>
+</shortcuts>

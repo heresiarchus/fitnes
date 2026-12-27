@@ -35,7 +35,7 @@ export function DiaryPage() {
         <label className="field"><span>{t("form.date")}</span>
           <input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} />
         </label>
-        <DiaryAdd key={date} date={date} initial={params.get("event") ?? ""} />
+        <DiaryAdd key={date} date={date} initial={params.get("event") ?? ""} focus={params.has("new")} />
       </Card>
 
       <Card icon="diary" title={t("diary.entries")} status={{ text: String(entries.length) }}>

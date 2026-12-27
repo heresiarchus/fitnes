@@ -1,4 +1,5 @@
 import { AccountWarning } from "../components/AccountWarning";
+import { DutyMark } from "../components/DutyMark";
 import { HabitsToday } from "../components/HabitsToday";
 import { HeightPrompt } from "../components/HeightPrompt";
 import { Hero } from "../components/Hero";
@@ -24,6 +25,7 @@ export function Overview({ days, settings }: { days: DaysMap; settings: Settings
       <Hero day={days[today]} settings={settings} />
       <AccountWarning />
       <YesterdayCard days={days} settings={settings} />
+      <DutyMark days={days} settings={settings} />
       {flags.length > 0 && (
         <div className="alert">
           <b>{t("overview.lastFlags")}:</b>{" "}
