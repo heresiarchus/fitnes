@@ -30,12 +30,6 @@ export function Logo({ size = 40, progress = RING }: { size?: number; progress?:
   );
 }
 
-export type DayPhase = "morning" | "day" | "evening" | "night";
-export function dayPhase(d = new Date()): DayPhase {
-  const h = d.getHours();
-  return h >= 5 && h < 11 ? "morning" : h >= 11 && h < 17 ? "day" : h >= 17 && h < 22 ? "evening" : "night";
-}
-
 /** Colours of each kind of data, as in Samsung Health: one hue per thing, the same everywhere. */
 export const HUES: Record<string, [string, string]> = {
   weight: ["#a78bfa", "#7c3aed"],

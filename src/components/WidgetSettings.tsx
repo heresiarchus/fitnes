@@ -7,6 +7,7 @@ import type { Settings } from "../lib/types";
 import { fromWatch } from "../lib/types";
 import { APK_URL, isNative, pinWidget, WIDGET_SIZES, widgetBackground, type WidgetInfo, widgetInfo, type WidgetSize } from "../native";
 import { hasShell } from "../shell";
+import { DesktopWidget } from "./DesktopWidget";
 import { Head } from "./Head";
 
 /** The home-screen widget: its sizes, how to put one there, and steps that arrive without opening the app. */
@@ -89,6 +90,7 @@ export function WidgetSettings({ settings }: { settings: Settings }) {
               )}
         </section>
       )}
+      {!isNative && <DesktopWidget />}
     </>
   );
 }

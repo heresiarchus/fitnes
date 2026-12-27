@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.fitnes" path="/org/gnome/shell/extensions/fitnes/">
+    <key name="position" type="(dd)">
+      <default>(0.97, 0.08)</default>
+      <summary>Where the widget is: its place as a share of the free space, across and down</summary>
+    </key>
+    <key name="size" type="s">
+      <choices><choice value="small"/><choice value="medium"/><choice value="large"/></choices>
+      <default>"medium"</default>
+      <summary>small: steps; medium: and the other goals; large: and the week</summary>
+    </key>
+    <key name="account" type="i">
+      <default>0</default>
+      <summary>Grows with every sign-in or sign-out, so the widget reads the account anew</summary>
+    </key>
+  </schema>
+</schemalist>

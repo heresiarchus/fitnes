@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { dayPhase, type DayPhase } from "./components/Brand";
-import { iso } from "./lib/date";
+import { type DayPhase, dayPhase, iso } from "./lib/date";
 
 /**
  * The app stays open for days on the phone, so nothing may assume that the day it was drawn on

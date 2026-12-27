@@ -1,0 +1,8 @@
+{
+  "uuid": "fitnes@heresiarchus.github.io",
+  "name": "Fitnes",
+  "description": "Кроки й цілі дня на робочому столі. Дані беруться з твого акаунта Fitnes.",
+  "url": "https://github.com/heresiarchus/fitnes",
+  "settings-schema": "org.gnome.shell.extensions.fitnes",
+  "shell-version": ["45", "46", "47", "48", "49"]
+}
