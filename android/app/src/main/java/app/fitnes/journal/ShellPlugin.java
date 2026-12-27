@@ -21,6 +21,10 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 
 /** What a web page can't do by itself inside the app: the start screen, saving a file, printing. */
@@ -76,12 +80,29 @@ public class ShellPlugin extends Plugin {
     /** Opens the phone's own "save as" window; resolves { saved } (false when it was closed). data: base64. */
     @PluginMethod
     public void saveFile(PluginCall call) {
-        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT)
-            .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType(call.getString("mime", "application/octet-stream"))
-            .putExtra(Intent.EXTRA_TITLE, call.getString("name", "fitnes"));
-        try { startActivityForResult(call, i, "fileChosen"); } catch (RuntimeException e) { call.reject("no file window", e); }
+        String data = call.getString("data", "");
+        // Capacitor keeps a call's arguments in the state Android saves while the other window is
+        // open, and that state has room for about 1 MB: a long backup would bring the app down.
+        call.getData().remove("data");
+        execute(() -> {
+            try (OutputStream out = new FileOutputStream(waiting())) {
+                out.write(Base64.decode(data, Base64.DEFAULT));
+            } catch (Exception e) {
+                call.reject("not saved", e);
+                return;
+            }
+            Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(call.getString("mime", "application/octet-stream"))
+                .putExtra(Intent.EXTRA_TITLE, call.getString("name", "fitnes"));
+            getActivity().runOnUiThread(() -> {
+                try { startActivityForResult(call, i, "fileChosen"); } catch (RuntimeException e) { call.reject("no file window", e); }
+            });
+        });
     }
+
+    /** The file until its place is chosen. */
+    private File waiting() { return new File(getContext().getCacheDir(), "to-save"); }
 
     @ActivityCallback
     private void fileChosen(PluginCall call, ActivityResult result) {
@@ -89,14 +110,18 @@ public class ShellPlugin extends Plugin {
         Uri to = result.getResultCode() == Activity.RESULT_OK && result.getData() != null ? result.getData().getData() : null;
         JSObject r = new JSObject();
         r.put("saved", to != null);
-        if (to == null) { call.resolve(r); return; }
         execute(() -> {
-            try (OutputStream out = getContext().getContentResolver().openOutputStream(to, "wt")) {
-                out.write(Base64.decode(call.getString("data", ""), Base64.DEFAULT));
-                call.resolve(r);
+            File from = waiting();
+            if (to == null) { from.delete(); call.resolve(r); return; }
+            try (InputStream in = new FileInputStream(from); OutputStream out = getContext().getContentResolver().openOutputStream(to, "wt")) {
+                byte[] part = new byte[8192];
+                for (int n; (n = in.read(part)) > 0; ) out.write(part, 0, n);
             } catch (Exception e) {
                 call.reject("not saved", e);
+                return;
             }
+            from.delete();
+            call.resolve(r);
         });
     }
 

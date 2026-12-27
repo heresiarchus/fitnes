@@ -24,6 +24,22 @@ final class Scene {
     private final Sky sky;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+    /** Narrower than this, the sun sits in the corner, away from the number. */
+    private static final float SMALL = 200;
+
+    private static float sunR(float w, float h) { return w < SMALL ? Math.max(8, Math.min(12, h * 0.1f)) : h < 110 ? 9 : Math.min(24, h * 0.1f); }
+
+    /** On a low wide strip the sun keeps away from the flag and the person beside it. */
+    private static float sunX(float w, float h) { return w < SMALL ? w - 13 - sunR(w, h) : w * (h < 110 ? 0.62f : 0.8f); }
+
+    /** Where the sun begins, dp from the left: the number ends before it. */
+    static float sunLeft(float w, float h) { return sunX(w, h) - sunR(w, h); }
+
+    private static float figure(float h) { return Math.max(0.7f, Math.min(1.25f, h / 130f)); }
+
+    /** The top of the person's head in the left half of the path, dp: words end above it. */
+    static float headTop(float h) { return h * 0.85f - 28.5f * figure(h); }
+
     private Scene(float w, float h, Sky sky) {
         this.w = w; this.h = h; this.sky = sky;
         line.setStyle(Paint.Style.STROKE);
@@ -57,20 +73,18 @@ final class Scene {
         c.drawPath(skyShape, fill);
         fill.setShader(null);
 
-        boolean low = h < 110, night = sky.phase == Sky.Phase.NIGHT;
-        float fig = Math.max(0.8f, Math.min(1.25f, h / 130f));
-        // On a low strip the sun keeps away from the flag and the person beside it.
-        float sx = w * (low ? 0.62f : 0.8f), sy = h * (night || sky.phase == Sky.Phase.DAY ? 0.32f : 0.45f), sr = low ? 9 : Math.min(24, h * 0.1f);
+        boolean night = sky.phase == Sky.Phase.NIGHT, small = w < SMALL;
+        float fig = figure(h), sx = sunX(w, h), sr = sunR(w, h), sy = small ? 12 + sr : h * (night || sky.phase == Sky.Phase.DAY ? 0.32f : 0.45f);
         if (night) {
             fill.setColor(0xffffffff);
             for (int i = 0; i < STARS; i++) c.drawCircle(STAR_X[i] * w, STAR_Y[i] * h, 1.1f, fill);
         }
         fill.setColor(sky.sun);
         fill.setAlpha(56);
-        c.drawCircle(sx, sy, sr * 1.9f, fill);
+        c.drawCircle(sx, sy, sr * (small ? 1.5f : 1.9f), fill);
         fill.setAlpha(255);
         if (night) c.drawPath(moon(sx, sy, sr), fill); else c.drawCircle(sx, sy, sr, fill);
-        if (!night) {
+        if (!night && !small) {
             fill.setColor(sky.cloud);
             c.drawPath(cloud(sx - w * 0.08f, sy + sr * 1.1f, sr / 24f), fill);
         }

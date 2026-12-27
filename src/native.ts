@@ -138,8 +138,10 @@ async function replan(settings: Settings, days: DaysMap, t: TFn, diary?: Readonl
       return { title: t("remind.missing.title"), body: names.length ? t("remind.missing.body", { list: names.join(", ") }) : t("remind.missing.generic") };
     };
     const allowed = await notificationsAllowed();
+    // Asked for an exact time without the right to it, the plugin opens Android's settings by itself, at every start.
+    const exact = !native || (await Reminders.permissions()).exact;
     const snooze = getSnooze();
-    const key = JSON.stringify([allowed, snooze, settings.reminders.evening.style, settings.reminders.evening.sound, plan.map((p) => [p.id, p.at.getTime(), text(p)])]);
+    const key = JSON.stringify([allowed, exact, snooze, settings.reminders.evening.style, settings.reminders.evening.sound, plan.map((p) => [p.id, p.at.getTime(), text(p)])]);
     if (key === planned) return;
     planned = "";
     const pending = await LocalNotifications.getPending();
@@ -157,7 +159,7 @@ async function replan(settings: Settings, days: DaysMap, t: TFn, diary?: Readonl
     await LocalNotifications.schedule({
       notifications: local.map((p) => {
         if (p.kind === "review") {
-          return { id: p.id, title: t("remind.review.title"), body: t("remind.review.body"), schedule: { at: p.at, allowWhileIdle: true }, extra: { route: "/" } };
+          return { id: p.id, title: t("remind.review.title"), body: t("remind.review.body"), isExactNotification: exact, schedule: { at: p.at, allowWhileIdle: true }, extra: { route: "/" } };
         }
         return {
           id: p.id, ...text(p),

@@ -6,6 +6,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const shot = (n) => { execSync(`adb exec-out screencap -p > ${out}${n}.png`); try { execSync(`python3 -c "from PIL import Image; Image.open('${out}${n}.png').convert('RGB').resize((540,1200)).save('${out}${n}.jpg',quality=72)" && rm ${out}${n}.png`); } catch {} };
 const dump = () => { sh('uiautomator dump /sdcard/u.xml'); return sh('cat /sdcard/u.xml'); };
 const tapText = (re) => { const x = dump(); for (const m of x.matchAll(/<node [^>]*>/g)) { const t = /text="([^"]*)"/.exec(m[0])[1], d = /content-desc="([^"]*)"/.exec(m[0])[1]; if (re.test(t) || re.test(d)) { const b = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(m[0]); sh(`input tap ${(+b[1] + +b[3]) >> 1} ${(+b[2] + +b[4]) >> 1}`); return t || d; } } return null; };
+/** One part failing must not hide what the others show. */
+const part = async (name, f) => { console.log('--', name); try { await f(); } catch (e) { bad++; console.log('FAIL', name, e.message.split('\n')[0]); shot('99-' + name.replace(/\W+/g, '-')); } };
+const top = () => (/topResumedActivity=.*? u0 (\S+)/.exec(sh('dumpsys activity activities')) || [])[1];
 (async () => {
   const [device] = await _android.devices(); console.log(device.model(), 'API', sh('getprop ro.build.version.sdk'));
   for (const p of ['android.permission.POST_NOTIFICATIONS']) sh(`pm grant ${P} ${p}`);
@@ -28,14 +31,18 @@ const tapText = (re) => { const x = dump(); for (const m of x.matchAll(/<node [^
   shot('03-home'); pg = await page();
   ok('nothing left over the page', await pg.evaluate(() => !document.querySelector('.launch') && !document.documentElement.classList.contains('launching')));
   ok('mark visible', await pg.evaluate(() => getComputedStyle(document.querySelector('.hero-mark')).visibility === 'visible'));
+  ok('the app stays in front', top()?.startsWith(P), top());
   // Settings → widget
+  const info = () => pg.evaluate(() => window.Capacitor.nativePromise('FitnesWidget', 'info', {}));
+  await part('widgets', async () => {
   await pg.evaluate(() => { location.hash = '#/settings/widget'; }); await wait(1200); shot('04-settings');
-  const info = () => pg.evaluate(() => window.Capacitor.nativePromise('FitnesWidget', 'info', {})); console.log(JSON.stringify(await info()));
-  const add = async (size) => { await pg.evaluate((s) => document.querySelectorAll('.wdg-list button')[s].click(), size); await wait(2500); if (size === 1) shot('05-pin'); const t = tapText(/^(Add to home screen|Add automatically|Add|Додати)$/i); await wait(2500); console.log('pin', size, 'tapped', t); };
+  console.log(JSON.stringify(await info()));
+  const add = async (size) => { await pg.evaluate((s) => { const b = document.querySelectorAll('.wdg-list button')[s]; b.click(); setTimeout(() => b.click(), 900); }, size); await wait(3500); if (size === 1) shot('05-pin'); const t = tapText(/^(Add to home screen|Add automatically|Add|Додати)$/i); await wait(2500); console.log('pin', size, 'tapped', t); };
   for (const i of [4, 3, 1, 0]) await add(i);
   const placed = await info(); console.log(JSON.stringify(placed)); ok('widgets placed', Object.values(placed.placed).reduce((a, b) => a + b, 0) >= 2, JSON.stringify(placed.placed));
   sh('input keyevent HOME'); await wait(2500); shot('06-widgets'); sh('input swipe 900 1200 100 1200 200'); await wait(1500); shot('07-widgets2');
-  // Background steps
+  });
+  await part('background', async () => {
   for (const p of ['READ_STEPS', 'WRITE_STEPS']) console.log(p, sh(`pm grant ${P} android.permission.health.${p}`) || 'granted');
   console.log('perm known', sh('pm list permissions -g -f android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND | head -3; pm list permissions | grep BACKGROUND | grep -i health'));
   sh(`am start -n ${P}/.MainActivity`); await wait(3000); pg = await page(); shot('08-back');
@@ -50,21 +57,29 @@ const tapText = (re) => { const x = dump(); for (const m of x.matchAll(/<node [^
   sh('input keyevent HOME'); await wait(6000); console.log('job', sh(`cmd jobscheduler run -f ${P} 61`)); await wait(5000);
   console.log('steps prefs', sh(`run-as ${P} cat shared_prefs/fitnes_steps.xml`).replace(/\s+/g, ' ')); ok('read without the app', /5555|5[\s ,]?555/.test(sh(`run-as ${P} cat shared_prefs/fitnes_steps.xml`)));
   shot('11-after-job'); console.log(sh(`dumpsys jobscheduler ${P} | grep -E "JOB #|Periodic|PERSISTED|PERIODIC" | head -8`)); console.log(sh(`dumpsys alarm | grep -A3 WIDGET_TICK | head -8`));
-  // Quick actions of the icon
+  });
+  await part('quick actions', async () => {
   console.log('shortcuts', sh(`cmd shortcut get-shortcuts --flags 2 ${P}`).split('\n').filter((l) => /id=|shortLabel/.test(l)).join(' ').slice(0, 600));
   for (const id of ['weight', 'diary', 'evening']) { sh(`am start -W -a android.intent.action.VIEW -d app.fitnes.journal://${id} -n ${P}/.MainActivity`); await wait(2500); pg = await page(); shot('12-' + id); console.log(id, await pg.evaluate(() => location.hash + ' y=' + scrollY + ' ' + (document.activeElement?.tagName))); }
   await film('13-cold-evening', `am start -W -a android.intent.action.VIEW -d app.fitnes.journal://evening -n ${P}/.MainActivity`); pg = await page(); console.log('cold evening', await pg.evaluate(() => location.hash + ' y=' + scrollY)); shot('14-cold-evening');
-  // Saving a file and printing
+  });
+  await part('files', async () => {
   await pg.evaluate(() => { location.hash = '#/reports'; }); await wait(1500);
   const click = (re) => pg.evaluate((r) => { const b = [...document.querySelectorAll('button')].find((x) => new RegExp(r).test(x.textContent)); b?.scrollIntoView(); b?.click(); return !!b; }, re);
   console.log('csv', await click('CSV')); await wait(3000); shot('15-save'); console.log('save tapped', tapText(/^(SAVE|Save|Зберегти)$/)); await wait(2500); console.log(sh('ls -l /sdcard/Download/ /sdcard/Documents/')); ok('file saved', /fitnes-.*\.csv/.test(sh('ls /sdcard/Download/ /sdcard/Documents/'))); pg = await page();
+  // A long backup: more than Android lets an app keep while another window is open
+  await pg.evaluate(() => { window.big = null; window.Capacitor.nativePromise('FitnesShell', 'saveFile', { name: 'big.json', mime: 'application/json', data: btoa('x'.repeat(3e6)) }).then((r) => { window.big = r; }, (e) => { window.big = 'ERR ' + e.message; }); }); await wait(3500); console.log('save tapped', tapText(/^(SAVE|Save|Зберегти)$/)); await wait(3000); pg = await page();
+  ok('large file saved whole', / 3000000 .*big\.json/.test(sh('ls -l /sdcard/Download/ /sdcard/Documents/')), JSON.stringify(await pg.evaluate(() => window.big))); ok('nothing left behind', /No such file/.test(sh(`run-as ${P} ls cache/to-save 2>&1`)));
   console.log('print', await click('Друк|PDF|Print')); await wait(5000); shot('16-print'); sh('input keyevent BACK'); await wait(1000);
-  // Another look: the next start opens in it
+  });
+  await part('another look', async () => {
   sh(`am start -n ${P}/.MainActivity`); await wait(1500); pg = await page(); await pg.evaluate(() => { location.hash = '#/settings/look'; }); await wait(1000);
   await pg.evaluate(() => { [...document.querySelectorAll('.pal')][4].click(); [...document.querySelectorAll('.seg [role=radio]')][1].click(); }); await wait(1500); shot('17-look'); await pg.evaluate(() => { location.hash = '#/'; }); await wait(500);
   await film('18-start-dark', `am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${P}/.MainActivity`); shot('19-home-dark');
-  // No page at all: the start screen must still go
+  });
+  await part('no page', async () => {
   execSync('adb reverse --remove-all'); sh(`pm clear ${P}`); sh(`pm grant ${P} android.permission.POST_NOTIFICATIONS`); await film('20-no-net', `am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${P}/.MainActivity`); shot('21-no-net');
   sh('input keyevent HOME'); await wait(800); sh('input swipe 540 1900 540 600 300'); await wait(2000); shot('22-drawer');
+  });
   console.log(bad ? bad + ' FAILED' : 'all good'); process.exit(0);
 })().catch((e) => { console.log('SCRIPT ERROR', e.stack); try { shot('99-error'); } catch {} process.exit(0); });

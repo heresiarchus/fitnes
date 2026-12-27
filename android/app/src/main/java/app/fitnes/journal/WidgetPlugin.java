@@ -50,7 +50,9 @@ public class WidgetPlugin extends Plugin {
         String id = call.getString("size", "");
         for (FitnesWidget.Size size : FitnesWidget.Size.values()) {
             if (!size.id.equals(id)) continue;
-            boolean ok = AppWidgetManager.getInstance(getContext()).requestPinAppWidget(new ComponentName(getContext(), size.cls), null, null);
+            boolean ok;
+            // Refused while the phone's own window from an earlier tap is still open: that one is the answer.
+            try { ok = AppWidgetManager.getInstance(getContext()).requestPinAppWidget(new ComponentName(getContext(), size.cls), null, null); } catch (IllegalStateException e) { ok = true; }
             JSObject r = new JSObject();
             r.put("asked", ok);
             call.resolve(r);

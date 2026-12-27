@@ -56,6 +56,10 @@ public class WidgetPicturesTest {
             box.measure(View.MeasureSpec.makeMeasureSpec(pw, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(ph, View.MeasureSpec.EXACTLY));
             box.layout(0, 0, pw, ph);
             check(name, box, pw, ph);
+            WidgetState.Kind kind = WidgetState.kindOf(w, h);
+            View words = box.findViewById(R.id.w_text);
+            float sceneH = kind == WidgetState.Kind.STRIP ? h : kind == WidgetState.Kind.SQUARE ? h - 48 : kind == WidgetState.Kind.WIDE ? h - 58 : Math.max(126, h * 0.46f);
+            if (words.getBottom() / d > Scene.headTop(sceneH) + 3.5f) faults.add(name + ": words end at " + Math.round(words.getBottom() / d) + ", the person's head is at " + Math.round(Scene.headTop(sceneH)));
             Bitmap b = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888);
             box.draw(new Canvas(b));
             File dir = new File(app.getFilesDir(), "widgets");
@@ -103,6 +107,7 @@ public class WidgetPicturesTest {
         for (int[] z : SIZES) {
             String at = z[0] + "x" + z[1];
             picture(at + "-day", json, null, "2026-09-16", 14, z[0], z[1], 1);
+            picture(at + "-start", json.replace("\"v\": 3400", "\"v\": 1200"), null, "2026-09-16", 10, z[0], z[1], 1);
             picture(at + "-evening-met", full, null, "2026-09-16", 20, z[0], z[1], 1);
             picture(at + "-morning-empty", json, null, "2026-09-17", 8, z[0], z[1], 1);
             picture(at + "-night-big", json, met, "2026-09-16", 23, z[0], z[1], 1.3f);

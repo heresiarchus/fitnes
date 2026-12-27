@@ -6,6 +6,8 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.text.format.DateFormat;
@@ -22,6 +24,8 @@ import java.util.Date;
 final class WidgetViews {
     /** Height of the ground below the hills, where the goals and the button are. */
     private static final int PANEL_SQUARE = 48, PANEL_WIDE = 58;
+    /** Space to the left of the words, dp; height of a line for each dp of its size. */
+    private static final float LEFT = 14, LINE = 1.18f;
     private static final int[] CELLS = {R.id.w_c1, R.id.w_c2, R.id.w_c3}, LABELS = {R.id.w_c1_label, R.id.w_c2_label, R.id.w_c3_label}, VALUES = {R.id.w_c1_value, R.id.w_c2_value, R.id.w_c3_value};
     private static final int[] DAYS = {R.id.w_d1, R.id.w_d2, R.id.w_d3, R.id.w_d4, R.id.w_d5, R.id.w_d6, R.id.w_d7};
 
@@ -32,17 +36,30 @@ final class WidgetViews {
         cal.setTime(now);
         Sky sky = Sky.of(Sky.phaseAt(cal.get(Calendar.HOUR_OF_DAY)), dark(ctx, s.theme));
         float density = ctx.getResources().getDisplayMetrics().density;
-        float sceneH = kind == Kind.STRIP ? h : kind == Kind.SQUARE ? h - PANEL_SQUARE : kind == Kind.WIDE ? h - PANEL_WIDE : Math.max(118, h * 0.42f);
+        float sceneH = kind == Kind.STRIP ? h : kind == Kind.SQUARE ? h - PANEL_SQUARE : kind == Kind.WIDE ? h - PANEL_WIDE : Math.max(126, h * 0.46f);
 
         RemoteViews v = new RemoteViews(ctx.getPackageName(),
             kind == Kind.STRIP ? R.layout.widget_strip : kind == Kind.SQUARE ? R.layout.widget_square : kind == Kind.WIDE ? R.layout.widget_wide : R.layout.widget_tall);
         v.setImageViewBitmap(R.id.w_scene, Scene.draw(w, h, sceneH, density, sky, s.progress(), radius(ctx)));
 
+        // The lower the sky, the smaller the words: they must end above the person on the path.
+        boolean tight = sceneH < 110;
         // A large system font must not push the words out of a small widget.
-        float zoom = kind == Kind.STRIP ? 1 : Math.min(1.15f, Math.max(1, ctx.getResources().getConfiguration().fontScale));
-        text(v, R.id.w_value, s.known ? s.mainText() : s.none, sky.text, (kind == Kind.STRIP ? 27 : kind == Kind.TALL ? 40 : 34) * zoom);
-        String start = ctx.getString(R.string.widget_start);
-        text(v, R.id.w_sub, !s.known ? start : kind == Kind.STRIP ? s.shortText() : s.subText(), sky.text, 13 * zoom);
+        float zoom = tight ? 1 : Math.min(1.15f, Math.max(1, ctx.getResources().getConfiguration().fontScale));
+        float top = !tight ? 11 : sceneH < 72 ? 6 : 7, right = w < 200 ? w * 0.14f + 8 : kind == Kind.STRIP ? 12 : 70;
+        float big = !tight ? kind == Kind.TALL ? 37 : 34 : sceneH < 72 ? 20 : sceneH < 90 ? 24 : 28, small = (tight ? 12 : 13) * zoom;
+        v.setViewPadding(R.id.w_text, Math.round(LEFT * density), Math.round(top * density), Math.round(right * density), 0);
+        String main = s.known ? s.mainText() : s.none, start = ctx.getString(R.string.widget_start);
+        big = fit(main, big, true, Math.min(Scene.sunLeft(w, sceneH) - 4, w - right) - LEFT);
+        text(v, R.id.w_value, main, sky.text, big);
+        // The whole sentence where it fits (a tall square has two lines for it), else the short one.
+        String sub = s.known ? s.subText() : start, brief = s.known ? s.shortText() : ctx.getString(R.string.widget_start_short);
+        float room = w - right - LEFT, line = small * LINE + 2, used = top + big * LINE;
+        boolean two = kind == Kind.SQUARE && used + 2 * line <= Scene.headTop(sceneH) + 2;
+        if (kind == Kind.STRIP || width(sub, small, false) > (two ? room * 1.7f : room)) sub = brief;
+        boolean words = sceneH >= 72;
+        v.setViewVisibility(R.id.w_sub, words ? View.VISIBLE : View.GONE);
+        if (words) text(v, R.id.w_sub, sub, sky.text, fit(sub, small, false, two ? 999 : room));
 
         Intent open = new Intent(ctx, MainActivity.class).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         v.setOnClickPendingIntent(R.id.w_root, PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
@@ -50,9 +67,9 @@ final class WidgetViews {
 
         if (kind != Kind.STRIP) {
             String time = s.at == 0 ? "" : s.asOfText(DateFormat.getTimeFormat(ctx).format(new Date(s.at)));
-            boolean room = !time.isEmpty() && sceneH >= 118 && kind != Kind.SQUARE;
-            v.setViewVisibility(R.id.w_time, room ? View.VISIBLE : View.GONE);
-            if (room) text(v, R.id.w_time, time, sky.text, 12 * zoom);
+            boolean place = !time.isEmpty() && kind != Kind.SQUARE && used + line + 12 * zoom * LINE + 2 <= Scene.headTop(sceneH) + 2;
+            v.setViewVisibility(R.id.w_time, place ? View.VISIBLE : View.GONE);
+            if (place) text(v, R.id.w_time, time, sky.text, fit(time, 12 * zoom, false, room));
 
             v.setInt(R.id.w_action_bg, "setColorFilter", sky.band);
             boolean narrow = kind != Kind.SQUARE && w < 290;
@@ -62,15 +79,18 @@ final class WidgetViews {
             v.setOnClickPendingIntent(R.id.w_action, PendingIntent.getActivity(ctx, 1, log, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         }
         if (kind == Kind.WIDE || kind == Kind.TALL) {
-            int room = w < 290 ? 2 : 3;
+            boolean narrow = w < 290;
+            int places = narrow ? 2 : 3, count = Math.min(places, s.others.size());
+            String button = s.action != null ? s.action : ctx.getString(R.string.widget_action);
+            float cell = (w - LEFT - 8 - (narrow ? 48 : width(button, 14, true) + 28)) / Math.max(1, count) - 6;
             for (int i = 0; i < CELLS.length; i++) {
-                boolean on = i < room && i < s.others.size();
-                // An empty place keeps its width only while a button stands to the right of it.
-                v.setViewVisibility(CELLS[i], on ? View.VISIBLE : View.GONE);
+                boolean on = i < count;
+                // With no goals at all an empty place keeps the button at the right edge.
+                v.setViewVisibility(CELLS[i], on ? View.VISIBLE : i == 0 ? View.INVISIBLE : View.GONE);
                 if (!on) continue;
                 WidgetState.Goal g = s.others.get(i);
-                text(v, LABELS[i], g.label, sky.trail, 12 * zoom);
-                text(v, VALUES[i], s.text(g), 0xffffffff, 14 * zoom);
+                text(v, LABELS[i], g.label, sky.trail, fit(g.label, 12 * zoom, false, cell));
+                text(v, VALUES[i], s.text(g), 0xffffffff, fit(s.text(g), 14 * zoom, true, cell));
                 say.append("; ").append(g.label).append(' ').append(s.text(g));
             }
         }
@@ -88,6 +108,21 @@ final class WidgetViews {
         v.setTextViewText(id, s);
         v.setTextColor(id, color);
         v.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, dp);
+    }
+
+    /** Width of a line of text in the phone's own font, dp. */
+    private static float width(String s, float size, boolean bold) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        p.setTextSize(100);
+        // The launcher rounds sizes in its own way: a little to spare.
+        return p.measureText(s) * size / 100 * 1.03f;
+    }
+
+    /** The size, or a smaller one when the line would be wider than `room` (never below 10 dp). */
+    private static float fit(String s, float size, boolean bold, float room) {
+        float w = width(s, size, bold);
+        return w <= room ? size : Math.max(10, size * room / w);
     }
 
     private static boolean dark(Context ctx, String theme) {

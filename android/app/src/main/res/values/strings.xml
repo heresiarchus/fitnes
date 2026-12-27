@@ -6,6 +6,7 @@
     <string name="custom_url_scheme">app.fitnes.journal</string>
     <string name="widget_action">+ Запис</string>
     <string name="widget_start">Відкрий додаток, щоб побачити день</string>
+    <string name="widget_start_short">Відкрий додаток</string>
     <string name="widget_2x1">Fitnes 2×1: кроки</string>
     <string name="widget_2x2">Fitnes 2×2: кроки й запис</string>
     <string name="widget_3x2">Fitnes 3×2: день</string>

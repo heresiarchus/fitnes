@@ -2,6 +2,7 @@
 <resources>
     <string name="widget_action">+ Log</string>
     <string name="widget_start">Open the app to see the day</string>
+    <string name="widget_start_short">Open the app</string>
     <string name="widget_2x1">Fitnes 2×1: steps</string>
     <string name="widget_2x2">Fitnes 2×2: steps and log</string>
     <string name="widget_3x2">Fitnes 3×2: the day</string>
