@@ -27,7 +27,9 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"]
+        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+        // The widget for GNOME is a file to download, not a page of the app.
+        navigateFallbackDenylist: [/\.zip$/]
       }
     })
   ]

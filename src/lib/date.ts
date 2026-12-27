@@ -43,3 +43,9 @@ export function dayTitle(d: string | Date, lang: string): string {
   if (lang !== "uk") return day.toLocaleDateString("en-GB", { weekday: "long", ...rest });
   return `${day.toLocaleDateString("uk-UA", { weekday: "long" })}, ${day.toLocaleDateString("uk-UA", rest)}`;
 }
+
+export type DayPhase = "morning" | "day" | "evening" | "night";
+export function dayPhase(d = new Date()): DayPhase {
+  const h = d.getHours();
+  return h >= 5 && h < 11 ? "morning" : h >= 11 && h < 17 ? "day" : h >= 17 && h < 22 ? "evening" : "night";
+}

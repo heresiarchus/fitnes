@@ -69,6 +69,14 @@ App for fitness tracking and reports — an offline-first PWA, Ukrainian/English
 Перед новим APK варто запустити Actions → **Android check**: він ставить застосунок в емулятори Android 14 і 16
 й проходить його як людина (`.github/android-check/`).
 
+## Віджет для GNOME
+
+`desktop/gnome/` — розширення GNOME Shell 45+: маленьке вікно на робочому столі з кроками, цілями й тижнем.
+Лише читає рядки акаунта. Підрахунок, тексти й кольори неба бере з коду додатка (`shared.ts`, `build.mjs`), тому числа
+збігаються. `npm run build && npm run build:gnome` кладе `fitnes-gnome.zip` поруч із сайтом; встановлення описане
+в додатку: Налаштування → Віджет (у браузері). Вхід іде через браузер: сайт передає одноразовий код віджету
+на цей самий комп'ютер (`src/desktop.ts`).
+
 ## Розробка
 
 ```bash

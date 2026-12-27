@@ -1,9 +1,9 @@
 import { memo, type ReactNode, useEffect, useRef, useState } from "react";
 import { useAwake, useDayPhase } from "../clock";
 import { whenSeen } from "../launch";
+import type { DayPhase } from "../lib/date";
 import { lastSeen, setSeen } from "../lib/seen";
 import { trail } from "../lib/trail";
-import type { DayPhase } from "./Brand";
 import { useWidth } from "./useWidth";
 
 const WALK_MS = 1200;

@@ -1,5 +1,5 @@
 import { SystemBars, SystemBarsStyle } from "@capacitor/core";
-import type { DayPhase } from "./components/Brand";
+import type { DayPhase } from "./lib/date";
 import type { Palette, Theme } from "./lib/types";
 import { isNative } from "./native";
 import { shellBars, shellLook } from "./shell";
