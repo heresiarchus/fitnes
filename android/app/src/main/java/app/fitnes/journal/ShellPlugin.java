@@ -50,13 +50,6 @@ public class ShellPlugin extends Plugin {
         a.runOnUiThread(() -> a.pageDrawn(call::resolve));
     }
 
-    /** The page's first picture is on the screen. */
-    @PluginMethod
-    public void seen(PluginCall call) {
-        getActivity().runOnUiThread(() -> ((MainActivity) getActivity()).pictureSeen());
-        call.resolve();
-    }
-
     /** theme: auto, light or dark; palette: as in the app's settings. The next start opens in these colours. */
     @PluginMethod
     public void look(PluginCall call) {

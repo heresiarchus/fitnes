@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { uncover } from "../launch";
-import { hasShell, pageDrawn, splashOn, tellFirstPicture } from "../shell";
+import { hasShell, pageDrawn, splashOn } from "../shell";
 import { Logo } from "./Brand";
 
 /** As large as on the start screen (ic_splash.xml), so the change from one to the other can't be seen. */
@@ -37,7 +37,6 @@ export function Launch({ drawn }: { drawn: boolean }) {
   useEffect(() => {
     if (stage !== "cover" || !drawn) return;
     let on = true;
-    tellFirstPicture();
     void painted().then(() => Promise.race([pageDrawn(), wait(LATEST_GONE_MS)])).then(() => {
       if (on) setStage(matchMedia("(prefers-reduced-motion: reduce)").matches ? "done" : "fly");
     });
