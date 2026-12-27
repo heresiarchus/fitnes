@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "../db";
-import { dueItems, eveningDay } from "./due";
+import { dueItems, eveningDay, yesterdayGaps } from "./due";
 import { activeFromTotal, latestSamsung, samsungDay, samsungSteps, type StepRecord } from "./healthMap";
 
 const SH = "com.sec.android.app.shealth";
@@ -15,6 +15,20 @@ describe("evening check", () => {
     expect(eveningDay(s, at(12, 23, 20))).toBe("2026-11-12");
     expect(eveningDay(s, at(13, 0, 40))).toBe("2026-11-12");
     expect(eveningDay(s, at(13, 9, 0))).toBeNull();
+  });
+  it("a check set for after midnight is about the day that just ended", () => {
+    const late = { ...s, reminders: { ...s.reminders, evening: { ...s.reminders.evening, time: "00:30", until: "02:00" } } };
+    expect(eveningDay(late, at(13, 0, 40))).toBe("2026-11-12");
+    expect(eveningDay(late, at(13, 0, 10))).toBeNull();
+    expect(eveningDay(late, at(13, 22, 0))).toBeNull();
+  });
+  it("knows what yesterday still lacks", () => {
+    const some = { "2026-11-10": { date: "2026-11-10", updatedAt: "x", steps: 1 } };
+    expect(yesterdayGaps(s, some, at(13, 0, 5), new Set())?.date).toBe("2026-11-12");
+    // Nothing recorded before today: a new user has no yesterday to finish.
+    expect(yesterdayGaps(s, { "2026-11-13": { date: "2026-11-13", updatedAt: "x" } }, at(13, 9), new Set())).toBeNull();
+    // The diary is still loading.
+    expect(yesterdayGaps(s, some, at(13, 0, 5))).toBeNull();
   });
   it("asks for weight, rating and every unmarked habit", () => {
     expect(dueItems(s, {}, at(12, 18))).toBeNull();

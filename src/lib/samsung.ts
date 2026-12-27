@@ -99,6 +99,8 @@ export interface SamsungData {
   weight: SamsungWeight[];
   bp: SamsungBp[];
   kinds: SamsungKind[];
+  /** Workout minutes per day that are no longer there (deleted on the watch, accidental, double). */
+  gone?: Record<string, { walk: number; cardio: number }>;
 }
 
 export const emptySamsung = (): SamsungData => ({ steps: {}, exercise: [], weight: [], bp: [], kinds: [] });
@@ -218,6 +220,16 @@ export function applySamsung(
         if (names.length) d.cardioWhat = names.join(", "); else if (!d.cardioWhat) delete d.cardioWhat;
         ch = true;
       }
+      if (ch) put("exercise", d);
+    }
+    // The day's minutes came from workouts that are gone now: clear them. A larger number was
+    // typed by hand and stays.
+    for (const [date, g] of Object.entries(data.gone ?? {})) {
+      const left = byDay.get(date);
+      const d = get(date);
+      let ch = false;
+      if (g.walk > 0 && !Math.round(left?.walk ?? 0) && d.walkMin != null && d.walkMin <= g.walk + 1) { delete d.walkMin; delete d.walkIntensity; ch = true; }
+      if (g.cardio > 0 && !Math.round(left?.cardio ?? 0) && d.cardioMin != null && d.cardioMin <= g.cardio + 1) { delete d.cardioMin; delete d.cardioWhat; ch = true; }
       if (ch) put("exercise", d);
     }
   }

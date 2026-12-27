@@ -166,6 +166,8 @@ export interface SheetsConfig {
   deleted?: true;
   lastSentAt?: string;
   lastError?: string;
+  /** Fingerprint of the content the sheet confirmed last, to send only changes. */
+  lastHash?: string;
 }
 
 export interface SyncConfig {

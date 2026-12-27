@@ -3,16 +3,20 @@ import { type MessageKey, useI18n } from "../i18n";
 import { rowFromMark, type HabitRow } from "../lib/dayForm";
 import { defaultMeasure } from "../lib/habits";
 import { num } from "../lib/format";
-import type { Habit, HabitMeasure, MeasureType } from "../lib/types";
+import type { Habit, HabitMeasure, Lang, MeasureType } from "../lib/types";
+import { iso } from "../lib/date";
 import { MEASURE_TYPES } from "../lib/types";
 import { Head } from "./Head";
 import { HabitMarker } from "./HabitMarker";
 
-const UNITS = ["раз", "хв", "год", "км", "м", "кроків", "склянок", "мл", "г", "кг", "сторінок", "підходів"];
+const UNITS: Record<Lang, string[]> = {
+  uk: ["раз", "хв", "год", "км", "м", "кроків", "склянок", "мл", "г", "кг", "сторінок", "підходів"],
+  en: ["times", "min", "h", "km", "m", "steps", "glasses", "ml", "g", "kg", "pages", "sets"],
+};
 
 /** Habit builder: name, minimum version, answer type with its unit and limits, and a live preview. */
 export function HabitEditor({ habit, onSave, onDelete }: { habit: Habit; onSave: (h: Habit) => void; onDelete?: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [h, setH] = useState<Habit>(habit);
   const [preview, setPreview] = useState<HabitRow>(rowFromMark(undefined));
   const m: HabitMeasure = h.measure ?? { type: "status" };
@@ -27,7 +31,7 @@ export function HabitEditor({ habit, onSave, onDelete }: { habit: Habit; onSave:
   return (
     <div className="habit-edit">
       <div className="seg full" role="radiogroup" aria-label={h.title}>
-        <button type="button" role="radio" aria-checked={h.enabled} className={h.enabled ? "on" : ""} onClick={() => setH({ ...h, enabled: true, activeFrom: h.activeFrom ?? new Date().toISOString().slice(0, 10) })}>{t("habit.on")}</button>
+        <button type="button" role="radio" aria-checked={h.enabled} className={h.enabled ? "on" : ""} onClick={() => setH({ ...h, enabled: true, activeFrom: h.activeFrom ?? iso(new Date()) })}>{t("habit.on")}</button>
         <button type="button" role="radio" aria-checked={!h.enabled} className={!h.enabled ? "on" : ""} onClick={() => setH({ ...h, enabled: false })}>{t("habit.off")}</button>
       </div>
       <label className="field"><span>{t("habit.name")}</span>
@@ -38,7 +42,7 @@ export function HabitEditor({ habit, onSave, onDelete }: { habit: Habit; onSave:
       </div>
 
       <div className="field"><Head as="label" title={t("hb.type")} help={t("h.hb.type")} />
-        <select aria-label={t("hb.type")} value={m.type} onChange={(e) => setH({ ...h, measure: e.target.value === "status" ? undefined : defaultMeasure(e.target.value as MeasureType) })}>
+        <select aria-label={t("hb.type")} value={m.type} onChange={(e) => setH({ ...h, measure: e.target.value === "status" ? undefined : defaultMeasure(e.target.value as MeasureType, lang) })}>
           {MEASURE_TYPES.map((k) => <option key={k} value={k}>{t(`hb.type.${k}` as MessageKey)}</option>)}
         </select>
       </div>
@@ -46,7 +50,7 @@ export function HabitEditor({ habit, onSave, onDelete }: { habit: Habit; onSave:
         <>
           <div className="field"><Head as="label" title={t("hb.unit")} help={t("h.hb.unit")} />
             <input type="text" aria-label={t("hb.unit")} list="hb-units" maxLength={20} value={m.unit ?? ""} onChange={(e) => setM({ unit: e.target.value })} />
-            <datalist id="hb-units">{UNITS.map((u) => <option key={u} value={u} />)}</datalist>
+            <datalist id="hb-units">{UNITS[lang].map((u) => <option key={u} value={u} />)}</datalist>
           </div>
           <div className="field"><Head as="label" title={t("hb.limits")} help={t("h.hb.range")} />
             <div className="fields three">{numField("min", t("hb.min"))}{numField("max", t("hb.max"))}{numField("step", t("hb.step"))}</div>

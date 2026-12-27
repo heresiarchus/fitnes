@@ -9,8 +9,8 @@ import { connectionRecords, type Secret, stampLegacy } from "./cloud/plan";
 
 interface SettingsRow extends Settings { key: "main" }
 type MetaRow = { key: "sync"; value: SyncConfig } | { key: "sheets"; value: SheetsConfig } | { key: "health"; value: HealthState } | { key: "migrations"; value: string[] } | { key: "cloud"; value: CloudState };
-export interface CloudState { userId: string; lastServerAt: string | null; synced: Record<string, string>; lastAt?: string }
-export interface HealthState { on: boolean; history?: boolean; lastPullAt?: string; lastFullAt?: string; lastError?: string; lastCount?: number; /** End of Samsung's latest step record today: how fresh its data in Health Connect is. */ lastDataAt?: string; /** Health Connect refused for quota: automatic pulls wait until then. */ pausedUntil?: string; /** Roughly how many Health Connect calls the last pull made. */ lastCalls?: number }
+export interface CloudState { userId: string; lastServerAt: string | null; synced: Record<string, string>; lastAt?: string; /** 2 = pulled in full once since pulls overlap, so nothing missed before stays missed. */ v?: 2 }
+export interface HealthState { on: boolean; history?: boolean; lastPullAt?: string; lastFullAt?: string; lastError?: string; lastCount?: number; /** End of Samsung's latest step record today: how fresh its data in Health Connect is. */ lastDataAt?: string; /** Health Connect refused for quota: automatic pulls wait until then. */ pausedUntil?: string; /** Roughly how many Health Connect calls the last pull made. */ lastCalls?: number; /** Workouts this phone has read before (date|start|type), to notice when one is deleted on the watch. */ seen?: string[] }
 
 export const db = new Dexie("fitnes") as Dexie & {
   days: EntityTable<DayEntry, "date">;
@@ -74,13 +74,16 @@ export function normalizeSettings(raw: Partial<Settings> | undefined): Settings 
 export const localChanges = new EventTarget();
 const changed = () => localChanges.dispatchEvent(new Event("change"));
 
-export function useSettings(): Settings {
-  const row = useLiveQuery(() => db.settings.get("main"), []);
-  return useMemo(() => {
+/** Settings, and whether they have been read yet: until then these are only the defaults. */
+export function useStoredSettings(): { settings: Settings; ready: boolean } {
+  const row = useLiveQuery(async () => (await db.settings.get("main")) ?? null, []);
+  const settings = useMemo(() => {
     const { key: _key, ...rest } = row ?? ({} as Partial<SettingsRow>);
     return normalizeSettings(rest);
   }, [row]);
+  return { settings, ready: row !== undefined };
 }
+export const useSettings = (): Settings => useStoredSettings().settings;
 
 export async function getSettings(): Promise<Settings> {
   const row = await db.settings.get("main");
@@ -98,7 +101,11 @@ export async function updateSettings(patch: Partial<Settings>) {
 
 /** Writes settings that came from sync (keeps their timestamp, no change event). */
 export async function putSyncedSettings(s: Settings) {
-  await db.settings.put({ ...normalizeSettings(s), key: "main" });
+  await db.transaction("rw", db.settings, async () => {
+    // Changed on this device while the account was answering: that change is newer and stays.
+    const cur = await db.settings.get("main");
+    if (!cur?.updatedAt || cur.updatedAt < s.updatedAt) await db.settings.put({ ...normalizeSettings(s), key: "main" });
+  });
 }
 
 /** All live (not deleted) days as a date-keyed map; undefined while loading. */
@@ -125,17 +132,38 @@ export async function saveDays(ds: DayEntry[]) {
   changed();
 }
 
+/**
+ * Changes one day starting from what is stored at this moment. Taps can come faster than the
+ * screen refreshes, and a change built on what the screen shows would drop the tap before it.
+ */
+export async function updateDay(date: string, change: (d: DayEntry) => DayEntry) {
+  await db.transaction("rw", db.days, async () => {
+    const cur = await db.days.get(date);
+    await db.days.put({ ...change(cur && !cur.deleted ? cur : { date, updatedAt: "" }), updatedAt: new Date().toISOString() });
+  });
+  changed();
+}
+
 export async function deleteDay(date: string) {
   await db.days.put({ date, deleted: true, updatedAt: new Date().toISOString() });
   changed();
 }
 
-export async function deleteAllDays() {
+export interface WipeChoice { days: boolean; diary: boolean; watch: boolean }
+
+/** Deletes the chosen kinds of records; tombstones carry the deletion to the account and other devices. */
+export async function deleteRecords(what: WipeChoice) {
   const now = new Date().toISOString();
-  const all = await db.days.toArray();
-  await db.days.bulkPut(all.filter((d) => !d.deleted).map((d) => ({ date: d.date, deleted: true as const, updatedAt: now })));
+  await db.transaction("rw", db.days, db.items, async () => {
+    if (what.days) await db.days.bulkPut((await db.days.toArray()).filter((d) => !d.deleted).map((d) => ({ date: d.date, deleted: true as const, updatedAt: now })));
+    const kinds = new Set<Item["kind"]>([...(what.diary ? ["diary" as const] : []), ...(what.watch ? ["workout" as const, "hmonth" as const] : [])]);
+    const items = (await db.items.toArray()).filter((i) => !i.deleted && kinds.has(i.kind));
+    await db.items.bulkPut(items.map((i) => ({ id: i.id, kind: i.kind, deleted: true, updatedAt: now }) as Item));
+  });
   changed();
 }
+
+export const liveItems = async () => (await db.items.toArray()).filter((i) => !i.deleted);
 
 const live = <T extends { deleted?: true }>(v: T | undefined) => (v && !v.deleted ? v : undefined);
 

@@ -1,25 +1,33 @@
 import { db, getSettings, getSheetsConfig, localChanges, setSheetsConfig } from "../db";
-import { buildSheets } from "../lib/sheets";
+import { buildSheets, sheetsHash } from "../lib/sheets";
 
 export type SheetsResult = "ok" | "sent" | "off" | "offline" | "error";
 
 let running: Promise<SheetsResult> | null = null;
 
+/** Even unchanged tables are written again after this long, in case the sheet itself was edited. */
+const RESEND_MS = 24 * 3600 * 1000;
+
 /**
- * Sends all tables to the user's Google Sheet through their Apps Script address.
+ * Sends all tables to the user's Google Sheet through their Apps Script address. Automatic
+ * sends skip content the sheet already confirmed; `force` (the button) always writes.
  * "ok" means the script confirmed the write; "sent" means the request went out
  * but the browser could not read the answer.
  */
-export function sendSheets(): Promise<SheetsResult> {
-  running ??= run().finally(() => { running = null; });
+export async function sendSheets(force = false): Promise<SheetsResult> {
+  // The button waits for a send already on its way, then writes once more itself.
+  if (running && force) await running;
+  running ??= run(force).finally(() => { running = null; });
   return running;
 }
 
-async function run(): Promise<SheetsResult> {
+async function run(force: boolean): Promise<SheetsResult> {
   const cfg = await getSheetsConfig();
   if (!cfg?.url) return "off";
   if (!navigator.onLine) return "offline";
   const payload = buildSheets(await db.days.toArray(), await db.items.toArray(), (await getSettings()).habits);
+  const hash = sheetsHash(payload);
+  if (!force && !cfg.lastError && cfg.lastHash === hash && cfg.lastSentAt && Date.now() - Date.parse(cfg.lastSentAt) < RESEND_MS) return "ok";
   // text/plain keeps this a "simple" request, which Apps Script accepts without a preflight.
   const init: RequestInit = { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload), redirect: "follow" };
   let result: SheetsResult;
@@ -42,7 +50,7 @@ async function run(): Promise<SheetsResult> {
   }
   const cur = await getSheetsConfig();
   if (cur?.url === cfg.url) {
-    await setSheetsConfig(result === "error" ? { ...cur, lastError: error ?? "error" } : { url: cur.url, updatedAt: cur.updatedAt, lastSentAt: new Date().toISOString() }, true);
+    await setSheetsConfig(result === "error" ? { ...cur, lastError: error ?? "error" } : { url: cur.url, updatedAt: cur.updatedAt, lastSentAt: new Date().toISOString(), ...(result === "ok" ? { lastHash: hash } : {}) }, true);
   }
   return result;
 }

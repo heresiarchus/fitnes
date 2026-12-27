@@ -1,5 +1,5 @@
 import { addDays, iso, parseIso } from "./date";
-import type { DayEntry, DaysMap, Habit, HabitMark, HabitMeasure, HabitStatus } from "./types";
+import type { DayEntry, DaysMap, Habit, HabitMark, HabitMeasure, HabitStatus, Lang } from "./types";
 
 export const EAT_WHAT = ["гаряча страва", "бутерброд / перекус", "фрукти / йогурт", "інше"];
 export const EAT_AT_PC = ["ні", "так, порцію в тарілці", "так, з пачки"];
@@ -81,14 +81,15 @@ export function statusFromValue(m: HabitMeasure, value: number | string): HabitS
   return "done";
 }
 
-/** Sensible defaults when the user switches a habit to an answer type. */
-export function defaultMeasure(type: HabitMeasure["type"]): HabitMeasure {
+/** Sensible defaults when the user switches a habit to an answer type; the texts are the user's to change. */
+export function defaultMeasure(type: HabitMeasure["type"], lang: Lang = "uk"): HabitMeasure {
+  const uk = lang === "uk";
   switch (type) {
-    case "count": return { type, unit: "раз", min: 0, max: 100, step: 1 };
-    case "slider": return { type, unit: "хв", min: 0, max: 60, step: 5 };
-    case "drum": return { type, unit: "км", min: 0, max: 20, step: 0.5 };
+    case "count": return { type, unit: uk ? "раз" : "times", min: 0, max: 100, step: 1 };
+    case "slider": return { type, unit: uk ? "хв" : "min", min: 0, max: 60, step: 5 };
+    case "drum": return { type, unit: uk ? "км" : "km", min: 0, max: 20, step: 0.5 };
     case "scale": return { type, max: 5 };
-    case "choice": return { type, options: ["варіант 1", "варіант 2"] };
+    case "choice": return { type, options: uk ? ["варіант 1", "варіант 2"] : ["option 1", "option 2"] };
     default: return { type };
   }
 }

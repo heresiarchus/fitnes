@@ -187,6 +187,15 @@ export interface FromOptions {
   labels?: { walk: string; strength: string; min: string; auto: string };
 }
 
+/**
+ * Everything the form itself writes (plus the old single readings it turns into lists). Any
+ * other field of the saved day is carried over untouched, so a new watch field can't be
+ * forgotten here and lost on the next edit.
+ */
+const FORM_FIELDS = new Set<keyof DayEntry>(["date", "updatedAt", "deleted", "weight", "weightCond", "weightTime", "weightOrigin", "noWeight", "ok", "feel", "positive", "note",
+  "steps", "walkMin", "walkIntensity", "cardioMin", "cardioWhat", "strength", "bp", "pain", "flags", "painOn", "nightEpisode", "episodeNote", "ill", "temps", "sickBps",
+  "symptoms", "symptomsOther", "temp", "tempTime", "sickBp", "dayType", "partnerHere", "energyAm", "energyPm", "habitLog"]);
+
 export function fromFormState(date: string, f: DayFormState, now = new Date(), opt: FromOptions = {}): DayEntry | null {
   const out: DayEntry = { date, updatedAt: now.toISOString() };
   const w = num(f.weight);
@@ -252,9 +261,8 @@ export function fromFormState(date: string, f: DayFormState, now = new Date(), o
   if (positive) out.positive = positive;
   const note = f.note.trim();
   if (note) out.note = note;
-  if (opt.keep?.bpEpisodes?.length) out.bpEpisodes = opt.keep.bpEpisodes;
-  // Values the form never edits (sleep, resting pulse) and metrics taken from the watch
-  // always come from the stored entry, so saving the form never erases pulled data.
+  // Values the form never edits (sleep, resting pulse, active minutes…) and metrics taken from
+  // the watch always come from the stored entry, so saving the form never erases pulled data.
   const k = opt.keep;
   const copy = (...keys: (keyof DayEntry)[]) => {
     for (const key of keys) {
@@ -262,7 +270,7 @@ export function fromFormState(date: string, f: DayFormState, now = new Date(), o
       if (k?.[key] != null) (out as unknown as Record<string, unknown>)[key] = k[key];
     }
   };
-  copy("sleepMin", "sleepStart", "sleepEnd", "restingHr", "napMin", "activeKcal", "distanceKm");
+  copy(...(Object.keys(k ?? {}) as (keyof DayEntry)[]).filter((x) => !FORM_FIELDS.has(x)));
   const watch = new Set(opt.watch ?? []);
   if (watch.has("steps")) copy("steps");
   if (watch.has("exercise")) copy("walkMin", "walkIntensity", "cardioMin", "cardioWhat");

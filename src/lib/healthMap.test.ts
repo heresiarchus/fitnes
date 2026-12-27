@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayRanges, mapHealth, sleepByDay, workoutItem } from "./healthMap";
+import { cleanWorkouts, coveredWorkouts, dayRanges, goneMinutes, type HcWorkout, itemKey, mapHealth, seenWorkouts, sleepByDay, staleWorkouts, workoutItem } from "./healthMap";
 import { applySamsung } from "./samsung";
 
 const at = (y: number, m: number, d: number, h: number, min = 0) => new Date(y, m - 1, d, h, min).toISOString();
@@ -88,7 +88,7 @@ describe("night sleep apart from naps", () => {
 describe("workout records", () => {
   it("keeps type, times, distance and pulse", () => {
     const w = workoutItem({ workoutType: "walking", duration: 1500, startDate: new Date(2026, 10, 12, 18, 5).toISOString(), endDate: new Date(2026, 10, 12, 18, 30).toISOString(), totalDistance: 2140, platformId: "abc", sourceName: "com.sec.android.app.shealth" }, [95, 110, 102, 0], new Date(0));
-    expect(w).toMatchObject({ id: "wo-abc", kind: "workout", date: "2026-11-12", type: "walking", start: "18:05", end: "18:30", durationMin: 25, distanceKm: 2.14, avgHr: 102, maxHr: 110 });
+    expect(w).toMatchObject({ id: "wo-2026-11-12-1805-walking", kind: "workout", date: "2026-11-12", type: "walking", start: "18:05", end: "18:30", durationMin: 25, distanceKm: 2.14, avgHr: 102, maxHr: 110 });
   });
 });
 
@@ -107,5 +107,70 @@ describe("splitByDay / isQuotaError", () => {
     expect(isQuotaError(new Error("android.health.connect.HealthConnectException: API call quota exceeded, availableQuota: 0.3 requested: 1"))).toBe(true);
     expect(isQuotaError(new Error("Rate limited request quota has been exceeded"))).toBe(true);
     expect(isQuotaError(new Error("SecurityException: permission denied"))).toBe(false);
+  });
+});
+
+describe("each workout once, and only real ones", () => {
+  const SH = "com.sec.android.app.shealth", FIT = "com.google.android.apps.fitness";
+  const wo = (h: number, m: number, min: number, sourceName = SH, workoutType = "walking"): HcWorkout => {
+    const s = new Date(2026, 10, 12, h, m);
+    return { workoutType, duration: min * 60, startDate: s.toISOString(), endDate: new Date(s.getTime() + min * 60_000).toISOString(), sourceName };
+  };
+  const stored = (w: HcWorkout, id?: string) => ({ ...workoutItem(w, []), ...(id ? { id } : {}) });
+  const all = { steps: true, exercise: true, weight: true, bp: true, sleep: true };
+  const day = "2026-11-12", from = "2026-11-06";
+
+  it("keeps Samsung's record of a walk two apps wrote, and drops taps by accident", () => {
+    const list = [wo(8, 1, 24, FIT), wo(8, 0, 22), wo(12, 0, 0.4), wo(18, 0, 15)];
+    expect(cleanWorkouts(list).map((w) => [w.sourceName, w.duration / 60])).toEqual([[SH, 22], [SH, 15]]);
+    // Different activities that touch for a moment both stay; the shared minutes count once.
+    expect(cleanWorkouts([wo(8, 0, 30), wo(8, 25, 20, SH, "running")]).map((w) => w.duration / 60)).toEqual([30, 15]);
+  });
+
+  it("removes what was deleted on the watch, together with its minutes", () => {
+    const a = wo(8, 0, 22), b = wo(18, 0, 15);
+    const items = [stored(a), stored(b)];
+    const seen = new Set(seenWorkouts(undefined, [a, b], from));
+    const stale = staleWorkouts(items, [a], cleanWorkouts([a]), seen, from);
+    expect(stale.map((i) => i.start)).toEqual(["18:00"]);
+    const apply = (raw: HcWorkout[], walkMin: number) => {
+      const kept = cleanWorkouts(raw), gone = goneMinutes(staleWorkouts(items, raw, kept, seen, from), raw, kept);
+      return applySamsung({ [day]: { date: day, updatedAt: "", walkMin, feel: 4 } }, { ...mapHealth({ workouts: kept }), gone }, all, (k) => k).changes[0];
+    };
+    expect(apply([a], 37)).toMatchObject({ walkMin: 22, feel: 4 });
+    const none = apply([], 37);
+    expect(none.walkMin).toBeUndefined();
+    expect(none.feel).toBe(4);
+    // More than the workouts ever gave: typed by hand, so it stays.
+    expect(apply([], 90)).toBeUndefined();
+  });
+
+  it("never treats another phone's history, or a source that went silent, as deleted", () => {
+    const items = [stored(wo(8, 0, 22)), stored(wo(12, 0, 30)), stored(wo(18, 0, 15))];
+    expect(staleWorkouts(items, [], [], new Set(), from)).toEqual([]);
+    expect(staleWorkouts(items, [], [], new Set(items.map(itemKey)), from)).toEqual([]);
+    // Before the days just read nothing is judged.
+    expect(staleWorkouts(items, [], [], new Set([itemKey(items[0])]), "2026-11-13")).toEqual([]);
+  });
+
+  it("drops the second copy another phone stored, and accidental ones saved earlier", () => {
+    const a = wo(8, 0, 22), tap = wo(9, 0, 0.5);
+    const items = [stored(a, "wo-b"), stored(a, "wo-a"), stored(tap, "wo-c")];
+    expect(staleWorkouts(items, [a, tap], cleanWorkouts([a, tap]), new Set(), from).map((i) => i.id).sort()).toEqual(["wo-b", "wo-c"]);
+  });
+
+  it("on the first check counts as deleted only what Samsung's own list clearly covers", () => {
+    const items = [stored(wo(8, 0, 22)), stored(wo(12, 0, 30)), stored(wo(18, 0, 15)), stored(wo(21, 0, 15))];
+    expect(coveredWorkouts(items, [wo(8, 0, 22), wo(18, 0, 15)])).toEqual([itemKey(items[1])]);
+    expect(coveredWorkouts(items, [wo(8, 0, 22)])).toEqual([]);
+  });
+
+  it("counts a night two apps recorded once", () => {
+    const s = (a: string, b: string, value: number, sourceName: string) => ({ value, startDate: new Date(a).toISOString(), endDate: new Date(b).toISOString(), sourceName });
+    const r = sleepByDay([s("2026-11-11T23:30", "2026-11-12T06:30", 420, FIT), s("2026-11-11T23:40", "2026-11-12T06:20", 400, SH)]);
+    expect(r[day]).toMatchObject({ minutes: 400, start: "23:40", end: "06:20", napMin: 0 });
+    // The same app writing the night and its stages: the stages are inside the night.
+    const one = sleepByDay([s("2026-11-11T23:40", "2026-11-12T06:20", 400, SH), s("2026-11-12T01:00", "2026-11-12T02:00", 60, SH)]);
+    expect(one[day].minutes).toBe(400);
   });
 });

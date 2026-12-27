@@ -6,9 +6,11 @@ import { GoalsCard } from "../components/GoalsCard";
 import { WeeklySummary } from "../components/WeeklySummary";
 import { HealthRefresh } from "../components/HealthFreshness";
 import { HeightPrompt } from "../components/HeightPrompt";
-import { dayPhase, Logo, SkyArt } from "../components/Brand";
+import { Logo, SkyArt } from "../components/Brand";
+import { YesterdayCard } from "../components/Yesterday";
+import { useDayPhase, useToday } from "../clock";
 import { type MessageKey, useI18n } from "../i18n";
-import { ddmm, iso, weekDates } from "../lib/date";
+import { ddmm, parseIso, weekDates } from "../lib/date";
 import { fmtInt, fmtKg } from "../lib/format";
 import { periodStats } from "../lib/stats";
 import type { DaysMap, Settings } from "../lib/types";
@@ -18,10 +20,11 @@ const HOME = { back: "/" };
 
 export function Overview({ days, settings }: { days: DaysMap; settings: Settings }) {
   const { t, lang } = useI18n();
-  const td = days[iso(new Date())];
+  const today = useToday();
+  const td = days[today];
   // Warning signs this week stay on the home screen; the week's numbers live in Analytics.
   const flags = periodStats(days, weekDates(0)).flags;
-  const phase = dayPhase();
+  const phase = useDayPhase();
 
   return (
     <>
@@ -38,7 +41,7 @@ export function Overview({ days, settings }: { days: DaysMap; settings: Settings
         <SkyArt phase={phase} />
         <div className="today-h">
           <h2>{t("today.title")}</h2>
-          <span className="today-date">{new Date().toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", { weekday: "long", day: "numeric", month: "long" })}</span>
+          <span className="today-date">{parseIso(today).toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", { weekday: "long", day: "numeric", month: "long" })}</span>
           <HealthRefresh />
         </div>
         <ul className="today-items">
@@ -50,6 +53,7 @@ export function Overview({ days, settings }: { days: DaysMap; settings: Settings
         <Link className={"btn block" + (td ? "" : " invite")} to="/log">{td ? t("today.more") : t("today.fill")}</Link>
       </section>
 
+      <YesterdayCard days={days} settings={settings} />
       <WeeklySummary days={days} settings={settings} />
       <HeightPrompt settings={settings} hasData={Object.keys(days).length > 0} />
       {flags.length > 0 && (

@@ -8,7 +8,7 @@ import { Stepper } from "../components/Stepper";
 import { SyncBadge } from "../components/SyncBadge";
 import { Link, useParams } from "react-router-dom";
 import { SettingsMenu } from "./SettingsMenu";
-import { deleteAllDays, liveDays, newId, saveDays, saveItems, setSheetsConfig, setSyncConfig, updateSettings, useHealthState, useSheetsConfig, useSyncConfig } from "../db";
+import { deleteRecords, liveDays, liveItems, newId, normalizeSettings, saveDays, saveItems, setSheetsConfig, setSyncConfig, updateSettings, useHealthState, useItems, useSheetsConfig, useSyncConfig, type WipeChoice } from "../db";
 import { parseHistory } from "../lib/history";
 import { connectHealth, diagnoseHealth, disconnectHealth, healthReport, HISTORY_DAYS, openHealthSettings, pullHealth, QUOTA, todayHealth, type TypeReport } from "../health";
 import { makePairCode, readPairCode } from "../sync/pair";
@@ -18,6 +18,9 @@ import { isScriptUrl } from "../lib/sheets";
 import { sendSheets } from "../sync/sheets";
 import sheetsScript from "../../docs/google-sheets-script.gs?raw";
 import { type MessageKey, useI18n } from "../i18n";
+import { iso } from "../lib/date";
+import { isSamsung } from "../lib/healthMap";
+import { defaultMeasure } from "../lib/habits";
 import { makeBackup, parseBackup } from "../lib/backup";
 import { downloadFile } from "../lib/download";
 import { num } from "../lib/format";
@@ -53,6 +56,9 @@ const CAT_HELP: Record<string, MessageKey> = {
   account: "acc.help", goals: "goals.help", reminders: "remind.how", sources: "src.intro", habits: "habit.manageHelp", data: "settings.dataHint",
 };
 
+/** Read from one app when several wrote them, so nothing counts twice. */
+const ONE_SOURCE = new Set<TypeReport["type"]>(["steps", "workouts", "sleep", "restingHeartRate", "calories", "distance"]);
+
 export function SettingsPage({ days, settings }: { days: DaysMap; settings: Settings }) {
   const { t } = useI18n();
   const { cat } = useParams();
@@ -70,28 +76,41 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
   const setReminder = (k: ReminderKind, patch: Partial<ReminderCfg>) =>
     updateSettings({ reminders: { ...settings.reminders, [k]: { ...settings.reminders[k], ...patch } } });
   const count = Object.keys(days).length;
-  // Delete-all asks for a typed word, not a tap: null = closed.
+  // Deleting asks for a typed word, not a tap: null = closed.
   const [wipe, setWipe] = useState<string | null>(null);
+  const [wiped, setWiped] = useState("");
+  const [wipeWhat, setWipeWhat] = useState<WipeChoice>({ days: false, diary: false, watch: false });
+  const diaryCount = useItems("diary")?.length ?? 0;
+  const watchCount = (useItems("workout")?.length ?? 0) + (useItems("hmonth")?.length ?? 0);
+  const wipeCounts: Record<keyof WipeChoice, number> = { days: count, diary: diaryCount, watch: watchCount };
+  const wipeList = (["days", "diary", "watch"] as const).filter((k) => wipeWhat[k] && wipeCounts[k]);
+
+  const wipeNames = wipeList.map((k) => t(`danger.name.${k}`)).join(", ");
 
   async function exportJson() {
-    const all = await liveDays();
-    downloadFile(`fitnes-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(makeBackup(all, settings), null, 2), "application/json");
+    downloadFile(`fitnes-backup-${iso(new Date())}.json`, JSON.stringify(makeBackup(await liveDays(), settings, await liveItems()), null, 2), "application/json");
   }
 
   async function importJson(file: File) {
     try {
-      const { days: imported, settings: s } = parseBackup(await file.text());
+      const { days: imported, items, settings: s, version } = parseBackup(await file.text());
       const now = new Date().toISOString();
       // Imported records become the newest version, so sync pushes them.
       await saveDays(imported.map((d) => ({ ...d, updatedAt: now })));
-      if (s) {
+      await saveItems(items.map((i) => ({ ...i, updatedAt: now })));
+      if (s && version > 0) {
+        // This app's own file: every setting comes back, except whether this phone has the watch connected.
+        const { healthLinked: _h, updatedAt: _u, summarySeen: _s, ...rest } = s;
+        const full = normalizeSettings(rest);
+        await updateSettings(Object.fromEntries((Object.keys(rest) as (keyof typeof rest)[]).map((k) => [k, full[k]])) as Partial<Settings>);
+      } else if (s) {
         const patch: Partial<Settings> = {};
         if (s.phase && ["1", "2", "3"].includes(String(s.phase))) patch.phase = String(s.phase) as Phase;
         if (typeof s.startDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.startDate)) patch.startDate = s.startDate;
         if (s.stepGoal === null || typeof s.stepGoal === "number") patch.stepGoal = s.stepGoal;
         await updateSettings(patch);
       }
-      setStatus({ text: t("settings.imported", { n: imported.length }), kind: "ok" });
+      setStatus({ text: t("settings.imported", { n: imported.length, m: items.length }), kind: "ok" });
     } catch (e) {
       setStatus({ text: t("settings.importError", { e: (e as Error).message }), kind: "err" });
     } finally {
@@ -100,9 +119,12 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
   }
 
   async function clearAll() {
-    await deleteAllDays();
+    if (!wipeList.length) return;
+    const text = t("settings.cleared", { list: wipeNames });
+    await deleteRecords(wipeWhat);
     setWipe(null);
-    setStatus({ text: t("settings.cleared"), kind: "ok" });
+    setWipeWhat({ days: false, diary: false, watch: false });
+    setWiped(text);
   }
 
   async function importSamsung(files: FileList) {
@@ -150,7 +172,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
   const [scriptCopied, setScriptCopied] = useState(false);
   async function sendNow() {
     setSheetMsg({ text: "…" });
-    const r = await sendSheets();
+    const r = await sendSheets(true);
     setSheetMsg({ text: t(`sheets.res.${r === "off" ? "error" : r}` as MessageKey), kind: r === "ok" ? "ok" : r === "error" || r === "off" ? "err" : undefined });
   }
   async function connectSheets() {
@@ -184,7 +206,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
   }
 
   const addHabit = () =>
-    updateSettings({ habits: [...settings.habits, { id: newId("habit"), title: t("hb.newTitle"), minVersion: "", enabled: true, activeFrom: new Date().toISOString().slice(0, 10), remind: null, measure: { type: "count", unit: "раз", min: 0, max: 100, step: 1 } }] });
+    updateSettings({ habits: [...settings.habits, { id: newId("habit"), title: t("hb.newTitle"), minVersion: "", enabled: true, activeFrom: iso(new Date()), remind: null, measure: defaultMeasure("count", settings.lang) }] });
 
   const pair = readPairCode(token);
   async function copyPairCode() {
@@ -267,7 +289,9 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
                     <li key={r.type} className={!r.granted || r.error || !r.count ? "bad" : "good"}>
                       <span>{t(`hc.diag.type.${r.type}` as MessageKey)}</span>
                       <span>{!r.granted ? t("hc.diag.noPerm") : r.error === QUOTA ? t("hc.diag.quota") : r.error ? r.error : !r.count ? t("hc.diag.none") : t("hc.diag.count", { n: r.count, d: (r.last ?? "").slice(0, 10) })}
-                        {r.sources.length > 0 && <small>{t("hc.diag.from", { s: r.sources.join(", ") })}</small>}</span>
+                        {r.sources.length > 0 && <small>{t("hc.diag.from", { s: r.sources.join(", ") })}</small>}
+                        {/* Several apps wrote the same thing: say which one counts. */}
+                        {r.sources.length > 1 && r.sources.some(isSamsung) && ONE_SOURCE.has(r.type) && <small>{t("hc.diag.used")}</small>}</span>
                     </li>
                   ))}
                 </ul>
@@ -542,7 +566,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
             });
             return (
               <div className="src-row" key={g.metric}>
-                <div className="src-lbl"><Head as="label" title={`${t(`goal.${g.metric}` as MessageKey)}${def.unit ? `, ${def.unit}` : ""}`} help={t(`h.goal.${g.metric}` as MessageKey)} /></div>
+                <div className="src-lbl"><Head as="label" title={`${t(`goal.${g.metric}` as MessageKey)}${def.unit ? `, ${t(def.unit)}` : ""}`} help={t(`h.goal.${g.metric}` as MessageKey)} /></div>
                 <div className="remind-ctl goal-ctl">
                   <div className="seg full" role="radiogroup" aria-label={t(`goal.${g.metric}` as MessageKey)}>
                     <button type="button" role="radio" aria-checked={g.on} className={g.on ? "on" : ""} onClick={() => setGoal({ on: true })}>{t("remind.on")}</button>
@@ -599,16 +623,23 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
       <section className="block danger-zone">
         <h2>{t("danger.title")}</h2>
         <p className="status" style={{ margin: 0 }}>{t("danger.sub")}</p>
+        {wipe == null && wiped && <p className="status ok" role="status">{wiped}</p>}
         {wipe == null ? (
-          <button type="button" className="danger" onClick={() => setWipe("")} disabled={!count}>{t("settings.clear")}</button>
+          <button type="button" className="danger" onClick={() => { setWiped(""); setWipe(""); }} disabled={!count && !diaryCount && !watchCount}>{t("settings.clear")}</button>
         ) : (
           <>
+            <div className="checks">
+              {(["days", "diary", "watch"] as const).map((k) => (
+                <label key={k}><input type="checkbox" checked={wipeWhat[k]} disabled={!wipeCounts[k]} onChange={(e) => setWipeWhat({ ...wipeWhat, [k]: e.target.checked })} /> {t(`danger.what.${k}`)} — {wipeCounts[k]}</label>
+              ))}
+            </div>
+            {settings.healthLinked && (wipeWhat.days || wipeWhat.watch) && <p className="status" style={{ margin: 0 }}>{t("danger.watchBack")}</p>}
             <label className="field"><span>{t("danger.type", { w: t("danger.word") })}</span>
-              <input value={wipe} autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(e) => setWipe(e.target.value)} autoFocus />
+              <input value={wipe} autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(e) => setWipe(e.target.value)} />
             </label>
             <div className="actions">
               <button type="button" onClick={() => setWipe(null)}>{t("common.cancel")}</button>
-              <button type="button" className="danger" disabled={wipe.trim().toLowerCase() !== t("danger.word")} onClick={clearAll}>{t("danger.confirm")}</button>
+              <button type="button" className="danger" disabled={!wipeList.length || wipe.trim().toLowerCase() !== t("danger.word")} onClick={clearAll}>{wipeList.length ? t("danger.confirm", { list: wipeNames }) : t("danger.pick")}</button>
             </div>
           </>
         )}

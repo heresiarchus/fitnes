@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
-import { saveDay } from "../db";
+import { useToday } from "../clock";
+import { updateDay } from "../db";
 import { useI18n } from "../i18n";
-import { iso } from "../lib/date";
 import { type HabitRow, markFromRow, rowFromMark } from "../lib/dayForm";
 import { activeHabits, markOf, withMark } from "../lib/habits";
 import type { DaysMap, Settings } from "../lib/types";
@@ -11,14 +11,13 @@ import { Head } from "./Head";
 /** Today's habits on the home screen, one row of buttons each: a tap saves the mark straight away. */
 export function HabitsToday({ days, settings }: { days: DaysMap; settings: Settings }) {
   const { t } = useI18n();
-  const today = iso(new Date());
+  const today = useToday();
   const habits = activeHabits(settings.habits, today);
   if (!habits.length) return null;
   const day = days[today];
 
   function save(h: (typeof habits)[number], row: HabitRow) {
-    const base = days[today] ?? { date: today, updatedAt: "" };
-    void saveDay(withMark(base, h.id, markFromRow(h, row)));
+    void updateDay(today, (d) => withMark(d, h.id, markFromRow(h, row)));
   }
 
   return (

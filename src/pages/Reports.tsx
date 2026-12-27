@@ -9,7 +9,7 @@ import { StepsChart } from "../components/StepsChart";
 import { WeightChart } from "../components/WeightChart";
 import { useI18n } from "../i18n";
 import { daysToCsv } from "../lib/csv";
-import { ddmm, monthDates, weekDates } from "../lib/date";
+import { ddmm, iso, monthDates, weekDates } from "../lib/date";
 import { monthName } from "../lib/format";
 import { buildReport } from "../lib/report";
 import type { DaysMap, Settings } from "../lib/types";
@@ -46,7 +46,7 @@ export function Reports({ days, settings }: { days: DaysMap; settings: Settings 
 
   function exportCsv() {
     const csv = daysToCsv(Object.values(days), t);
-    downloadFile(`fitnes-${new Date().toISOString().slice(0, 10)}.csv`, csv, "text/csv;charset=utf-8");
+    downloadFile(`fitnes-${iso(new Date())}.csv`, csv, "text/csv;charset=utf-8");
   }
 
   return (

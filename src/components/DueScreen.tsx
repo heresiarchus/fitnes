@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
-import { db, saveDay, useItems } from "../db";
+import { useLocation, useNavigate } from "react-router-dom";
+import { updateDay, useItems } from "../db";
 import { getSnooze, setSnooze as putSnooze } from "../lib/snooze";
 import { reminderDueClosed } from "../native";
 import { type MessageKey, useI18n } from "../i18n";
@@ -19,6 +19,7 @@ import { ChipScale } from "./ChipScale";
 import { ScaleButton } from "./ScaleButton";
 import { Stepper } from "./Stepper";
 import { WeightPicker } from "./WeightPicker";
+import { YesterdaySheet } from "./Yesterday";
 
 const SNOOZE_MIN = 30;
 
@@ -57,13 +58,11 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
   useEffect(() => { if (!visible) reminderDueClosed(); }, [visible]);
   // On the day form the person is already filling the day in: don't cover it.
   const onForm = useLocation().pathname === "/log";
+  const navigate = useNavigate();
 
-  if (!visible || onForm) return null;
-  // Taps can come faster than the screen refreshes: build on what is stored right now.
-  const save = async (patch: Partial<DayEntry>) => {
-    const cur = await db.days.get(today);
-    await saveDay({ ...(cur && !cur.deleted ? cur : { date: today }), ...patch, updatedAt: new Date().toISOString() });
-  };
+  // Not asking now: yesterday may still be unfinished (that window has its own rules).
+  if (!visible || onForm) return <YesterdaySheet days={days} settings={settings} />;
+  const save = (patch: Partial<DayEntry>) => updateDay(today, (d) => ({ ...d, ...patch }));
   const later = () => {
     const until = Date.now() + SNOOZE_MIN * 60 * 1000;
     putSnooze(until);
@@ -140,7 +139,7 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
         </Card>
       );
     }
-    return <DueHabit key={it.habit.id} habit={it.habit} day={day} />;
+    return <DueHabit key={it.habit.id} habit={it.habit} date={today} />;
   };
 
   return (
@@ -151,6 +150,7 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
           <div><h2 id="due-title">{t("due.title")}</h2><p>{today !== iso(now) ? t("due.forDay", { d: ddmm(today) }) : t("due.sub", { n: items.length })}</p></div>
         </div>
         {items.map(render)}
+        <button type="button" onClick={() => navigate(`/log?date=${today}`)}>{t("due.openDay")}</button>
         <button type="button" onClick={later}>{t("due.later")}</button>
       </div>
     </div>
@@ -158,11 +158,11 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
 }
 
 /** One habit on the reminder screen: statuses save on tap, measured answers on "Save". */
-function DueHabit({ habit, day }: { habit: Habit; day: DayEntry }) {
+function DueHabit({ habit, date }: { habit: Habit; date: string }) {
   const { t } = useI18n();
   const [row, setRow] = useState<HabitRow>(() => rowFromMark(undefined));
   const measured = (habit.measure?.type ?? "status") !== "status";
-  const save = (r: HabitRow) => { const mk = markFromRow(habit, r); if (mk) void saveDay(withMark(day, habit.id, mk)); };
+  const save = (r: HabitRow) => { const mk = markFromRow(habit, r); if (mk) void updateDay(date, (d) => withMark(d, habit.id, mk)); };
   return (
     <Card icon="habits" title={habit.title}>
       <HabitMarker habit={{ ...habit, title: "" }} row={row} onChange={(r) => { setRow(r); if (!measured || r.status === "rest") save(r); }} />

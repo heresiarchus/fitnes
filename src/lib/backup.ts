@@ -1,11 +1,13 @@
-import type { DayEntry, Settings } from "./types";
+import type { DayEntry, Item, Settings } from "./types";
 import { BP_SLOTS, EXERCISES, FLAGS, PAIN_AREAS } from "./types";
 
 export const BACKUP_FORMAT = "fitnes-backup";
-export const BACKUP_VERSION = 1;
+/** 2: also the diary, workouts and monthly history, and every setting. Version 1 files still open. */
+export const BACKUP_VERSION = 2;
 
-export function makeBackup(days: DayEntry[], settings: Settings, now = new Date()) {
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: now.toISOString(), settings, days };
+/** Everything the app holds, except the connection keys: a file that gets shared must not carry them. */
+export function makeBackup(days: DayEntry[], settings: Settings, items: Item[], now = new Date()) {
+  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: now.toISOString(), settings, days, items: items.filter((i) => !i.deleted) };
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -23,20 +25,21 @@ const WALK_INT: Record<string, DayEntry["walkIntensity"]> = { light: "light", mo
 
 /**
  * Normalises one day record. Accepts this app's format and the earlier
- * "Журнал руху й ваги" page format (Ukrainian enum values).
+ * "Журнал руху й ваги" page format (Ukrainian enum values). `own` marks this app's backup,
+ * where a missing answer means it wasn't given, so nothing is filled in for it.
  */
-export function normalizeDay(raw: unknown, fallbackDate?: string): DayEntry | null {
+export function normalizeDay(raw: unknown, fallbackDate?: string, own = false): DayEntry | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   const date = typeof r.date === "string" ? r.date : fallbackDate;
   if (!date || !DATE_RE.test(date)) return null;
   const out: DayEntry = { date, updatedAt: typeof r.updatedAt === "string" ? r.updatedAt : new Date().toISOString() };
   const weight = n(r.weight);
-  if (weight != null) { out.weight = weight; out.weightCond = WEIGHT_COND[String(r.weightCond ?? "morning")] ?? "morning"; }
+  if (weight != null) { out.weight = weight; const cond = WEIGHT_COND[String(r.weightCond ?? "")] ?? (own ? undefined : "morning"); if (cond) out.weightCond = cond; }
   const steps = n(r.steps);
   if (steps != null) out.steps = Math.round(steps);
   const walk = n(r.walkMin);
-  if (walk != null) { out.walkMin = Math.round(walk); out.walkIntensity = WALK_INT[String(r.walkIntensity ?? "light")] ?? "light"; }
+  if (walk != null) { out.walkMin = Math.round(walk); const pace = WALK_INT[String(r.walkIntensity ?? "")]; if (pace) out.walkIntensity = pace; }
   const cardio = n(r.cardioMin);
   if (cardio != null) { out.cardioMin = Math.round(cardio); const w = str(r.cardioWhat, 60); if (w) out.cardioWhat = w; }
   if (Array.isArray(r.strength)) {
@@ -80,7 +83,7 @@ export function normalizeDay(raw: unknown, fallbackDate?: string): DayEntry | nu
   // Newer fields are carried over as they are: the backup is this app's own format.
   const o = out as unknown as Record<string, unknown>;
   for (const k of ["weightTime", "weightOrigin", "dayType", "episodeNote", "sleepStart", "sleepEnd", "tempTime", "symptomsOther"]) if (typeof r[k] === "string" && r[k]) o[k] = r[k];
-  for (const k of ["energyAm", "energyPm", "sleepMin", "restingHr", "temp"]) { const v = n(r[k]); if (v != null) o[k] = v; }
+  for (const k of ["energyAm", "energyPm", "sleepMin", "napMin", "restingHr", "activeKcal", "activeMin", "distanceKm", "temp"]) { const v = n(r[k]); if (v != null) o[k] = v; }
   for (const k of ["partnerHere", "nightEpisode", "ill", "painOn"]) if (typeof r[k] === "boolean") o[k] = r[k];
   for (const k of ["habitLog", "bpEpisodes", "symptoms", "temps", "sickBps"]) if (Array.isArray(r[k]) && (r[k] as unknown[]).length) o[k] = r[k];
   if (r.sickBp && typeof r.sickBp === "object") o.sickBp = r.sickBp;
@@ -91,9 +94,23 @@ export function normalizeDay(raw: unknown, fallbackDate?: string): DayEntry | nu
   return out;
 }
 
+const ITEM_KINDS = new Set<Item["kind"]>(["diary", "workout", "hmonth"]);
+/** A diary entry, workout or monthly total from a backup, or null when it is neither. */
+function normalizeItem(raw: unknown): Item | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Partial<Item> & Record<string, unknown>;
+  if (typeof r.id !== "string" || !r.id || !ITEM_KINDS.has(r.kind as Item["kind"]) || r.deleted) return null;
+  if (r.kind === "hmonth" ? !/^\d{4}-\d{2}$/.test(String(r.month)) : !DATE_RE.test(String(r.date))) return null;
+  return { ...r, updatedAt: typeof r.updatedAt === "string" ? r.updatedAt : new Date().toISOString() } as Item;
+}
+
+export interface ParsedBackup { days: DayEntry[]; items: Item[]; settings?: Partial<Settings>; /** This app's file format; 0 for older pages and plain lists. */ version: number }
+
 /** Parses a backup file: this app's backup, a plain array of days, or a {date: day} map. */
-export function parseBackup(text: string): { days: DayEntry[]; settings?: Partial<Settings> } {
+export function parseBackup(text: string): ParsedBackup {
   const data = JSON.parse(text) as unknown;
+  let version = 0;
+  let items: Item[] = [];
   let rawDays: [unknown, string | undefined][] = [];
   let settings: Partial<Settings> | undefined;
   if (Array.isArray(data)) rawDays = data.map((d) => [d, undefined]);
@@ -103,8 +120,10 @@ export function parseBackup(text: string): { days: DayEntry[]; settings?: Partia
     else if (o.days && typeof o.days === "object") rawDays = Object.entries(o.days).map(([k, v]) => [v, k]);
     else rawDays = Object.entries(o).filter(([k]) => DATE_RE.test(k)).map(([k, v]) => [v, k]);
     if (o.settings && typeof o.settings === "object") settings = o.settings as Partial<Settings>;
+    if (o.format === BACKUP_FORMAT) version = Number(o.version) || 1;
+    if (Array.isArray(o.items)) items = o.items.map(normalizeItem).filter((i): i is Item => i !== null);
   }
-  const days = rawDays.map(([d, k]) => normalizeDay(d, k)).filter((d): d is DayEntry => d !== null);
-  if (!days.length && !settings) throw new Error("no day records found");
-  return { days, settings };
+  const days = rawDays.map(([d, k]) => normalizeDay(d, k, version > 0)).filter((d): d is DayEntry => d !== null);
+  if (!days.length && !items.length && !settings) throw new Error("no day records found");
+  return { days, items, settings, version };
 }

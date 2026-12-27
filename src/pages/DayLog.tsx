@@ -10,6 +10,8 @@ import { ChipScale as Scale } from "../components/ChipScale";
 import { HabitMarker } from "../components/HabitMarker";
 import { Stepper } from "../components/Stepper";
 import { WeightPicker } from "../components/WeightPicker";
+import { YesterdayCard } from "../components/Yesterday";
+import { useHour, useOpenedDay, useToday } from "../clock";
 import { deleteDay, deleteItem, saveDay, saveItem, useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { addDays, ddmm, iso, parseIso } from "../lib/date";
@@ -29,14 +31,26 @@ const PAIN = Array.from({ length: 11 }, (_, i) => i);
 
 export function DayLog({ days, settings }: { days: DaysMap; settings: Settings }) {
   const [params, setParams] = useSearchParams();
-  const today = iso(new Date());
+  const today = useToday();
+  const { day: opened, follow } = useOpenedDay();
   const q = params.get("date");
-  const date = q && DATE_RE.test(q) && q <= today ? q : today;
+  const asked = q && DATE_RE.test(q) && q <= today ? q : null;
+  const date = asked ?? opened;
+  // Midnight doesn't pull the page from under someone who is still writing: it stays on the day
+  // it was opened on (now named in the address, like any past day) and says so. Coming back
+  // to the app later opens the new day.
+  const [rolled, setRolled] = useState<string | null>(null);
+  useEffect(() => {
+    if (!asked && opened !== today) { setRolled(opened); setParams({ date: opened }, { replace: true }); }
+    else if (rolled && rolled !== opened && asked === rolled) { setRolled(null); setParams({}, { replace: true }); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked, opened, today]);
   // Keyed by date: switching dates remounts the form with that day's data,
   // while live DB updates for the same date don't wipe unsaved edits.
   return (
     <DayForm key={date} date={date} today={today} entry={days[date]} days={days} settings={settings}
-      onDate={(d) => setParams(d === today ? {} : { date: d }, { replace: true })} />
+      rolled={rolled === date && date !== today}
+      onDate={(d) => { setRolled(null); if (d === today) follow(); setParams(d === today ? {} : { date: d }, { replace: true }); }} />
   );
 }
 
@@ -46,6 +60,8 @@ interface FormProps {
   entry: DayEntry | undefined;
   days: DaysMap;
   settings: Settings;
+  /** Midnight passed while this day's form was open. */
+  rolled: boolean;
   onDate: (d: string) => void;
 }
 
@@ -57,7 +73,7 @@ function cardioKindOf(what: string, t: (k: MessageKey) => string, hasMinutes: bo
   return w || hasMinutes ? "other" : "";
 }
 
-function DayForm({ date, today, entry, days, settings, onDate }: FormProps) {
+function DayForm({ date, today, entry, days, settings, rolled, onDate }: FormProps) {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
   const prevW = previousWeight(days, date);
@@ -125,7 +141,8 @@ function DayForm({ date, today, entry, days, settings, onDate }: FormProps) {
       : { ...p, painOn: true }));
   }
   const watchWeight = isWatch("weight") && entry?.weight != null;
-  const evening = date < today || new Date().getHours() >= EVENING_HOUR;
+  const hour = useHour();
+  const evening = date < today || hour >= EVENING_HOUR;
   const hasDiary = (diary ?? []).some((x) => x.date === date);
   // While the diary is loading it isn't counted as missing.
   const left = missingRequired(f, watchWeight, diary === undefined || hasDiary).filter((m) => m === "weight" || evening);
@@ -175,8 +192,9 @@ function DayForm({ date, today, entry, days, settings, onDate }: FormProps) {
       habits, keep, watch,
       labels: { walk: t("cal.day.walk").toLowerCase(), strength: t("cal.day.strength").toLowerCase(), min: t("common.min"), auto: t("habit.auto") },
     });
-    if (!data) return;
     try {
+      // Everything on the form was cleared: the saved day has to go too, or it would come back.
+      if (!data) { if (keep) { await deleteDay(date); setSavedAt(new Date().toTimeString().slice(0, 5)); } return; }
       await saveDay(data);
       // The day's good thing also lives in the diary, so it reaches the therapist export.
       const id = "dd-" + date;
@@ -199,9 +217,17 @@ function DayForm({ date, today, entry, days, settings, onDate }: FormProps) {
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [f]);
-  // Leaving the screen saves what is pending.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => () => { void persist(); }, []);
+  // Leaving the screen, or the app, saves what is pending: the phone may close a hidden app
+  // before the short wait after the last tap is over.
+  const persistRef = useRef(persist);
+  persistRef.current = persist;
+  useEffect(() => {
+    const flush = () => { if (document.visibilityState === "hidden") void persistRef.current(); };
+    const out = () => void persistRef.current();
+    document.addEventListener("visibilitychange", flush);
+    window.addEventListener("pagehide", out);
+    return () => { document.removeEventListener("visibilitychange", flush); window.removeEventListener("pagehide", out); out(); };
+  }, []);
 
   async function onDelete() {
     if (!confirm(t("form.deleteConfirm", { d: ddmm(date) }))) return;
@@ -226,7 +252,14 @@ function DayForm({ date, today, entry, days, settings, onDate }: FormProps) {
 
   return (
     <>
+      {date === today && <YesterdayCard days={days} settings={settings} />}
       <section className="block">
+        {rolled && (
+          <div className="rolled" role="status">
+            <span>{t("day.rolled")}</span>
+            <button type="button" className="compact" onClick={() => onDate(today)}>{t("day.toToday")}</button>
+          </div>
+        )}
         <div className="pnav">
           <button type="button" aria-label={t("form.prevDay")} onClick={() => shift(-1)}>‹</button>
           <div className="pnav-mid">
