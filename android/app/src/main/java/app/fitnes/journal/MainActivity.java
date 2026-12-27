@@ -67,24 +67,21 @@ public class MainActivity extends BridgeActivity {
      */
     private void leave(SplashScreenViewProvider screen) {
         leaving = true;
-        android.util.Log.i("FitnesStart", "leave, seen=" + seen);
         View over = screen.getView();
         fade = () -> {
             fade = () -> { };
-            android.util.Log.i("FitnesStart", "fade");
             over.animate().alpha(0).setDuration(FADE_MS).withEndAction(() -> { screen.remove(); gone(); }).start();
         };
         over.postDelayed(() -> fade.run(), FIRST_PICTURE_MS);
         WebView page = getBridge().getWebView();
         page.postVisualStateCallback(0, new WebView.VisualStateCallback() {
-            @Override public void onComplete(long id) { android.util.Log.i("FitnesStart", "visual"); if (seen) fade.run(); else over.postDelayed(() -> fade.run(), SEEN_MS); }
+            @Override public void onComplete(long id) { if (seen) fade.run(); else over.postDelayed(() -> fade.run(), SEEN_MS); }
         });
     }
 
     /** The page's first picture is on the screen (under the start screen). */
     void pictureSeen() {
         seen = true;
-        android.util.Log.i("FitnesStart", "seen");
         fade.run();
     }
 

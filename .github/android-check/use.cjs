@@ -6,6 +6,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const shot = (n) => { execSync(`adb exec-out screencap -p > ${out}${n}.png`); try { execSync(`python3 -c "from PIL import Image; Image.open('${out}${n}.png').convert('RGB').resize((540,1200)).save('${out}${n}.jpg',quality=72)" && rm ${out}${n}.png`); } catch {} };
 const dump = () => { sh('uiautomator dump /sdcard/u.xml'); return sh('cat /sdcard/u.xml'); };
 const tapText = (re) => { const x = dump(); for (const m of x.matchAll(/<node [^>]*>/g)) { const t = /text="([^"]*)"/.exec(m[0])[1], d = /content-desc="([^"]*)"/.exec(m[0])[1]; if (re.test(t) || re.test(d)) { const b = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(m[0]); sh(`input tap ${(+b[1] + +b[3]) >> 1} ${(+b[2] + +b[4]) >> 1}`); return t || d; } } return null; };
+/** A slow emulator takes its time to open a window or to write a file. */
+const until = async (f, ms = 25000) => { for (const end = Date.now() + ms; ;) { const v = await f(); if (v || Date.now() > end) return v; await wait(1000); } };
+const save = async () => { const t = await until(() => tapText(/^(SAVE|Save|Зберегти)$/)); console.log('save tapped', t); return t; };
+const files = () => sh('ls -l /sdcard/Download/ /sdcard/Documents/');
 /** One part failing must not hide what the others show. */
 const part = async (name, f) => { console.log('--', name); try { await f(); } catch (e) { bad++; console.log('FAIL', name, e.message.split('\n')[0]); shot('99-' + name.replace(/\W+/g, '-')); } };
 const top = () => (/topResumedActivity=.*? u0 (\S+)/.exec(sh('dumpsys activity activities')) || [])[1];
@@ -69,10 +73,10 @@ const top = () => (/topResumedActivity=.*? u0 (\S+)/.exec(sh('dumpsys activity a
   await part('files', async () => {
   await pg.evaluate(() => { location.hash = '#/reports'; }); await wait(1500);
   const click = (re) => pg.evaluate((r) => { const b = [...document.querySelectorAll('button')].find((x) => new RegExp(r).test(x.textContent)); b?.scrollIntoView(); b?.click(); return !!b; }, re);
-  console.log('csv', await click('CSV')); await wait(3000); shot('15-save'); console.log('save tapped', tapText(/^(SAVE|Save|Зберегти)$/)); await wait(2500); console.log(sh('ls -l /sdcard/Download/ /sdcard/Documents/')); ok('file saved', /fitnes-.*\.csv/.test(sh('ls /sdcard/Download/ /sdcard/Documents/'))); pg = await page();
+  console.log('csv', await click('CSV')); await wait(3000); shot('15-save'); await save(); ok('file saved', await until(() => /fitnes-.*\.csv/.test(files()))); console.log(files()); await wait(1500); pg = await page();
   // A long backup: more than Android lets an app keep while another window is open
-  await pg.evaluate(() => { window.big = null; window.Capacitor.nativePromise('FitnesShell', 'saveFile', { name: 'big.json', mime: 'application/json', data: btoa('x'.repeat(3e6)) }).then((r) => { window.big = r; }, (e) => { window.big = 'ERR ' + e.message; }); }); await wait(3500); console.log('save tapped', tapText(/^(SAVE|Save|Зберегти)$/)); await wait(3000); pg = await page();
-  ok('large file saved whole', / 3000000 .*big\.json/.test(sh('ls -l /sdcard/Download/ /sdcard/Documents/')), JSON.stringify(await pg.evaluate(() => window.big))); ok('nothing left behind', /No such file/.test(sh(`run-as ${P} ls cache/to-save 2>&1`)));
+  await pg.evaluate(() => { window.big = null; window.Capacitor.nativePromise('FitnesShell', 'saveFile', { name: 'big.json', mime: 'application/json', data: btoa('x'.repeat(3e6)) }).then((r) => { window.big = r; }, (e) => { window.big = 'ERR ' + e.message; }); }); await wait(2500); await save(); const whole = await until(() => / 3000000 .*big\.json/.test(files())); await wait(1500); pg = await page();
+  ok('large file saved whole', whole, JSON.stringify(await pg.evaluate(() => window.big))); ok('nothing left behind', await until(() => /No such file/.test(sh(`run-as ${P} ls cache/to-save 2>&1`))));
   console.log('print', await click('Друк|PDF|Print')); await wait(5000); shot('16-print'); sh('input keyevent BACK'); await wait(1000);
   });
   await part('another look', async () => {

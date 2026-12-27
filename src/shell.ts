@@ -37,8 +37,11 @@ export const shellLook = (theme: Theme, palette: Palette) => { if (hasShell()) v
 export const shellBars = () => { if (hasShell()) void Shell.bars().catch(() => {}); };
 export const shellPrint = (name: string) => Shell.print({ name });
 
-/** The phone's "save as" window; false when it was closed without saving. */
-export async function shellSave(name: string, blob: Blob): Promise<boolean> {
+let saving: Promise<boolean> | undefined;
+/** The phone's "save as" window; false when it was closed without saving. A second tap while it opens changes nothing. */
+export const shellSave = (name: string, blob: Blob) => (saving ??= save(name, blob).finally(() => { saving = undefined; }));
+
+async function save(name: string, blob: Blob): Promise<boolean> {
   const url = await new Promise<string>((ok, no) => {
     const r = new FileReader();
     r.onload = () => ok(r.result as string);
