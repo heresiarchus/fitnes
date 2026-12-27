@@ -279,8 +279,8 @@ details:not(.ex-card)[open] > summary { margin-bottom: 12px; }
 .wdg-list .help-text { grid-column: 1 / -1; margin: 0; }
 .cmd-steps { margin: 0; padding-left: 22px; display: grid; gap: 12px; }
 .cmd-steps p { margin: 0; }
-.cmd { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-top: 6px; padding: 8px 8px 8px 12px; border-radius: var(--r-m); background: var(--accent-soft); }
-.cmd code { font-size: var(--fs-2); overflow-wrap: anywhere; }
+.cmd { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-items: center; margin-top: 6px; padding: 8px 8px 8px 12px; border-radius: var(--r-m); background: var(--accent-soft); }
+.cmd code { flex: 1 1 260px; min-width: 0; font-size: var(--fs-2); overflow-wrap: anywhere; }
 /* As many cells as the widget takes, in its own colours. */
 .wdg-prev { width: calc(var(--w) * 15px); height: calc(var(--h) * 15px); border-radius: 7px; background: repeating-linear-gradient(90deg, transparent 0 14px, rgb(255 255 255 / 0.75) 14px 15px), repeating-linear-gradient(transparent 0 14px, rgb(255 255 255 / 0.75) 14px 15px), linear-gradient(#1a6a5d, #1a6a5d) bottom / 100% 34% no-repeat, linear-gradient(#86ccff, #c4e8ff); }
 
