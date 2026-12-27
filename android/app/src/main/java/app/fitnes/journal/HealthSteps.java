@@ -82,7 +82,8 @@ final class HealthSteps {
             new OutcomeReceiver<AggregateRecordsResponse<Long>, HealthConnectException>() {
                 @Override public void onResult(AggregateRecordsResponse<Long> r) {
                     Long n = r.get(StepsRecord.STEPS_COUNT_TOTAL);
-                    done.accept(n == null ? null : new StepCount.Day(n.intValue(), any.activeMin));
+                    // No total when none of these apps is in Health Connect's list of sources.
+                    done.accept(n == null ? any : new StepCount.Day(n.intValue(), any.activeMin));
                 }
                 @Override public void onError(HealthConnectException e) { failed(e); }
             });

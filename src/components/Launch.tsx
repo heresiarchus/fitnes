@@ -6,8 +6,10 @@ import { Logo } from "./Brand";
 /** As large as on the start screen (ic_splash.xml), so the change from one to the other can't be seen. */
 const SIZE = 124;
 const FLY_MS = 480, FADE_MS = 240;
+/** The start screen has gone by then, even on a slow phone. */
+const LATEST_GONE_MS = 2500;
 /** Whatever goes wrong, the page is uncovered after this. */
-const LATEST_MS = 5000;
+const LATEST_MS = 6000;
 const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 /** The page is painted. A covered page may get no frames at all: then a short wait has to do. */
 const painted = () => Promise.race([new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok()))), wait(120)]);
@@ -35,7 +37,7 @@ export function Launch({ drawn }: { drawn: boolean }) {
   useEffect(() => {
     if (stage !== "cover" || !drawn) return;
     let on = true;
-    void painted().then(() => Promise.race([pageDrawn(), wait(1500)])).then(() => {
+    void painted().then(() => Promise.race([pageDrawn(), wait(LATEST_GONE_MS)])).then(() => {
       if (on) setStage(matchMedia("(prefers-reduced-motion: reduce)").matches ? "done" : "fly");
     });
     return () => { on = false; };

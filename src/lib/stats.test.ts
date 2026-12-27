@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { monthDates, weekDates } from "./date";
+import { describe, expect, it, vi } from "vitest";
+import { dayTitle, monthDates, weekDates } from "./date";
 import { bpIsHigh, bpPeriod, bpSummary, nextBpSlot, lastStrengthFor, previousBp, previousWeight, previousWorkout, periodStats, rollingAvg, walkTarget, weightSeries } from "./stats";
 import type { DaysMap } from "./types";
 
@@ -11,6 +11,13 @@ const days: DaysMap = {
 };
 
 describe("dates", () => {
+  it("names the day in the nominative, also where the web view declines it next to a date", () => {
+    const real = Date.prototype.toLocaleDateString;
+    const spy = vi.spyOn(Date.prototype, "toLocaleDateString").mockImplementation(function (this: Date, l?: unknown, o?: Intl.DateTimeFormatOptions) {
+      return real.call(this, l as string, o).replace(o?.day ? "неділя" : "\0", "неділю");
+    });
+    try { expect(dayTitle("2026-12-27", "uk")).toBe("неділя, 27 грудня"); } finally { spy.mockRestore(); }
+  });
   it("weekDates starts on Monday", () => {
     const w = weekDates(0, new Date(2026, 10, 12)); // Thu 12 Nov 2026
     expect(w[0]).toBe("2026-11-09");

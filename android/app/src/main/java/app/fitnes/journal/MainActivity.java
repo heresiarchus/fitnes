@@ -5,9 +5,11 @@ import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.view.View;
 import android.webkit.WebView;
 
 import androidx.core.splashscreen.SplashScreen;
+import androidx.core.splashscreen.SplashScreenViewProvider;
 
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
@@ -27,10 +29,12 @@ public class MainActivity extends BridgeActivity {
     private static final int FADE_MS = 140;
     /** Sometimes Android shows no start screen at all (the app opened by an alarm): then nobody says it has gone. */
     private static final int NO_SPLASH_MS = 700;
+    /** The start screen doesn't wait longer than this for the page's first picture. */
+    private static final int FIRST_PICTURE_MS = 1500;
 
     /** The page has drawn itself (ShellPlugin.ready). */
     private volatile boolean drawn = false;
-    private boolean splash = true;
+    private boolean splash = true, leaving = false;
     private final List<Runnable> afterSplash = new ArrayList<>();
 
     @Override
@@ -38,10 +42,7 @@ public class MainActivity extends BridgeActivity {
         SplashScreen screen = SplashScreen.installSplashScreen(this);
         long until = SystemClock.uptimeMillis() + WAIT_MS;
         screen.setKeepOnScreenCondition(() -> !drawn && SystemClock.uptimeMillis() < until);
-        screen.setOnExitAnimationListener((view) -> view.getView().animate().alpha(0).setDuration(FADE_MS).withEndAction(() -> {
-            view.remove();
-            gone();
-        }).start());
+        screen.setOnExitAnimationListener(this::leave);
         registerPlugin(ShellPlugin.class);
         registerPlugin(WidgetPlugin.class);
         registerPlugin(ReminderPlugin.class);
@@ -54,6 +55,33 @@ public class MainActivity extends BridgeActivity {
         // After Capacitor's own start, which paints the bars in the phone's theme.
         getWindow().getDecorView().post(this::paint);
         StepsJob.ensure(this);
+    }
+
+    /**
+     * The page couldn't draw while the start screen was up, and its first picture takes a moment
+     * more. So the start screen stays on top until that picture is there, with the page's own mark
+     * exactly under the one here; otherwise the mark blinks and jumps.
+     */
+    private void leave(SplashScreenViewProvider screen) {
+        leaving = true;
+        View over = screen.getView();
+        boolean[] once = { false };
+        Runnable fade = () -> {
+            if (once[0]) return;
+            once[0] = true;
+            over.animate().alpha(0).setDuration(FADE_MS).withEndAction(() -> { screen.remove(); gone(); }).start();
+        };
+        over.postDelayed(fade, FIRST_PICTURE_MS);
+        WebView page = getBridge().getWebView();
+        int[] a = new int[2], b = new int[2];
+        over.getLocationInWindow(a);
+        page.getLocationInWindow(b);
+        float down = (a[1] + over.getHeight() / 2f - b[1] - page.getHeight() / 2f) / getResources().getDisplayMetrics().density;
+        page.evaluateJavascript("document.documentElement.style.setProperty('--launch-y','" + Math.round(down) + "px')", (done) ->
+            page.postVisualStateCallback(0, new WebView.VisualStateCallback() {
+                // Ready to be drawn: two frames later it is on the screen.
+                @Override public void onComplete(long id) { page.postOnAnimation(() -> page.postOnAnimation(fade)); }
+            }));
     }
 
     /** The app's own background until the page is drawn, and behind the phone's bars where the page doesn't reach them. */
@@ -77,7 +105,7 @@ public class MainActivity extends BridgeActivity {
         if (!splash) { then.run(); return; }
         afterSplash.add(then);
         drawn = true;
-        getWindow().getDecorView().postDelayed(this::gone, NO_SPLASH_MS);
+        getWindow().getDecorView().postDelayed(() -> { if (!leaving) gone(); }, NO_SPLASH_MS);
     }
 
     private void gone() {

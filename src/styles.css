@@ -861,7 +861,8 @@ html.pulls { overscroll-behavior-y: none; }
 /* The Android start screen's mark on its way to the header (Launch.tsx). */
 .launch { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; }
 .launch i { position: absolute; inset: 0; background: var(--bg); }
-.launch .logo { position: relative; will-change: transform; }
+/* --launch-y: where the start screen's own mark is, when the page doesn't reach behind the phone's bars. */
+.launch .logo { position: relative; top: var(--launch-y, 0px); will-change: transform; }
 .launch .logo-ring { transition-duration: 0.45s; }
 .launching .hero-mark { visibility: hidden; }
 .due-screen { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / 0.45); display: grid; align-items: end; justify-items: center; animation: fade 0.25s ease both; }

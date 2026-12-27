@@ -77,7 +77,7 @@ const top = () => (/topResumedActivity=.*? u0 (\S+)/.exec(sh('dumpsys activity a
   });
   await part('another look', async () => {
   sh(`am start -n ${P}/.MainActivity`); await wait(1500); pg = await page(); await pg.evaluate(() => { location.hash = '#/settings/look'; }); await wait(1000);
-  await pg.evaluate(() => { [...document.querySelectorAll('.pal')][4].click(); [...document.querySelectorAll('.seg [role=radio]')][1].click(); }); await wait(1500); shot('17-look'); await pg.evaluate(() => { location.hash = '#/'; }); await wait(500);
+  await pg.evaluate(() => { [...document.querySelectorAll('.pal')][4].click(); [...document.querySelectorAll('.seg [role=radio]')][1].click(); }); await wait(5000); shot('17-look'); await pg.evaluate(() => { location.hash = '#/'; }); await wait(500);
   await film('18-start-dark', `am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${P}/.MainActivity`); shot('19-home-dark');
   });
   await part('no page', async () => {

@@ -10,7 +10,7 @@ import {
   type Bucket, type Grouping, type MetricId, VALUE, byWeekday, change, dropSignal, forecast, group, mean, median, present, rolling, series, sleepView, slope,
   streaks, sum, trendLine, weightView, bpWeek, bpClass,
 } from "../lib/analytics";
-import { ddmm, iso, parseIso } from "../lib/date";
+import { dayTitle, ddmm, iso, parseIso } from "../lib/date";
 import { fmt, fmtInt, fmtKg, monthName } from "../lib/format";
 import type { Period, Span } from "../lib/periods";
 import { period } from "../lib/periods";
@@ -83,7 +83,7 @@ function DayCard({ date, entry, lang, onOpen }: { date: string; entry: DayEntry 
   const have = rows.filter((r) => r[1] != null);
   return (
     <div className="daycard">
-      <b>{parseIso(date).toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", { weekday: "long", day: "numeric", month: "long" })}</b>
+      <b>{dayTitle(date, lang)}</b>
       {have.length ? <dl>{have.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl> : <p className="status" style={{ margin: 0 }}>{t("an.noDay")}</p>}
       {hasEvent(entry) && <small>★ {eventText(t, entry)}</small>}
       <button type="button" className="compact primary" onClick={onOpen}>{t("an.open.day")}</button>
