@@ -10,8 +10,10 @@ const tapText = (re) => { const x = dump(); for (const m of x.matchAll(/<node [^
 const until = async (f, ms = 25000) => { for (const end = Date.now() + ms; ;) { const v = await f(); if (v || Date.now() > end) return v; await wait(1000); } };
 const save = async () => { const t = await until(() => tapText(/^(SAVE|Save|Зберегти)$/)); console.log('save tapped', t); return t; };
 const files = () => sh('ls -l /sdcard/Download/ /sdcard/Documents/');
+/** The emulator's own home screen sometimes hangs, and its message lies over everything. */
+const calm = () => { if (/isn.{1,6}t responding/.test(dump())) console.log('the emulator hung:', tapText(/^Wait$/)); };
 /** One part failing must not hide what the others show. */
-const part = async (name, f) => { console.log('--', name); try { await f(); } catch (e) { bad++; console.log('FAIL', name, e.message.split('\n')[0]); shot('99-' + name.replace(/\W+/g, '-')); } };
+const part = async (name, f) => { console.log('--', name); try { calm(); await f(); } catch (e) { bad++; console.log('FAIL', name, e.message.split('\n')[0]); shot('99-' + name.replace(/\W+/g, '-')); } };
 const top = () => (/topResumedActivity=.*? u0 (\S+)/.exec(sh('dumpsys activity activities')) || [])[1];
 (async () => {
   const [device] = await _android.devices(); console.log(device.model(), 'API', sh('getprop ro.build.version.sdk'));
