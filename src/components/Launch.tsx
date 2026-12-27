@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { uncover } from "../launch";
-import { hasShell, pageDrawn, splashOn } from "../shell";
+import { hasShell, pageDrawn, splashOn, tellFirstPicture } from "../shell";
 import { Logo } from "./Brand";
 
 /** As large as on the start screen (ic_splash.xml), so the change from one to the other can't be seen. */
 const SIZE = 124;
 const FLY_MS = 480, FADE_MS = 240;
 /** The start screen has gone by then, even on a slow phone. */
-const LATEST_GONE_MS = 2500;
+const LATEST_GONE_MS = 3500;
 /** Whatever goes wrong, the page is uncovered after this. */
-const LATEST_MS = 6000;
+const LATEST_MS = 7000;
 const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 /** The page is painted. A covered page may get no frames at all: then a short wait has to do. */
 const painted = () => Promise.race([new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok()))), wait(120)]);
@@ -37,6 +37,7 @@ export function Launch({ drawn }: { drawn: boolean }) {
   useEffect(() => {
     if (stage !== "cover" || !drawn) return;
     let on = true;
+    tellFirstPicture();
     void painted().then(() => Promise.race([pageDrawn(), wait(LATEST_GONE_MS)])).then(() => {
       if (on) setStage(matchMedia("(prefers-reduced-motion: reduce)").matches ? "done" : "fly");
     });

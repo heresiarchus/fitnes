@@ -29,6 +29,7 @@ if [ -f /tmp/new.apk ]; then
 from PIL import Image
 for n in ('u1','u2'): Image.open('/tmp/%s.png'%n).convert('RGB').resize((540,1200)).save('/tmp/out/%s.jpg'%n,quality=72)"
 fi
+echo "=== start times"; adb logcat -d | grep FitnesStart | cut -c7-100
 echo "=== crashes"
 adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime|ANR in $P|Widget.*(rror|xception)" | head -40
 echo "=== pictures"

@@ -66,6 +66,9 @@ App for fitness tracking and reports — an offline-first PWA, Ukrainian/English
 - **Нагадування** (`ReminderPlugin`) — на весь екран або банером; час може бути своїм для днів тижня й чергувань.
 - **Швидкі дії** з іконки (`res/xml/shortcuts.xml`), збереження файлів і друк через вікна телефона.
 
+Перед новим APK варто запустити Actions → **Android check**: він ставить застосунок в емулятори Android 14 і 16
+й проходить його як людина (`.github/android-check/`).
+
 ## Розробка
 
 ```bash

@@ -1,5 +1,6 @@
 name: Android check
 
+# By hand (Actions → Android check → Run workflow), before an APK with changes inside: about 12 minutes.
 on:
   push:
     branches: ["claude/**"]

@@ -5,6 +5,7 @@ import type { Palette, Theme } from "./lib/types";
 interface ShellPlugin {
   start(): Promise<{ splash: boolean }>;
   ready(): Promise<void>;
+  seen(): Promise<void>;
   look(o: { theme: Theme; palette: Palette }): Promise<void>;
   bars(): Promise<void>;
   saveFile(o: { name: string; mime: string; data: string }): Promise<{ saved: boolean }>;
@@ -19,6 +20,17 @@ export const hasShell = () => Capacitor.isNativePlatform() && Capacitor.isPlugin
 export const splashOn = () => Shell.start().then((r) => r.splash, () => false);
 /** The page is drawn; resolves when the start screen has gone. */
 export const pageDrawn = () => Shell.ready().catch(() => {});
+/** The page's first picture is on the screen: under a start screen that happens only after pageDrawn. */
+export function tellFirstPicture() {
+  try {
+    const eye = new PerformanceObserver((list) => {
+      if (!list.getEntriesByName("first-contentful-paint").length) return;
+      eye.disconnect();
+      void Shell.seen().catch(() => {});
+    });
+    eye.observe({ type: "paint", buffered: true });
+  } catch { /* the phone waits a little by itself */ }
+}
 /** The next start opens in these colours. */
 export const shellLook = (theme: Theme, palette: Palette) => { if (hasShell()) void Shell.look({ theme, palette }).catch(() => {}); };
 /** After Capacitor has set the bars' icons: the app's own colour behind them. */

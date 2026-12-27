@@ -30,11 +30,14 @@ public class MainActivity extends BridgeActivity {
     /** Sometimes Android shows no start screen at all (the app opened by an alarm): then nobody says it has gone. */
     private static final int NO_SPLASH_MS = 700;
     /** The start screen doesn't wait longer than this for the page's first picture. */
-    private static final int FIRST_PICTURE_MS = 1500;
+    private static final int FIRST_PICTURE_MS = 2500;
+    /** From "ready to be drawn" to the page's own word that it is; not every web view gives it. */
+    private static final int SEEN_MS = 300;
 
     /** The page has drawn itself (ShellPlugin.ready). */
     private volatile boolean drawn = false;
-    private boolean splash = true, leaving = false;
+    private boolean splash = true, leaving = false, seen = false;
+    private Runnable fade = () -> { };
     private final List<Runnable> afterSplash = new ArrayList<>();
 
     @Override
@@ -59,29 +62,30 @@ public class MainActivity extends BridgeActivity {
 
     /**
      * The page couldn't draw while the start screen was up, and its first picture takes a moment
-     * more. So the start screen stays on top until that picture is there, with the page's own mark
-     * exactly under the one here; otherwise the mark blinks and jumps.
+     * more. So the start screen stays on top until that picture is there (Android says when it is
+     * ready, the page when it is on the screen); otherwise the mark blinks.
      */
     private void leave(SplashScreenViewProvider screen) {
         leaving = true;
+        android.util.Log.i("FitnesStart", "leave, seen=" + seen);
         View over = screen.getView();
-        boolean[] once = { false };
-        Runnable fade = () -> {
-            if (once[0]) return;
-            once[0] = true;
+        fade = () -> {
+            fade = () -> { };
+            android.util.Log.i("FitnesStart", "fade");
             over.animate().alpha(0).setDuration(FADE_MS).withEndAction(() -> { screen.remove(); gone(); }).start();
         };
-        over.postDelayed(fade, FIRST_PICTURE_MS);
+        over.postDelayed(() -> fade.run(), FIRST_PICTURE_MS);
         WebView page = getBridge().getWebView();
-        int[] a = new int[2], b = new int[2];
-        over.getLocationInWindow(a);
-        page.getLocationInWindow(b);
-        float down = (a[1] + over.getHeight() / 2f - b[1] - page.getHeight() / 2f) / getResources().getDisplayMetrics().density;
-        page.evaluateJavascript("document.documentElement.style.setProperty('--launch-y','" + Math.round(down) + "px')", (done) ->
-            page.postVisualStateCallback(0, new WebView.VisualStateCallback() {
-                // Ready to be drawn: two frames later it is on the screen.
-                @Override public void onComplete(long id) { page.postOnAnimation(() -> page.postOnAnimation(fade)); }
-            }));
+        page.postVisualStateCallback(0, new WebView.VisualStateCallback() {
+            @Override public void onComplete(long id) { android.util.Log.i("FitnesStart", "visual"); if (seen) fade.run(); else over.postDelayed(() -> fade.run(), SEEN_MS); }
+        });
+    }
+
+    /** The page's first picture is on the screen (under the start screen). */
+    void pictureSeen() {
+        seen = true;
+        android.util.Log.i("FitnesStart", "seen");
+        fade.run();
     }
 
     /** The app's own background until the page is drawn, and behind the phone's bars where the page doesn't reach them. */
