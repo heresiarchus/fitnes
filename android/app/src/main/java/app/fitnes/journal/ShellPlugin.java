@@ -60,8 +60,15 @@ public class ShellPlugin extends Plugin {
         int style = id(getContext(), "Splash_" + palette + ("auto".equals(theme) ? "" : "_" + theme), "style");
         a.runOnUiThread(() -> {
             if (Build.VERSION.SDK_INT >= 31 && style != 0) a.getSplashScreen().setSplashScreenTheme(style);
-            getBridge().getWebView().setBackgroundColor(background(getContext()));
+            ((MainActivity) a).paint();
         });
+        call.resolve();
+    }
+
+    /** Capacitor has just set the bars' icons and with them the phone's own colour behind: puts the app's back. */
+    @PluginMethod
+    public void bars(PluginCall call) {
+        getActivity().runOnUiThread(() -> ((MainActivity) getActivity()).paint());
         call.resolve();
     }
 

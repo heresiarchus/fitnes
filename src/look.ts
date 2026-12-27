@@ -2,7 +2,7 @@ import { SystemBars, SystemBarsStyle } from "@capacitor/core";
 import type { DayPhase } from "./components/Brand";
 import type { Palette, Theme } from "./lib/types";
 import { isNative } from "./native";
-import { shellLook } from "./shell";
+import { shellBars, shellLook } from "./shell";
 
 const dark = () => window.matchMedia("(prefers-color-scheme: dark)").matches;
 
@@ -20,6 +20,7 @@ function paintBars() {
   if (color) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
   const lightIcons = dark || (!!hero && (sky === "evening" || sky === "night"));
   if (isNative) void SystemBars.setStyle({ style: lightIcons ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => { /* an older shell */ });
+  shellBars();
 }
 
 /** The home screen is open: its sky is behind the bar. Returns what gives the bar back. */

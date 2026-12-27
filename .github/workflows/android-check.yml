@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
+        with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: npm ci
       - run: npm run build
       # The checked app shows this very build, not the published site.
@@ -34,6 +34,13 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
           ls -l app/build/outputs/apk/*/*.apk app/build/outputs/apk/*/*/*.apk || true
+      # The published app and the one that will replace it.
+      - if: matrix.api == 36
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download --pattern fitnes.apk --output /tmp/old.apk
+          git checkout capacitor.config.ts && npx cap sync android >/dev/null
+          cd android && GITHUB_RUN_NUMBER=9999 ./gradlew :app:assembleRelease --no-daemon | tail -3 && cp app/build/outputs/apk/release/app-release.apk /tmp/new.apk && ls -l /tmp/*.apk
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm

@@ -37,4 +37,5 @@
     <color name="bg_indigo_light">#F0F0F5</color>
     <color name="bg_indigo_dark">#0B0B0F</color>
     <color name="bg_indigo">@color/bg_indigo_light</color>
+    <bool name="light_bars">true</bool>
 </resources>

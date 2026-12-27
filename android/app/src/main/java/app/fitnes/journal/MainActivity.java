@@ -1,13 +1,16 @@
 package app.fitnes.journal;
 
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.webkit.WebView;
 
 import androidx.core.splashscreen.SplashScreen;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.WebViewListener;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,8 +18,12 @@ import java.util.List;
 public class MainActivity extends BridgeActivity {
     /** Set on intents from an evening reminder: show the app over the lock screen and wake the screen. */
     static final String EXTRA_DUE = "fitnes.due";
-    /** The start screen waits for the page this long at most: without a network there may be no page. */
-    private static final long WAIT_MS = 3000;
+    /**
+     * The start screen waits for the page to draw itself: this long at most, and once the page has
+     * loaded, only a little more (an older saved page never says that it is drawn).
+     */
+    private static final long WAIT_MS = 8000;
+    private static final int LOADED_MS = 2000;
     private static final int FADE_MS = 140;
     /** Sometimes Android shows no start screen at all (the app opened by an alarm): then nobody says it has gone. */
     private static final int NO_SPLASH_MS = 700;
@@ -39,9 +46,27 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WidgetPlugin.class);
         registerPlugin(ReminderPlugin.class);
         super.onCreate(savedInstanceState);
-        // The page's own colour until it is drawn, instead of white.
-        if (getBridge() != null && getBridge().getWebView() != null) getBridge().getWebView().setBackgroundColor(ShellPlugin.background(this));
+        getBridge().addWebViewListener(new WebViewListener() {
+            @Override public void onPageLoaded(WebView page) { page.postDelayed(() -> drawn = true, LOADED_MS); }
+            // No network and no saved page: what the browser says about it must not stay hidden.
+            @Override public void onReceivedError(WebView page) { drawn = true; }
+        });
+        // After Capacitor's own start, which paints the bars in the phone's theme.
+        getWindow().getDecorView().post(this::paint);
         StepsJob.ensure(this);
+    }
+
+    /** The app's own background until the page is drawn, and behind the phone's bars where the page doesn't reach them. */
+    void paint() {
+        int color = ShellPlugin.background(this);
+        getWindow().getDecorView().setBackgroundColor(color);
+        getBridge().getWebView().setBackgroundColor(color);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration to) {
+        super.onConfigurationChanged(to);
+        paint();
     }
 
     /** The start screen is still over the page. */

@@ -26,7 +26,7 @@ const top = () => (/topResumedActivity=.*? u0 (\S+)/.exec(sh('dumpsys activity a
     await new Promise((r) => { tx.oncomplete = r; }); localStorage.setItem('fitnes.yesterdayAsked', '2099-01-01');
   }, today);
   // Cold start: film the start screen and the mark's flight.
-  const film = async (name, cmd) => { sh(`am force-stop ${P}`); await wait(1200); const rec = require('child_process').spawn('adb', ['shell', 'screenrecord --time-limit 7 --bit-rate 6000000 /sdcard/s.mp4']); await wait(1200); console.log(sh(cmd).replace(/\s+/g, ' ')); await new Promise((r) => rec.on('close', r)); await wait(800); execSync(`adb pull /sdcard/s.mp4 /tmp/s.mp4`); try { execSync(`ffmpeg -loglevel error -y -i /tmp/s.mp4 -vf "fps=20,scale=216:-1,tile=10x4" -frames:v 3 ${out}${name}-%d.jpg`); } catch (e) { console.log('ffmpeg', String(e).slice(0, 200)); } };
+  const film = async (name, cmd) => { sh(`am force-stop ${P}`); await wait(1200); const rec = require('child_process').spawn('adb', ['shell', 'screenrecord --time-limit 14 --bit-rate 6000000 /sdcard/s.mp4']); await wait(1200); console.log(sh(cmd).replace(/\s+/g, ' ')); await new Promise((r) => rec.on('close', r)); await wait(800); execSync(`adb pull /sdcard/s.mp4 /tmp/s.mp4`); try { execSync(`ffmpeg -loglevel error -y -i /tmp/s.mp4 -vf "fps=15,mpdecimate=hi=1200:lo=400:frac=0.02,scale=216:-1,tile=10x4" -fps_mode vfr -frames:v 3 ${out}${name}-%d.jpg`); } catch (e) { console.log('ffmpeg', String(e).slice(0, 200)); } };
   await film('02-start', `am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${P}/.MainActivity`);
   shot('03-home'); pg = await page();
   ok('nothing left over the page', await pg.evaluate(() => !document.querySelector('.launch') && !document.documentElement.classList.contains('launching')));
@@ -46,21 +46,24 @@ const top = () => (/topResumedActivity=.*? u0 (\S+)/.exec(sh('dumpsys activity a
   for (const p of ['READ_STEPS', 'WRITE_STEPS']) console.log(p, sh(`pm grant ${P} android.permission.health.${p}`) || 'granted');
   console.log('perm known', sh('pm list permissions -g -f android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND | head -3; pm list permissions | grep BACKGROUND | grep -i health'));
   sh(`am start -n ${P}/.MainActivity`); await wait(3000); pg = await page(); shot('08-back');
-  const w = await pg.evaluate(async () => { const e = new Date(), s = new Date(e - 9 * 60000); try { return JSON.stringify(await window.Capacitor.nativePromise('Health', 'saveSample', { dataType: 'steps', value: 5555, startDate: s.toISOString(), endDate: e.toISOString() })); } catch (x) { return 'ERR ' + x.message; } }); console.log('write steps', w);
-  // The real question of the phone about reading in the background
-  const asked = pg.evaluate(() => { window.Capacitor.nativePromise('FitnesWidget', 'background', { on: true }).then((r) => { window.bgr = r; }, (e) => { window.bgr = 'ERR ' + e.message; }); }); await asked; await wait(3500); shot('09-bg-ask');
-  if (!(await pg.evaluate(() => !!window.bgr).catch(() => false))) { console.log('dialog', tapText(/^(Allow|Дозволити)$/)); await wait(2500); }
-  let bgr = await pg.evaluate(() => window.bgr).catch((e) => String(e)); console.log('answer', JSON.stringify(bgr));
-  if (!bgr?.background?.on) { console.log('grant', sh(`pm grant ${P} android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND`)); sh('input keyevent BACK'); await wait(500); sh(`am start -n ${P}/.MainActivity`); await wait(2500); pg = await page(); bgr = await pg.evaluate(() => window.Capacitor.nativePromise('FitnesWidget', 'background', { on: true })); console.log('after grant', JSON.stringify(bgr)); }
-  ok('background on', !!bgr?.background?.on);
-  await pg.evaluate(() => { location.hash = '#/settings/widget'; }); await wait(800); await pg.evaluate(() => scrollTo(0, 9999)); await wait(400); shot('10-bg');
-  sh('input keyevent HOME'); await wait(6000); console.log('job', sh(`cmd jobscheduler run -f ${P} 61`)); await wait(5000);
+  // As a person does it: the switch in the settings, then Android's own windows.
+  const state = () => pg.evaluate(() => window.Capacitor.nativePromise('FitnesWidget', 'info', {})).then((r) => r.background);
+  const supported = (await state()).supported;
+  if (!supported) { ok('unsupported: said so', await pg.evaluate(() => !document.querySelector('.seg') && /Android 14/.test(document.querySelector('main').innerText))); return; }
+  const seen = () => pg.evaluate(() => { const s = [...document.querySelectorAll('.seg [role=radio]')].map((x) => x.getAttribute('aria-checked')).join(); document.querySelector('.seg')?.scrollIntoView({ block: 'center' }); return s; });
+  await pg.evaluate(() => document.querySelector('.seg [role=radio]').click()); await wait(3500); shot('09-bg-ask');
+  console.log('window', tapText(/^Get started$/)); await wait(3000); shot('09-bg-ask2'); console.log('window', tapText(/^(Allow|Allow all|Дозволити)$/)); await wait(3500); shot('09-bg-ask3');
+  if (top()?.startsWith(P)) console.log('back in the app'); else { sh('input keyevent BACK'); await wait(1500); }
+  if (!(await state()).on) { console.log('not through the window; grant', sh(`pm grant ${P} android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND`)); sh(`am start -n ${P}/.MainActivity`); await wait(3000); pg = await page(); await pg.evaluate(() => document.querySelector('.seg [role=radio]')?.click()); await wait(2500); }
+  ok('background on', (await state()).on, JSON.stringify(await state())); ok('the switch shows it', await seen() === 'true,false', await seen()); await wait(500); shot('10-bg');
+  const w = await pg.evaluate(async () => { const e = new Date(), s = new Date(e - 9 * 60000), H = (m, a) => window.Capacitor.nativePromise('Health', m, a); try { await H('saveSample', { dataType: 'steps', value: 5555, startDate: s.toISOString(), endDate: e.toISOString() }); return JSON.stringify(await H('readSamples', { dataType: 'steps', startDate: new Date(e - 36e5).toISOString(), endDate: new Date().toISOString(), limit: 5 })); } catch (x) { return 'ERR ' + x.message; } }); console.log('steps written', w);
+  sh('input keyevent HOME'); await wait(6000); console.log('job', sh(`cmd jobscheduler run -f ${P} 61`)); await wait(9000); console.log(sh('logcat -d | grep -E "Fitnes *:|HealthConnect" | tail -12'));
   console.log('steps prefs', sh(`run-as ${P} cat shared_prefs/fitnes_steps.xml`).replace(/\s+/g, ' ')); ok('read without the app', /5555|5[\s ,]?555/.test(sh(`run-as ${P} cat shared_prefs/fitnes_steps.xml`)));
   shot('11-after-job'); console.log(sh(`dumpsys jobscheduler ${P} | grep -E "JOB #|Periodic|PERSISTED|PERIODIC" | head -8`)); console.log(sh(`dumpsys alarm | grep -A3 WIDGET_TICK | head -8`));
   });
   await part('quick actions', async () => {
   console.log('shortcuts', sh(`cmd shortcut get-shortcuts --flags 2 ${P}`).split('\n').filter((l) => /id=|shortLabel/.test(l)).join(' ').slice(0, 600));
-  for (const id of ['weight', 'diary', 'evening']) { sh(`am start -W -a android.intent.action.VIEW -d app.fitnes.journal://${id} -n ${P}/.MainActivity`); await wait(2500); pg = await page(); shot('12-' + id); console.log(id, await pg.evaluate(() => location.hash + ' y=' + scrollY + ' ' + (document.activeElement?.tagName))); }
+  for (const id of ['weight', 'diary', 'evening']) { sh(`am start -W -a android.intent.action.VIEW -d app.fitnes.journal://${id} -n ${P}/.MainActivity`); await wait(4500); pg = await page(); shot('12-' + id); console.log(id, await pg.evaluate(() => location.hash + ' y=' + scrollY + ' ' + (document.activeElement?.tagName))); }
   await film('13-cold-evening', `am start -W -a android.intent.action.VIEW -d app.fitnes.journal://evening -n ${P}/.MainActivity`); pg = await page(); console.log('cold evening', await pg.evaluate(() => location.hash + ' y=' + scrollY)); shot('14-cold-evening');
   });
   await part('files', async () => {

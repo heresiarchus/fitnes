@@ -6,6 +6,7 @@ interface ShellPlugin {
   start(): Promise<{ splash: boolean }>;
   ready(): Promise<void>;
   look(o: { theme: Theme; palette: Palette }): Promise<void>;
+  bars(): Promise<void>;
   saveFile(o: { name: string; mime: string; data: string }): Promise<{ saved: boolean }>;
   print(o: { name: string }): Promise<void>;
 }
@@ -20,6 +21,8 @@ export const splashOn = () => Shell.start().then((r) => r.splash, () => false);
 export const pageDrawn = () => Shell.ready().catch(() => {});
 /** The next start opens in these colours. */
 export const shellLook = (theme: Theme, palette: Palette) => { if (hasShell()) void Shell.look({ theme, palette }).catch(() => {}); };
+/** After Capacitor has set the bars' icons: the app's own colour behind them. */
+export const shellBars = () => { if (hasShell()) void Shell.bars().catch(() => {}); };
 export const shellPrint = (name: string) => Shell.print({ name });
 
 /** The phone's "save as" window; false when it was closed without saving. */

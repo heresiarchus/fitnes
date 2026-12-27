@@ -10,6 +10,7 @@ import android.health.connect.ReadRecordsResponse;
 import android.health.connect.TimeInstantRangeFilter;
 import android.health.connect.datatypes.StepsRecord;
 import android.os.OutcomeReceiver;
+import android.util.Log;
 
 import androidx.annotation.RequiresApi;
 
@@ -57,11 +58,16 @@ final class HealthSteps {
                     }
                     if (r.getNextPageToken() != -1 && ++pages < MAX_PAGES) page(r.getNextPageToken()); else count();
                 }
-                @Override public void onError(HealthConnectException e) { done.accept(null); }
+                @Override public void onError(HealthConnectException e) { failed(e); }
             });
         } catch (RuntimeException e) {
-            done.accept(null);
+            failed(e);
         }
+    }
+
+    private void failed(Exception e) {
+        Log.w("Fitnes", "steps not read", e);
+        done.accept(null);
     }
 
     private void count() {
@@ -78,7 +84,7 @@ final class HealthSteps {
                     Long n = r.get(StepsRecord.STEPS_COUNT_TOTAL);
                     done.accept(n == null ? null : new StepCount.Day(n.intValue(), any.activeMin));
                 }
-                @Override public void onError(HealthConnectException e) { done.accept(null); }
+                @Override public void onError(HealthConnectException e) { failed(e); }
             });
     }
 }

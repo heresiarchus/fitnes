@@ -14,6 +14,21 @@ for f in $(adb shell run-as $P ls files/widgets 2>/dev/null | tr -d '\r'); do ad
 ls /tmp/out/widgets | wc -l
 echo "=== use"
 NODE_PATH=/tmp/pw/node_modules timeout 600 node .github/android-check/use.cjs
+if [ -f /tmp/new.apk ]; then
+  echo "=== the new app over the published one"
+  adb uninstall $P.test; adb uninstall $P; adb install /tmp/old.apk
+  adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+  adb shell am start -W -n $P/.MainActivity | grep -E "Status|Total"; sleep 12
+  adb shell dumpsys package $P | grep -E "versionName|firstInstall|lastUpdate|DEBUGGABLE"
+  adb exec-out screencap -p > /tmp/u1.png
+  adb install -r /tmp/new.apk
+  adb shell am start -W -n $P/.MainActivity | grep -E "Status|Total"; sleep 12
+  adb shell dumpsys package $P | grep -E "versionName|firstInstall|lastUpdate|DEBUGGABLE"
+  adb exec-out screencap -p > /tmp/u2.png
+  python3 -c "
+from PIL import Image
+for n in ('u1','u2'): Image.open('/tmp/%s.png'%n).convert('RGB').resize((540,1200)).save('/tmp/out/%s.jpg'%n,quality=72)"
+fi
 echo "=== crashes"
 adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime|ANR in $P|Widget.*(rror|xception)" | head -40
 echo "=== pictures"

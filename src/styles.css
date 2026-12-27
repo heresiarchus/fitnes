@@ -827,7 +827,7 @@ html.pulls { overscroll-behavior-y: none; }
 
 /* Report rows: the measure, its line over eight periods, the number, the change */
 .srows { margin-top: 4px; display: grid; grid-template-columns: minmax(0, 1fr) 72px auto auto; column-gap: 10px; }
-.srow { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; row-gap: 1px; padding: 10px 0; border-top: 1px solid var(--line); }
+.srow { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 72px auto auto; grid-template-columns: subgrid; align-items: center; gap: 1px 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .srow:first-child { border-top: 0; padding-top: 0; }
 .srow > span { font-weight: 650; line-height: 1.25; }
 .srow > b { font-size: var(--fs-5); font-weight: 800; text-align: right; }

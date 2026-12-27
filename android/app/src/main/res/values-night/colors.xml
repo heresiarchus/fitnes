@@ -13,4 +13,5 @@
     <color name="bg_coral">@color/bg_coral_dark</color>
     <color name="bg_olive">@color/bg_olive_dark</color>
     <color name="bg_indigo">@color/bg_indigo_dark</color>
+    <bool name="light_bars">false</bool>
 </resources>
