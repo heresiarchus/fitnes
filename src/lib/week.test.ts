@@ -19,10 +19,10 @@ describe("home tiles", () => {
   });
   it("shows what has a goal or data, and calories only as a goal", () => {
     const ids = (d: DaysMap, s: Settings) => weekTiles(d, s, T).map((x) => x.id);
-    expect(ids({}, S(goals))).toEqual(["steps", "weight", "feel"]);
-    expect(ids(map([{ date: at(-1), sleepMin: 400, activeKcal: 300 }]), S(goals))).toEqual(["steps", "sleepH", "weight", "feel"]);
-    expect(ids({}, S([{ metric: "activeKcal", target: 500, on: true }]))).toEqual(["steps", "weight", "activeKcal", "feel"]);
-    expect(ids({}, S(goals, { hideWeight: true }))).toEqual(["steps", "feel"]);
+    expect(ids({}, S(goals))).toEqual(["steps", "weight"]);
+    expect(ids(map([{ date: at(-1), sleepMin: 400, activeKcal: 300 }]), S(goals))).toEqual(["steps", "sleepH", "weight"]);
+    expect(ids({}, S([{ metric: "activeKcal", target: 500, on: true }]))).toEqual(["steps", "weight", "activeKcal"]);
+    expect(ids({}, S(goals, { hideWeight: true }))).toEqual(["steps"]);
   });
   it("keeps the latest weight when today has none", () => {
     const t = weekTiles(map([{ date: at(-2), weight: 133.3 }]), S(goals), T).find((x) => x.id === "weight")!;

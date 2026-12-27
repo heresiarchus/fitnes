@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Head } from "../components/Head";
 import { PeriodNav } from "../components/PeriodNav";
 import { Stepper } from "../components/Stepper";
+import { YearGrid } from "../components/YearGrid";
 import { useToday } from "../clock";
 import { saveDay } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
@@ -16,12 +17,14 @@ import { History } from "./History";
 
 type Mode = "activity" | "bp" | "weight";
 const MODES: Mode[] = ["activity", "bp", "weight"];
+type View = "calendar" | "list" | "year";
+const VIEWS: View[] = ["calendar", "list", "year"];
 
 export function CalendarPage({ days, settings }: { days: DaysMap; settings: Settings }) {
   const { t, lang } = useI18n();
   const today = useToday();
   const [params] = useSearchParams();
-  const [view, setView] = useState<"calendar" | "list">(params.get("view") === "list" ? "list" : "calendar");
+  const [view, setView] = useState<View>(VIEWS.find((v) => v === params.get("view")) ?? "calendar");
   const [mode, setMode] = useState<Mode>("activity");
   // Opened from a chart: ?month=YYYY-MM shows that month.
   const startOffset = (() => {
@@ -79,13 +82,13 @@ export function CalendarPage({ days, settings }: { days: DaysMap; settings: Sett
       <header className="page-head">
         <h1>{t("cal.title")}</h1>
         <div className="seg full" role="tablist">
-          {(["calendar", "list"] as const).map((v) => (
+          {VIEWS.map((v) => (
             <button key={v} type="button" role="tab" aria-selected={view === v} className={view === v ? "on" : ""} onClick={() => setView(v)}>{t(`cal.view.${v}` as MessageKey)}</button>
           ))}
         </div>
       </header>
 
-      {view === "list" ? <History days={days} /> : (
+      {view === "list" ? <History days={days} /> : view === "year" ? <YearGrid days={days} /> : (
         <>
           <section className="block">
             <PeriodNav label={monthName(dates[0], lang)} offset={offset} onChange={changeMonth}

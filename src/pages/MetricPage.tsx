@@ -16,6 +16,7 @@ import type { Period, Span } from "../lib/periods";
 import { period } from "../lib/periods";
 import { bpSummary } from "../lib/stats";
 import type { DayEntry, DaysMap, Settings } from "../lib/types";
+import { startWeight } from "../lib/weightPath";
 
 export type PageId = "steps" | "active" | "weight" | "sleep" | "pulse" | "bp" | "feel";
 export const PAGE_IDS: PageId[] = ["steps", "active", "weight", "sleep", "pulse", "bp", "feel"];
@@ -225,7 +226,7 @@ export function MetricView({ days, settings, pid, p, st, onChange, view, setView
       const w = weightView(allW);
       const z = w.kgWeek28 == null ? null : w.kgWeek28 > 0.05 ? "gain" : w.kgWeek28 > -0.5 ? "slow" : w.kgWeek28 >= -1 ? "good" : "fast";
       if (w.kgWeek14 != null || w.kgWeek28 != null) out.push({ label: t("an.t.pace"), value: `${fmt(w.kgWeek28 ?? w.kgWeek14, lang, 2)} ${t("an.u.kgWeek")}`, sub: z ? t(`an.zone.${z}` as MessageKey) : undefined, tone: z === "good" ? "good" : z === "gain" ? "bad" : undefined });
-      const trend = present(w.trend), cur = trend.at(-1), start = present(allW)[0], max = Math.max(...present(allW));
+      const trend = present(w.trend), cur = trend.at(-1), start = startWeight(settings, days), max = Math.max(...present(allW));
       if (cur != null && start != null) {
         const lostPct = ((start - cur) / start) * 100;
         const reached = [3, 5, 10].filter((m) => lostPct >= m);
@@ -340,14 +341,6 @@ export function MetricView({ days, settings, pid, p, st, onChange, view, setView
 
       {tiles.length > 0 && <section className="mtiles">{tiles.map((x) => <Tile key={x.label} {...x} />)}</section>}
 
-      {pid === "weight" && (
-        <section className="block">
-          <label className="field"><span>{t("an.t.goalWeight")}</span>
-            <input type="number" inputMode="decimal" step="0.5" min="40" max="300" defaultValue={settings.weightGoal ?? ""} placeholder={t("an.t.goalWeightPh")}
-              onBlur={(e) => { const x = parseFloat(e.target.value.replace(",", ".")); void updateSettings({ weightGoal: Number.isFinite(x) ? x : null }); }} />
-          </label>
-        </section>
-      )}
       {pid === "active" && (
         <section className="block">
           <span className="sub-h">{t("an.t.weekGoal")}</span>

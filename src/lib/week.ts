@@ -2,7 +2,7 @@ import { addDays, iso, parseIso } from "./date";
 import { activeMinutes, goalValue } from "./goals";
 import type { DayEntry, DaysMap, GoalMetric, Settings } from "./types";
 
-export type TileId = "steps" | "sleepH" | "weight" | "activeMin" | "activeKcal" | "distanceKm" | "feel";
+export type TileId = "steps" | "sleepH" | "weight" | "activeMin" | "activeKcal" | "distanceKm";
 export interface Tile {
   id: TileId;
   /** Today and the six days before it, oldest first. */
@@ -24,11 +24,10 @@ const VALUE: Record<TileId, (d: DayEntry | undefined) => number | null> = {
   activeMin: (d) => activeMinutes(d),
   activeKcal: (d) => d?.activeKcal ?? null,
   distanceKm: (d) => d?.distanceKm ?? null,
-  feel: (d) => d?.feel ?? null,
 };
-const ORDER: TileId[] = ["steps", "sleepH", "weight", "activeMin", "activeKcal", "distanceKm", "feel"];
+const ORDER: TileId[] = ["steps", "sleepH", "weight", "activeMin", "activeKcal", "distanceKm"];
 /** Shown even before there is anything to draw: these two are typed in by hand. */
-const ALWAYS: TileId[] = ["steps", "weight", "feel"];
+const ALWAYS: TileId[] = ["steps", "weight"];
 
 /**
  * The home tiles. A measure with a goal is always there; one without a goal needs some data in

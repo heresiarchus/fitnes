@@ -4,6 +4,7 @@ import { WeeklySummary } from "../components/WeeklySummary";
 import { DoctorReport } from "../components/DoctorReport";
 import { Head } from "../components/Head";
 import { HistoryCharts } from "../components/HistoryCharts";
+import { MonthBloom } from "../components/MonthBloom";
 import { PeriodNav } from "../components/PeriodNav";
 import { SparkRows } from "../components/SparkRows";
 import { MetricChart } from "../components/MetricChart";
@@ -88,6 +89,8 @@ export function Reports({ days, settings }: { days: DaysMap; settings: Settings 
           prevLabel={t("common.prev")} nextLabel={t("common.next")} nowLabel={t("common.current")} />
         <SparkRows days={days} settings={settings} kind={kind} offset={offset} />
       </section>
+
+      {kind === "month" && <MonthBloom days={days} dates={dates} />}
 
       <section className="block">
         <Head title={t("chart.weightPeriod")} help={t("chart.weightLegend")} />

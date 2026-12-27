@@ -122,8 +122,10 @@ export interface Settings {
   hideWeight: boolean;
   /** Daily reminders (shown by the Android app). */
   reminders: Reminders;
-  /** Target weight for the forecast on the weight screen. */
+  /** Target weight for the forecast and the path on the weight screen. */
   weightGoal?: number | null;
+  /** Where the path to it began; unset means the first recorded weight. */
+  weightStart?: number | null;
   /** Height for BMI and stride length; asked once, then it travels with the account. */
   heightCm?: number | null;
   /** The one-time height question was answered or put off. */
@@ -247,6 +249,8 @@ export interface HabitMark {
   status: HabitStatus;
   /** The answer itself for habits with a measure (number, scale point or chosen option). */
   value?: number | string;
+  /** When it was marked (HH:MM), if that was on the day itself. */
+  at?: string;
   detail?: string;
   reasonIfNo?: string;
   extra?: Record<string, string>;

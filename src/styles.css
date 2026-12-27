@@ -158,7 +158,7 @@ fieldset.need { outline: 3px solid var(--bad); outline-offset: 8px; border-radiu
 /* Segmented control */
 .seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; background: var(--field); border-radius: var(--r-m); max-width: 100%; }
 .seg.full { display: grid; width: 100%; }
-.seg button { min-height: 42px; padding: 0 4px; font-size: var(--fs-3); line-height: 1.15; border-radius: var(--r-s); background: transparent; color: var(--muted); font-weight: 650; transition: background-color 0.25s var(--ease), color 0.25s, box-shadow 0.25s, transform 0.15s; }
+.seg button { min-height: 44px; padding: 0 4px; font-size: var(--fs-3); line-height: 1.15; border-radius: var(--r-s); background: transparent; color: var(--muted); font-weight: 650; transition: background-color 0.25s var(--ease), color 0.25s, box-shadow 0.25s, transform 0.15s; }
 .seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 2px 8px -2px rgb(0 0 0 / 0.2); }
 :root[data-theme="dark"] .seg button.on { background: var(--accent); color: var(--on-accent); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .seg button.on { background: var(--accent); color: var(--on-accent); } }
@@ -265,6 +265,12 @@ details:not(.ex-card)[open] > summary { margin-bottom: 12px; }
 .habit { display: grid; gap: 8px; min-width: 0; }
 fieldset > .habit + .habit { border-top: 2px solid var(--field); padding-top: 12px; }
 .habit-title { font-size: var(--fs-4); font-weight: 650; color: var(--ink); }
+/* Its place is always kept, so a tap doesn't move the row. */
+.tick { width: 1.15em; height: 1.15em; margin-left: 6px; vertical-align: -0.2em; visibility: hidden; }
+.tick.on { visibility: visible; }
+.tick path { fill: none; stroke: var(--good); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
+.tick.draw.on path { animation: tick 0.45s var(--ease) both; }
+@keyframes tick { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .habit .seg { grid-auto-flow: row; grid-template-columns: 1.2fr 1.1fr 1.45fr 0.6fr; }
 .habit .seg button { font-size: var(--fs-2); padding: 0 2px; }
 .habit-edit { display: grid; gap: 10px; padding: 0 12px 12px; }
@@ -628,9 +634,14 @@ main > .hero { animation-name: fade; }
 .hero-h { display: flex; align-items: center; gap: 10px; }
 .hero-h > div { flex: 1; min-width: 0; display: grid; }
 .hero-h h1 { font-size: var(--fs-5); }
-.hero-h span { font-size: var(--fs-2); font-weight: 600; }
-.hero-h span::first-letter { text-transform: uppercase; }
-.hero-h .logo { flex: none; border-radius: var(--r-s); box-shadow: 0 0 0 2px rgb(255 255 255 / 0.55); }
+.hero-h div > span { font-size: var(--fs-2); font-weight: 600; }
+.hero-h div > span::first-letter { text-transform: uppercase; }
+.hero-mark { position: relative; flex: none; display: grid; transform-origin: 100% 0; transition: transform 0.35s var(--spring); }
+.hero-mark.pull { transition: none; }
+.hero-mark.pull .logo-ring { transition: none; }
+.hero-h .logo { border-radius: var(--r-s); box-shadow: 0 0 0 2px rgb(255 255 255 / 0.55); }
+/* Pulling the home screen refreshes the data; the browser's own pull would only get in the way. */
+html.pulls { overscroll-behavior-y: none; }
 .logo-ring { transition: stroke-dasharray 0.8s var(--ease); }
 .hero-n { display: grid; justify-self: start; align-self: flex-start; margin-top: 10px; max-width: 100%; color: inherit; text-decoration: none; }
 .hero-n b { font-size: var(--fs-8); font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
@@ -659,13 +670,12 @@ main > .hero { animation-name: fade; }
   display: grid; gap: 2px; align-content: start; min-width: 0; padding: 12px 14px; color: var(--ink); text-decoration: none;
   border: 1px solid var(--card-line); border-radius: var(--r-l); box-shadow: var(--shadow);
   background: radial-gradient(130% 80% at 0% 0%, color-mix(in srgb, var(--c1) 16%, transparent), transparent 62%), var(--card);
-  transition: transform 0.15s var(--ease);
+  transition: transform 0.15s var(--ease); position: relative;
 }
 .tile:active { transform: scale(0.98); }
 .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .tile > span { font-size: var(--fs-2); font-weight: 650; color: var(--muted); }
 .tile b { font-size: var(--fs-6); font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; white-space: nowrap; }
-.tile b.word { font-size: var(--fs-5); line-height: 1.68; }
 .tile b i { font-style: normal; font-size: var(--fs-2); font-weight: 650; letter-spacing: 0; color: var(--muted); }
 .tile small { font-size: var(--fs-2); color: var(--muted); min-height: 1.45em; }
 .tile.done small { color: var(--good); font-weight: 650; }
@@ -680,6 +690,116 @@ main > .hero { animation-name: fade; }
 .tile-w .none { stroke: var(--line); stroke-width: 2; stroke-linecap: round; }
 :root[data-theme="dark"] .tile-w rect:not(.no), :root[data-theme="dark"] .tile-w circle { fill: var(--c1); }
 :root[data-theme="dark"] .tile-w polyline { stroke: var(--c1); }
+
+/* A reached goal: strokes flying out, once a day */
+.burst { position: absolute; left: 50%; top: 50%; width: 150px; height: 150px; translate: -50% -50%; pointer-events: none; overflow: visible; z-index: 2; }
+.burst-g line { stroke: var(--c2, #ffb800); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; animation: burst 0.9s var(--ease) 0.1s both; }
+.hero-mark .burst-g line { stroke: #ffce2e; }
+.hero-mark .burst { width: 120px; height: 120px; }
+@keyframes burst { 0% { stroke-dashoffset: 1; opacity: 1; } 45% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: -1; opacity: 0; } }
+
+/* The week as weather */
+.wx {
+  display: grid; gap: 4px; min-width: 0; padding: 8px 8px 10px; border: 1px solid var(--card-line); border-radius: var(--r-l); box-shadow: var(--shadow);
+  background: radial-gradient(90% 90% at 0% 0%, color-mix(in srgb, var(--c1) 16%, transparent), transparent 62%), var(--card);
+}
+.wx-h { display: flex; align-items: center; justify-content: space-between; padding: 0 6px; font-size: var(--fs-2); font-weight: 650; color: var(--muted); }
+.wx-h .link { min-height: 44px; display: inline-flex; align-items: center; }
+.wx-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.wx-row a { display: grid; justify-items: center; gap: 1px; min-width: 0; padding: 6px 0; border-radius: var(--r-m); color: var(--ink); text-decoration: none; }
+.wx-row a.on { background: var(--field); }
+.wx-row a:active { background: var(--field-2); }
+.wx-row small { font-size: var(--fs-1); font-weight: 650; color: var(--muted); }
+.wx-row svg { width: 36px; height: 36px; }
+.wx-row b { font-size: var(--fs-3); font-weight: 750; }
+.wx-sun { fill: #ffb800; }
+.wx-ray { fill: none; stroke: #ffb800; stroke-width: 3; stroke-linecap: round; }
+.wx-cloud { fill: #9db4c0; } .wx-cloud.dark { fill: #6b7f8c; }
+.wx-rain { fill: none; stroke: #3d93e8; stroke-width: 3; stroke-linecap: round; }
+.wx-bolt { fill: #ffb800; stroke: var(--surface-hi); stroke-width: 1.5; stroke-linejoin: round; paint-order: stroke; }
+.wx-none { fill: none; stroke: var(--muted); stroke-width: 2.5; stroke-dasharray: 3 5; stroke-linecap: round; opacity: 0.7; }
+
+/* The day on a 24-hour dial */
+.dial-card { --d-sleep: #4f46e5; --d-move: #16a34a; --d-mark: #ea580c; }
+:root[data-theme="dark"] .dial-card { --d-sleep: #7c85f5; --d-move: #22a35a; --d-mark: #e2702a; }
+.dial { display: block; width: 100%; max-width: 320px; margin: 0 auto; color: var(--ink); }
+.dial .ring { fill: none; stroke: var(--field); stroke-width: 24; }
+.dial .hour { stroke: var(--muted); stroke-width: 2; stroke-linecap: round; opacity: 0.45; }
+.dial .hour.big { opacity: 1; }
+.dial .num { font-size: 14px; font-weight: 650; fill: var(--muted); }
+.dial .arc { fill: none; stroke-width: 18; }
+.dial .arc.sleep { stroke: var(--d-sleep); } .dial .arc.move { stroke: var(--d-move); }
+.dial .dot { fill: var(--d-mark); stroke: var(--surface-hi); stroke-width: 3; }
+.dial .dot-n { font-size: 14px; font-weight: 800; fill: #fff; }
+.dial .hand { stroke: currentColor; stroke-width: 4; stroke-linecap: round; }
+.dial .mid { font-size: 40px; font-weight: 800; letter-spacing: -0.02em; fill: currentColor; }
+.dial .sub { font-size: 14px; fill: var(--muted); }
+.dial-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.dial-list li { display: grid; grid-template-columns: 100px 10px minmax(0, 1fr) auto; gap: 0 10px; align-items: center; min-height: 44px; padding: 3px 0; border-top: 1px solid var(--line); font-size: var(--fs-3); }
+.dial-list li:first-child { border-top: 0; }
+.dial-list time { font-weight: 650; white-space: nowrap; font-feature-settings: "tnum" 1; letter-spacing: -0.02em; }
+.dial-list span::first-letter { text-transform: uppercase; }
+.dial-list input { min-height: 44px; padding: 0 8px; font-size: var(--fs-3); font-weight: 650; }
+.dial-list i { width: 10px; height: 10px; border-radius: 50%; background: var(--d-mark); }
+.dial-list .sleep i { border-radius: 3px; background: var(--d-sleep); } .dial-list .move i { border-radius: 3px; background: var(--d-move); }
+.dial-list input::-webkit-calendar-picker-indicator { display: none; }
+.dial-list b { font-weight: 750; text-align: right; }
+/* A habit's name can be long: its answer goes under it. */
+.dial-list .two > :is(input, time, i) { grid-row: 1 / 3; }
+.dial-list .two > :is(span, b) { grid-column: 3 / -1; line-height: 1.3; }
+.dial-list .two > b { text-align: left; font-size: var(--fs-2); font-weight: 650; color: var(--muted); }
+
+/* The way to the goal weight */
+.wtrail-pic { height: 150px; margin: 0 -16px; }
+.wtrail-pic svg { display: block; }
+.wtrail .hill { fill: color-mix(in srgb, var(--c1) 20%, transparent); }
+.wtrail .ahead { fill: none; stroke: var(--muted); stroke-width: 3; stroke-dasharray: 1 8; stroke-linecap: round; }
+.wtrail .done { fill: none; stroke: var(--c2); stroke-width: 6; stroke-linecap: round; }
+.wtrail .mark circle { fill: var(--surface-hi); stroke: var(--muted); stroke-width: 2.5; }
+.wtrail .mark.done circle { fill: var(--c2); stroke: var(--c2); }
+.wtrail .mark.done { stroke: none; }
+.wtrail text { font-size: 13px; font-weight: 650; fill: var(--ink); }
+.wtrail .me { fill: var(--c2); stroke: var(--surface-hi); stroke-width: 3; }
+.wtrail .me-t { font-size: 18px; font-weight: 800; }
+.wtrail .pole { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+.wtrail .cloth { fill: #f4502f; opacity: 0.55; } .wtrail .cloth.up { opacity: 1; }
+.wtrail-ends { display: flex; justify-content: space-between; gap: 10px; font-size: var(--fs-2); color: var(--muted); }
+.wtrail-ends b { color: var(--ink); font-weight: 750; }
+.wtrail-won { margin: 0; padding: 10px 14px; border-radius: var(--r-m); background: var(--good-soft); color: var(--good); font-weight: 700; }
+
+/* Nights as strips */
+.ribbon .night { fill: var(--c2); }
+.ribbon .night.short { opacity: 0.45; }
+.ribbon .night.on { stroke: var(--ink); stroke-width: 2; }
+.ribbon .usual { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 5; opacity: 0.7; }
+:root[data-theme="dark"] .ribbon .night, :root[data-theme="dark"] .ribbon .lg-night { fill: #7c85f5; background: #7c85f5; }
+.ribbon .lg-night { width: 8px; height: 16px; border-radius: 4px; background: var(--c2); }
+.ribbon .lg-night.short { opacity: 0.45; }
+.ribbon .lg-usual { background: repeating-linear-gradient(90deg, var(--ink) 0 5px, transparent 5px 9px); height: 2px; }
+
+/* A year in cells: the darker, the more */
+.year-half { display: grid; justify-items: center; }
+.year-half svg { display: block; touch-action: manipulation; }
+.year-half text { font-size: 12px; fill: var(--muted); font-weight: 600; }
+.year { --y0: 24%; --y1: 42%; --y2: 60%; --y3: 80%; }
+.year .no { fill: transparent; stroke: var(--line); stroke-width: 1; }
+.year .l0 { --y: var(--y0); } .year .l1 { --y: var(--y1); } .year .l2 { --y: var(--y2); } .year .l3 { --y: var(--y3); } .year .l4 { --y: 100%; }
+.year [class^="l"] { fill: color-mix(in srgb, var(--c2) var(--y), var(--surface-hi)); background: color-mix(in srgb, var(--c2) var(--y), var(--surface-hi)); }
+:root[data-theme="dark"] .year [class^="l"] { fill: color-mix(in srgb, var(--c1) var(--y), var(--surface)); background: color-mix(in srgb, var(--c1) var(--y), var(--surface)); }
+.year .l-ok.l-ok, .year i.l-ok.l-ok { fill: #8ed3a8; background: #8ed3a8; } .year .l-elevated.l-elevated { fill: #f59e0b; background: #f59e0b; } .year .l-high.l-high { fill: #b91c1c; background: #b91c1c; }
+.year rect.on { stroke: var(--ink); stroke-width: 2; }
+.year-lg { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; font-size: var(--fs-2); color: var(--muted); }
+.year-lg span { display: inline-flex; align-items: center; gap: 6px; }
+.year-lg i { width: 13px; height: 13px; border-radius: 4px; }
+.year-day { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 8px; align-items: center; text-align: center; }
+.year-day button { min-height: 48px; padding: 0; font-size: var(--fs-5); }
+.year-day div { display: grid; }
+.year-day small { font-size: var(--fs-2); color: var(--muted); }
+.year-day b { font-size: var(--fs-5); font-weight: 800; } .year-day b.none { font-weight: 600; font-size: var(--fs-4); color: var(--muted); }
+
+/* A month as a flower */
+.bloom { display: block; width: 100%; max-width: 320px; margin: 0 auto; color: var(--ink); }
+.bloom-card .lg-dot { width: 11px; height: 11px; border-radius: 50%; }
 
 /* Report rows: the measure, its line over eight periods, the number, the change */
 .srows { margin-top: 4px; display: grid; grid-template-columns: minmax(0, 1fr) 72px auto auto; column-gap: 10px; }
@@ -778,6 +898,12 @@ main > :nth-child(5) { animation-delay: 0.16s; }
 main > :nth-child(6) { animation-delay: 0.2s; }
 main > :nth-child(7) { animation-delay: 0.24s; }
 main > :nth-child(n + 8) { animation-delay: 0.28s; }
+/* A tile growing into its page and back */
+html.morph .tabbar { view-transition-name: fitnes-bar; }
+::view-transition-group(fitnes-card) { animation-duration: 0.34s; animation-timing-function: var(--ease); z-index: 1; }
+::view-transition-group(fitnes-bar) { z-index: 2; }
+::view-transition-old(fitnes-card), ::view-transition-new(fitnes-card) { height: 100%; object-fit: cover; object-position: 50% 0; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.22s; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
 /* Tab bar: floating frosted bar on the phone */
@@ -908,12 +1034,11 @@ main > :nth-child(n + 8) { animation-delay: 0.28s; }
 .zbar .z0 { background: #94a3b8; } .zbar .z1 { background: #86efac; } .zbar .z2 { background: #22c55e; } .zbar .z3 { background: #15803d; }
 .tap { cursor: pointer; }
 /* Home links into analytics; Monday summary; doctor report */
+.wk-story { margin: 0; line-height: 1.6; }
+.wk-story b { font-weight: 750; }
 .wk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.wk-list li { padding: 8px 12px 8px 14px; border-radius: var(--r-m); background: var(--field); font-size: var(--fs-3); position: relative; }
-.wk-list li::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 2px; background: var(--muted); }
-.wk-list li.good::before { background: var(--good); }
-.wk-list li.bad { background: var(--bad-soft); }
-.wk-list li.bad::before { background: var(--bad); }
+.wk-list li { padding: 8px 12px 8px 14px; border-radius: var(--r-m); background: var(--bad-soft); font-size: var(--fs-3); position: relative; }
+.wk-list li::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 2px; background: var(--bad); }
 .wk-goal { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: var(--r-m); background: var(--good-soft); }
 .wk-goal span { font-size: var(--fs-3); font-weight: 600; }
 .doc-text { white-space: pre-wrap; margin: 0; padding: 12px; border-radius: var(--r-m); background: var(--field); font-family: var(--font); font-size: var(--fs-2); line-height: 1.5; overflow-wrap: anywhere; }

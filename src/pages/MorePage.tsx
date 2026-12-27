@@ -1,5 +1,5 @@
 import { type ReactNode, useMemo, useState } from "react";
-import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Icon, type IconName } from "../components/Card";
 import { Head } from "../components/Head";
 import { WeekCard } from "../components/WeekCard";
@@ -14,7 +14,12 @@ import { fmt, fmtInt, fmtKg, monthName } from "../lib/format";
 import { exerciseName } from "../lib/report";
 import { bpSummary } from "../lib/stats";
 import type { DaysMap, DiaryItem, PainArea, Settings } from "../lib/types";
+import { startWeight } from "../lib/weightPath";
+import { workoutLabel } from "../lib/workoutName";
 import { period } from "../lib/periods";
+import { SleepRibbon } from "../components/SleepRibbon";
+import { WeightTrail } from "../components/WeightTrail";
+import { morph } from "../morph";
 import { AREA_METRICS, AREAS, type Area, hasEvent, initialPeriod, MetricView, type PageId, PeriodBar, type PeriodState } from "./MetricPage";
 
 const AREA_ICON: Record<Area, [IconName, string]> = { move: ["move", "move"], weight: ["weight", "weight"], sleep: ["moon", "moon"], health: ["heart", "heart"] };
@@ -28,14 +33,6 @@ function Row({ label, value, sub, tone }: { label: string; value: ReactNode; sub
   const long = typeof value === "string" && value.length > 14;
   return <div className={"mrow" + (tone ? " " + tone : "") + (long ? " long" : "")}><span>{label}</span><b>{value}</b>{sub && <small>{sub}</small>}</div>;
 }
-/** Health Connect workout types → readable names; unknown types read as just "тренування". */
-const WO_LABEL: Record<string, MessageKey> = {
-  walking: "wo.walking", hiking: "wo.hiking", wheelchairWalkPace: "wo.walking", stairClimbing: "wo.stairs", stairs: "wo.stairs",
-  running: "cardio.run", runningTreadmill: "wo.treadmill", cycling: "cardio.cycle", handCycling: "cardio.cycle", bikingStationary: "cardio.bike",
-  swimming: "cardio.pool", swimmingPool: "cardio.pool", swimmingOpenWater: "wo.openWater", elliptical: "cardio.elliptical",
-  rowing: "wo.rowing", rowingMachine: "cardio.rower", yoga: "wo.yoga", pilates: "wo.pilates", dancing: "wo.dancing",
-};
-const workoutLabel = (t: (k: MessageKey) => string, type: string) => t(WO_LABEL[type] ?? "wo.other");
 function Sec({ title, c, help, children }: { title: string; c: string; help?: ReactNode; children: ReactNode }) {
   return <section className="block" data-c={c}><Head title={title} help={help} /><div className="mrows">{children}</div></section>;
 }
@@ -94,7 +91,8 @@ export function AreaPage({ days, settings }: { days: DaysMap; settings: Settings
   const { area: raw } = useParams();
   const { t } = useI18n();
   const [sp, setSp] = useSearchParams();
-  const state = useLocation().state as { back?: string } | null;
+  const state = useLocation().state as { back?: string; tile?: string } | null;
+  const navigate = useNavigate();
   const [st, setSt] = useState<PeriodState>(initialPeriod);
   const [view, setView] = useState<"chart" | "cal">("chart");
   const first = useMemo(() => Object.keys(days).sort()[0], [days]);
@@ -105,10 +103,17 @@ export function AreaPage({ days, settings }: { days: DaysMap; settings: Settings
   const p = period(st.span, st.offset, { first, ...st.custom });
   const change = (s: PeriodState) => { setSt(s); if (s.span !== "month") setView("chart"); };
   const fromHome = state?.back === "/";
+  // Home is the page before this one: going back finds it where it was left, and the card
+  // shrinks into the tile it grew from.
+  const home = (e: React.MouseEvent) => {
+    if (!fromHome || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    morph(state?.tile ? document.querySelector<HTMLElement>(".mmain") : null, () => navigate(-1), `.tile[data-c="${state?.tile}"]`);
+  };
   return (
     <>
       <header className="page-head">
-        <Link className="back" to={fromHome ? "/" : "/more"}>{t(fromHome ? "an.back" : "an.backMore")}</Link>
+        <Link className="back" to={fromHome ? "/" : "/more"} onClick={home}>{t(fromHome ? "an.back" : "an.backMore")}</Link>
         <div className="head-line mhead" data-c={AREA_ICON[area][1]}><span className="card-ic"><Icon name={AREA_ICON[area][0]} /></span><h1>{t(`an.area.${area}` as MessageKey)}</h1></div>
         {metrics.length > 1 && (
           <div className="seg full" role="radiogroup" aria-label={t("an.metric")}>
@@ -118,6 +123,8 @@ export function AreaPage({ days, settings }: { days: DaysMap; settings: Settings
       </header>
       <PeriodBar st={st} p={p} onChange={change} />
       <MetricView days={days} settings={settings} pid={pid} p={p} st={st} onChange={change} view={view} setView={setView} />
+      {area === "weight" && <WeightTrail days={days} settings={settings} />}
+      {area === "sleep" && <SleepRibbon days={days} dates={p.dates} />}
       <AreaDetails area={area} dates={p.dates} days={days} settings={settings} />
     </>
   );
@@ -282,7 +289,7 @@ function AreaDetails({ area, dates, days, settings }: { area: Area; dates: strin
     sections.push(
       <Sec key="bmi" title={t("more.bmi")} c="weight" help={t("more.bmiWho")}>
         {b ? <Row label={t("more.bmiNow")} value={fmt(b, lang)} sub={t(`more.bmi.${bmiClass(b)}` as MessageKey)} /> : <Row label={t("more.bmiNow")} value="—" sub={<Link to="/settings/data">{t("more.needHeight")}</Link>} />}
-        {b && present(allW).length > 1 && h && <Row label={t("more.bmiStart")} value={fmt(bmi(present(allW)[0], h), lang)} />}
+        {b && present(allW).length > 1 && h && <Row label={t("more.bmiStart")} value={fmt(bmi(startWeight(settings, days)!, h), lang)} />}
       </Sec>,
     );
     const weeks = group(all, wv.trend, "week", "mean").map((wk) => {
