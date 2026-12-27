@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_HABITS } from "./habits";
-import { buildSheets, isScriptUrl } from "./sheets";
+import { buildSheets, isScriptUrl, sheetsHash } from "./sheets";
 import type { DayEntry, Item } from "./types";
 
 const u = "2026-11-11T10:00:00.000Z";
@@ -90,5 +90,28 @@ describe("recent window and archive", () => {
     expect(p.sheets["Дні"].rows.map((r) => r[0])).toEqual(["2026-11-12", "2026-08-15"]);
     expect(p.sheets["Дні-архів"].rows.map((r) => r[0])).toEqual(["2026-08-14", "2025-11-12"]);
     expect(p.sheets["Годинник-дні"].rows[0]).toEqual(["2026-11-12", 1, "", "", "", "", "", ""]);
+  });
+});
+
+describe("sending only changes", () => {
+  it("gives the same fingerprint for the same tables, whenever they are built", () => {
+    const h = (d: DayEntry[], at: string) => sheetsHash(buildSheets(d, items, DEFAULT_HABITS, new Date(at)));
+    expect(h(days, "2026-11-11T10:00:00Z")).toBe(h(days, "2026-11-11T14:00:00Z"));
+    expect(h([{ ...days[0], steps: 5201 }, ...days.slice(1)], "2026-11-11T10:00:00Z")).not.toBe(h(days, "2026-11-11T10:00:00Z"));
+  });
+});
+
+describe("summaries for Claude", () => {
+  it("averages a finished week and compares it with the one before", () => {
+    // Weeks of 26 Oct and 2 Nov 2026; today is Wednesday 11 Nov.
+    const wk = (from: number, month: number, steps: number, weight: number): DayEntry[] => Array.from({ length: 7 }, (_, i) => ({
+      date: new Date(Date.UTC(2026, month, from + i)).toISOString().slice(0, 10), updatedAt: u, steps, weight, weightCond: "morning" as const, sleepMin: 420 }));
+    const t = buildSheets([...wk(26, 9, 5000, 131), ...wk(2, 10, 6000, 130.5)], [], [], new Date(2026, 10, 11, 12)).sheets["Підсумки"];
+    expect(t.header).toEqual(["period", "from", "to", "summary"]);
+    expect(t.rows[0].slice(0, 3)).toEqual(["тиждень", "2026-11-02", "2026-11-08"]);
+    expect(t.rows[0][3]).toBe("кроки 6000 за день (7 дн. із 7, +20% до попереднього); вага зранку 130.5 кг (7 дн. із 7, -0.5 до попереднього); сон 7 год (7 дн. із 7, 0 до попереднього)");
+    const month = t.rows.find((r) => r[0] === "30 днів")!;
+    expect(month.slice(1, 3)).toEqual(["2026-10-12", "2026-11-10"]);
+    expect(String(month[3])).toContain("кроки 5500 за день (14 дн. із 30)");
   });
 });

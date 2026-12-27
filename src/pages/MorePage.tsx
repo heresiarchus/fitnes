@@ -193,7 +193,7 @@ function AreaDetails({ area, dates, days, settings }: { area: Area; dates: strin
     sections.push(
       <Sec key="act" title={t("more.activity")} c="move">
         <Row label={t("more.kcal")} value={present(kcal).length ? `${fmtInt(mean(present(kcal)), lang)} ${t("more.perDay")}` : "—"} sub={present(kcal).length ? t("more.kcalSub", { max: fmtInt(record(dates, kcal)!.v, lang), sum: fmtInt(sum(present(kcal)), lang) }) : undefined} />
-        <Row label={t("more.distance")} value={`${fmt(totalKm, lang)} км`} sub={t("more.distAll", { km: fmt(allKm, lang, 0) })} />
+        <Row label={t("more.distance")} value={`${fmt(totalKm, lang)} ${t("an.u.km")}`} sub={t("more.distAll", { km: fmt(allKm, lang, 0) })} />
         {trip && <Row label={t("more.distLike")} value={t(trip[1])} sub={nextTrip ? t("more.distNext", { km: fmt(nextTrip[0] - allKm, lang, 0), to: t(nextTrip[1]) }) : undefined} tone="good" />}
         <Row label={t("more.activeStreak")} value={t("an.t.days", { n: s30.current })} sub={t("an.t.longest", { n: s30.longest.length })} />
         <Row label={t("more.activeAvg")} value={present(active).length ? `${fmtInt(mean(present(active)), lang)} ${t("an.u.min")}` : "—"} />
@@ -207,7 +207,7 @@ function AreaDetails({ area, dates, days, settings }: { area: Area; dates: strin
     sections.push(
       <Sec key="wo" title={t("more.workouts")} c="watch">
         <Row label={t("more.woCount")} value={String(ws.length)} sub={ws.length ? t("more.woSub", { min: fmtInt(sum(ws.map((w) => w.durationMin)), lang), hr: fmtInt(mean(ws.map((w) => w.avgHr).filter((x): x is number => x != null)), lang) }) : t("more.woNone")} />
-        {longest && <Row label={t("more.woLongest")} value={`${fmtInt(longest.durationMin, lang)} ${t("an.u.min")}`} sub={`${workoutLabel(t, longest.type)} · ${dl(longest.date)}${longest.distanceKm ? ` · ${fmt(longest.distanceKm, lang)} км` : ""}`} />}
+        {longest && <Row label={t("more.woLongest")} value={`${fmtInt(longest.durationMin, lang)} ${t("an.u.min")}`} sub={`${workoutLabel(t, longest.type)} · ${dl(longest.date)}${longest.distanceKm ? ` · ${fmt(longest.distanceKm, lang)} ${t("an.u.km")}` : ""}`} />}
         {(() => {
           // Rounded to whole percent: a change under 0.5% reads as plain "0%" with no colour.
           const r = effChange == null ? null : Math.round(effChange);
@@ -232,7 +232,7 @@ function AreaDetails({ area, dates, days, settings }: { area: Area; dates: strin
     sections.push(
       <Sec key="str" title={t("more.strength")} c="strength">
         <Row label={t("more.strWeeks")} value={weeksStr.slice().reverse().join(" · ")} sub={t("more.strWho")} tone={weeksStr[0] >= 2 ? "good" : undefined} />
-        {[...recs.values()].map((r) => <Row key={r.name} label={r.name} value={`${r.sets}×${r.reps}${r.kg ? ` · ${fmt(r.kg, lang)} кг` : ""}`} sub={dl(r.date)} />)}
+        {[...recs.values()].map((r) => <Row key={r.name} label={r.name} value={`${r.sets}×${r.reps}${r.kg ? ` · ${fmt(r.kg, lang)} ${t("an.u.kg")}` : ""}`} sub={dl(r.date)} />)}
         {(["back", "foot", "shoulder"] as PainArea[]).map((a) => {
           const on = painOn(a, true), off = painOn(a, false);
           if (!on.length || !off.length) return null;
@@ -255,7 +255,7 @@ function AreaDetails({ area, dates, days, settings }: { area: Area; dates: strin
             const i0 = dates.indexOf(w.start), i1 = dates.indexOf(w.end);
             return wv[i1] != null && wv[i0] != null ? { str: (w.v ?? 0) * 7 >= 2, d: wv[i1]! - wv[i0]! } : null;
           }).filter((x): x is { str: boolean; d: number } => x != null);
-          return diff(mb, t("more.l.strWeight"), deltas.filter((x) => x.str).map((x) => x.d), deltas.filter((x) => !x.str).map((x) => x.d), "кг", (x) => fmt(x, lang, 2), "more.l.heavier", "more.l.lighter");
+          return diff(mb, t("more.l.strWeight"), deltas.filter((x) => x.str).map((x) => x.d), deltas.filter((x) => !x.str).map((x) => x.d), t("an.u.kg"), (x) => fmt(x, lang, 2), "more.l.heavier", "more.l.lighter");
         })()}
         <Quiet b={mb} />
       </Sec>,
@@ -298,8 +298,8 @@ function AreaDetails({ area, dates, days, settings }: { area: Area; dates: strin
     };
     sections.push(
       <Sec key="weeks" title={t("more.weeksBW")} c="weight">
-        <Row label={t("more.bestWeekW")} value={bestW ? `${fmtKg(bestW.d, lang, 2)} кг` : "—"} sub={bestW ? `${ddmm(bestW.start)}–${ddmm(bestW.end)} · ${ctx(bestW)}` : few(weeks.length, 2)} tone="good" />
-        <Row label={t("more.worstWeekW")} value={worstW ? `${worstW.d > 0 ? "+" : ""}${fmtKg(worstW.d, lang, 2)} кг` : "—"} sub={worstW ? `${ddmm(worstW.start)}–${ddmm(worstW.end)} · ${ctx(worstW)}` : undefined} tone="bad" />
+        <Row label={t("more.bestWeekW")} value={bestW ? `${fmtKg(bestW.d, lang, 2)} ${t("an.u.kg")}` : "—"} sub={bestW ? `${ddmm(bestW.start)}–${ddmm(bestW.end)} · ${ctx(bestW)}` : few(weeks.length, 2)} tone="good" />
+        <Row label={t("more.worstWeekW")} value={worstW ? `${worstW.d > 0 ? "+" : ""}${fmtKg(worstW.d, lang, 2)} ${t("an.u.kg")}` : "—"} sub={worstW ? `${ddmm(worstW.start)}–${ddmm(worstW.end)} · ${ctx(worstW)}` : undefined} tone="bad" />
       </Sec>,
     );
     const kw = wv.kgWeek28;
@@ -318,7 +318,7 @@ function AreaDetails({ area, dates, days, settings }: { area: Area; dates: strin
     }).filter((x): x is { s: number; d: number } => x != null);
     sections.push(
       <Sec key="links" title={t("more.links")} c="table" help={t("more.linksHelp")}>
-        {diff(wb, t("more.l.sleepWeight"), pairs.filter((x) => x.s < 6.5).map((x) => x.d), pairs.filter((x) => x.s >= 7).map((x) => x.d), "кг", (x) => fmt(x, lang, 2), "more.l.heavier", "more.l.lighter")}
+        {diff(wb, t("more.l.sleepWeight"), pairs.filter((x) => x.s < 6.5).map((x) => x.d), pairs.filter((x) => x.s >= 7).map((x) => x.d), t("an.u.kg"), (x) => fmt(x, lang, 2), "more.l.heavier", "more.l.lighter")}
         {corr(wb, t("more.l.stepsWeight"), "steps", "weight", 7, "more.l.moreHeavier", "more.l.moreLighter")}
         <Quiet b={wb} />
       </Sec>,
@@ -381,7 +381,7 @@ function AreaDetails({ area, dates, days, settings }: { area: Area; dates: strin
       <Sec key="bp" title={t("an.m.bp")} c="heart" help={t("more.bpHelp")}>
         <Row label={t("more.bpTrend")} value={present(sys).length ? `${fmtInt(mean(present(sys)), lang)}/${fmtInt(mean(present(dia)), lang)}` : "—"} sub={(() => { const s = slope(sys); return s && s.n >= 10 ? t("more.bpSlope", { v: `${s.perDay > 0 ? "+" : "−"}${fmt(Math.abs(s.perDay * 30), lang)}` }) : few(present(sys).length, 10); })()} />
         <Row label={t("more.bpWeight")} value={s0 != null && s1 != null && w0 != null && w1 != null ? t("more.bpWeightV", { exp: fmt((w1 - w0) * 1.05, lang), act: fmt(s1 - s0, lang) }) : "—"} sub={t("more.bpWeightSub")} />
-        {diff(bb, t("more.l.sleepBp"), present(short.map((d) => bpSummary(days[d]).morning?.sys ?? null)), present(normal.map((d) => bpSummary(days[d]).morning?.sys ?? null)), "мм", (x) => fmt(x, lang, 0), "more.higher", "more.lower")}
+        {diff(bb, t("more.l.sleepBp"), present(short.map((d) => bpSummary(days[d]).morning?.sys ?? null)), present(normal.map((d) => bpSummary(days[d]).morning?.sys ?? null)), t("an.u.mmhg"), (x) => fmt(x, lang, 0), "more.higher", "more.lower")}
         <Row label={t("more.bpEpisodes")} value={String(episodes)} sub={epHours.length ? t("more.bpEpHours", { h: [...new Set(epHours)].sort().join(", ") }) : undefined} />
         <Row label={t("more.bpShare")} value={(() => {
           const c = { ok: 0, elevated: 0, high: 0 };

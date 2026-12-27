@@ -2,9 +2,9 @@ import { Health } from "@capgo/capacitor-health";
 import { db, getHealthState, getSettings, saveDays, saveItems, setHealthState, updateSettings } from "./db";
 import { loadLang, makeT, type MessageKey } from "./i18n";
 import { addDays, iso } from "./lib/date";
-import { activeFromTotal, samsungTotal, dayRanges, type HcAggregate, type HcSample, type HcWorkout, isQuotaError, isSamsung, type KcalRecord, latestSamsung, mapHealth, samsungDay, splitByDay, type StepDay, type StepRecord, workoutItem } from "./lib/healthMap";
+import { activeFromTotal, cleanWorkouts, coveredWorkouts, dayRanges, goneMinutes, type HcAggregate, type HcSample, type HcWorkout, isQuotaError, isSamsung, itemKey, type KcalRecord, latestSamsung, mapHealth, samsungDay, samsungTotal, seenWorkouts, splitByDay, staleWorkouts, type StepDay, type StepRecord, workoutItem } from "./lib/healthMap";
 import { applySamsung } from "./lib/samsung";
-import type { DayEntry, DaysMap, Settings, SourceKey } from "./lib/types";
+import type { DayEntry, DaysMap, Settings, SourceKey, WorkoutItem } from "./lib/types";
 import { SOURCE_KEYS } from "./lib/types";
 import { isNative } from "./native";
 
@@ -61,6 +61,8 @@ async function aggregateDay(start: Date, end: Date, dataType: "steps" | "calorie
  */
 const PAGE = 500;
 const WINDOW_DAYS = 31;
+/** One workout read returns at most this many; a full answer may be cut short. */
+const WORKOUT_LIMIT = 500;
 /** After Health Connect refuses for quota, automatic pulls wait this long. */
 const QUOTA_PAUSE_MS = 20 * 60 * 1000;
 /** What lastError holds when Health Connect refused for quota. */
@@ -234,7 +236,7 @@ async function readType(type: HType, days: number): Promise<TypeRead> {
   const from = addDays(new Date(), -days), to = new Date();
   if (type === "workouts") {
     calls++;
-    const w = (await Health.queryWorkouts({ startDate: from.toISOString(), endDate: to.toISOString(), limit: 500, ascending: true })).workouts as HcWorkout[];
+    const w = (await Health.queryWorkouts({ startDate: from.toISOString(), endDate: to.toISOString(), limit: WORKOUT_LIMIT, ascending: true })).workouts as HcWorkout[];
     return { workouts: w, raw: w, sources: sourcesOf(w) };
   }
   if (type === "calories" || type === "distance") {
@@ -339,12 +341,29 @@ async function run(daysArg?: number): Promise<number> {
     await db.days.each((d: DayEntry) => { if (!d.deleted) days[d.date] = d; });
     await loadLang(settings.lang);
     const t = makeT(settings.lang);
-    const { changes } = applySamsung(days, mapHealth(got), settings.sources, (k) => t(`cardio.${k}` as MessageKey));
+    // Accidental and double workouts are left out, and those deleted in Samsung Health since the
+    // last pull go from the app too.
+    const raw = got.workouts;
+    const from = iso(addDays(new Date(), -span));
+    let gone: ReturnType<typeof goneMinutes> | undefined;
+    let stale: WorkoutItem[] = [];
+    if (raw) {
+      got.workouts = cleanWorkouts(raw);
+      if (raw.length < WORKOUT_LIMIT) {
+        const stored = await storedWorkouts();
+        const seen = state.seen ?? (state.lastPullAt ? coveredWorkouts(stored, raw) : []);
+        stale = staleWorkouts(stored, raw, got.workouts, new Set(seen), from);
+        gone = goneMinutes(stale, raw, got.workouts);
+      }
+    }
+    const { changes } = applySamsung(days, { ...mapHealth(got), gone }, settings.sources, (k) => t(`cardio.${k}` as MessageKey));
     await saveDays(changes);
+    const stamp = new Date().toISOString();
+    await saveItems(stale.map((i) => ({ id: i.id, kind: "workout", deleted: true, updatedAt: stamp }) as WorkoutItem));
     if (got.workouts?.length && !quota) quota = await saveWorkouts(got.workouts, granted.has("heartRate"), errors);
     const nowIso = new Date().toISOString();
     await setHealthState({
-      on: true, history: state.history, lastPullAt: nowIso, lastCount: changes.length, lastDataAt, lastCalls: calls,
+      on: true, history: state.history, seen: raw && raw.length < WORKOUT_LIMIT ? seenWorkouts(state.seen, raw, from) : state.seen, lastPullAt: nowIso, lastCount: changes.length, lastDataAt, lastCalls: calls,
       lastFullAt: span >= FULL_DAYS && !quota ? nowIso : state.lastFullAt,
       ...(quota ? { lastError: QUOTA, pausedUntil: new Date(Date.now() + QUOTA_PAUSE_MS).toISOString() } : errors.length ? { lastError: errors.join("; ") } : {}),
     });
@@ -357,17 +376,20 @@ async function run(daysArg?: number): Promise<number> {
   }
 }
 
+const storedWorkouts = async () => (await db.items.where("kind").equals("workout").toArray()) as WorkoutItem[];
+
 /**
  * Stores new or changed watch workouts, with average and peak pulse during each.
  * Returns true when Health Connect refused for quota (the pulse of the rest waits for the next pull).
  */
 async function saveWorkouts(list: HcWorkout[], withHr: boolean, errors: string[]): Promise<boolean> {
-  const known = new Map((await db.items.where("kind").equals("workout").toArray()).map((i) => [i.id, i]));
-  const fresh = [];
+  // Found by day, start and type: records stored by another phone or an older version have other ids.
+  const known = new Map((await storedWorkouts()).filter((i) => !i.deleted).sort((a, b) => b.id.localeCompare(a.id)).map((i) => [itemKey(i), i]));
+  const fresh: WorkoutItem[] = [];
   let quota = false;
   for (const w of list) {
     const base = workoutItem(w, []);
-    const old = known.get(base.id) as (typeof base) | undefined;
+    const old = known.get(itemKey(base));
     if (old && old.durationMin === base.durationMin && (old.avgHr != null || !withHr)) continue;
     if (withHr && quota) continue;
     let hr: number[] = [];
@@ -380,7 +402,7 @@ async function saveWorkouts(list: HcWorkout[], withHr: boolean, errors: string[]
         errors.push(`heartRate: ${(e as Error).message}`);
       }
     }
-    fresh.push(workoutItem(w, hr));
+    fresh.push({ ...workoutItem(w, hr), id: old?.id ?? base.id });
   }
   await saveItems(fresh);
   return quota;

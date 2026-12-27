@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Head } from "../components/Head";
 import { PeriodNav } from "../components/PeriodNav";
 import { Stepper } from "../components/Stepper";
+import { useToday } from "../clock";
 import { saveDay } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { addDays, ddmm, iso, monthDates, parseIso } from "../lib/date";
@@ -18,7 +19,7 @@ const MODES: Mode[] = ["activity", "bp", "weight"];
 
 export function CalendarPage({ days, settings }: { days: DaysMap; settings: Settings }) {
   const { t, lang } = useI18n();
-  const today = iso(new Date());
+  const today = useToday();
   const [params] = useSearchParams();
   const [view, setView] = useState<"calendar" | "list">(params.get("view") === "list" ? "list" : "calendar");
   const [mode, setMode] = useState<Mode>("activity");

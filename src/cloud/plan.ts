@@ -67,6 +67,12 @@ export function planSync(local: LocalSnapshot, remote: Row[], syncedBefore: Reco
   return out;
 }
 
+/** The rows to write: all but those the server already holds in a newer version. */
+export function notOlder(rows: Row[], server: Pick<Row, "kind" | "id" | "updated_at">[]): Row[] {
+  const at = new Map(server.map((r) => [key(r.kind, r.id), Date.parse(r.updated_at)]));
+  return rows.filter((r) => !((at.get(key(r.kind, r.id)) ?? 0) > Date.parse(r.updated_at)));
+}
+
 /** Stamp for connections set up before accounts existed and never used: any real change wins. */
 export const LEGACY_STAMP = "2000-01-01T00:00:00.000Z";
 

@@ -1,14 +1,15 @@
+import type { MessageKey } from "../i18n";
 import type { DayEntry, GoalMetric, Settings } from "./types";
 
-export interface GoalDef { metric: GoalMetric; unit: string; step: number; max: number; def: number }
+export interface GoalDef { metric: GoalMetric; /** Text key of the unit; null for a plain number. */ unit: MessageKey | null; step: number; max: number; def: number }
 
 /** Metrics a goal can be set for. "Active time" is walking plus other cardio, from the watch or typed in. */
 export const GOAL_DEFS: GoalDef[] = [
-  { metric: "steps", unit: "", step: 500, max: 50000, def: 6000 },
-  { metric: "activeKcal", unit: "ккал", step: 50, max: 5000, def: 500 },
-  { metric: "activeMin", unit: "хв", step: 5, max: 600, def: 90 },
-  { metric: "distanceKm", unit: "км", step: 0.5, max: 50, def: 5 },
-  { metric: "sleepH", unit: "год", step: 0.5, max: 14, def: 7 },
+  { metric: "steps", unit: null, step: 500, max: 50000, def: 6000 },
+  { metric: "activeKcal", unit: "an.u.kcal", step: 50, max: 5000, def: 500 },
+  { metric: "activeMin", unit: "an.u.min", step: 5, max: 600, def: 90 },
+  { metric: "distanceKm", unit: "an.u.km", step: 0.5, max: 50, def: 5 },
+  { metric: "sleepH", unit: "an.u.h", step: 0.5, max: 14, def: 7 },
 ];
 
 export function goalValue(metric: GoalMetric, d: DayEntry | undefined): number | null {

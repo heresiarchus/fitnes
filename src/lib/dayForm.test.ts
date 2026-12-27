@@ -171,3 +171,14 @@ describe("illness and pain blocks", () => {
     expect(f.flags).toContain("palp");
   });
 });
+
+describe("saving the form keeps what it doesn't show", () => {
+  it("carries every watch value over, also ones the form has never heard of", () => {
+    const keep = { date: "2026-11-10", updatedAt: "x", steps: 7000, walkMin: 30, walkIntensity: "moderate", cardioMin: 20, cardioWhat: "басейн", sleepMin: 400, sleepStart: "23:00", sleepEnd: "06:00",
+      napMin: 25, restingHr: 61, activeKcal: 510, activeMin: 77, distanceKm: 5.4, bpEpisodes: [{ time: "03:00", sys: 150, dia: 90, pulse: 100 }], futureField: 5 } as unknown as DayEntry;
+    const f = toFormState(keep, "light");
+    f.note = "вечір";
+    const out = fromFormState("2026-11-10", f, now, { keep, watch: ["steps", "exercise", "sleep"] });
+    expect(out).toEqual({ ...keep, note: "вечір", updatedAt: now.toISOString() });
+  });
+});

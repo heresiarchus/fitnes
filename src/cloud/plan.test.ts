@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "../db";
-import { connectionRecords, LEGACY_STAMP, planSync, stampLegacy, type Row } from "./plan";
+import { connectionRecords, LEGACY_STAMP, notOlder, planSync, stampLegacy, type Row } from "./plan";
 
 const day = (date: string, updatedAt: string, extra = {}) => ({ date, updatedAt, ...extra });
 const row = (kind: Row["kind"], id: string, data: Row["data"]): Row => ({ kind, id, data, updated_at: data.updatedAt, server_at: "s" });
@@ -31,6 +31,16 @@ describe("account sync plan", () => {
     expect(p.settings?.palette).toBe("gold");
     expect(p.secrets.sheets.url).toContain("script.google.com");
     expect(p.push.map((r) => `${r.kind}:${r.id}`)).toEqual(["day:2026-11-01", "item:task-1"]);
+  });
+});
+
+describe("writing to the account", () => {
+  it("leaves alone a record another device wrote later", () => {
+    const at = (h: number) => `2026-11-15T${h}:00:00.000Z`;
+    const mine = [row("day", "2026-11-14", day("2026-11-14", at(10))), row("day", "2026-11-15", day("2026-11-15", at(12))), row("item", "d1", { updatedAt: at(11) })];
+    // The database answers in its own notation of the same moments.
+    const server = [{ kind: "day" as const, id: "2026-11-14", updated_at: "2026-11-15T11:00:00+00:00" }, { kind: "day" as const, id: "2026-11-15", updated_at: "2026-11-15T12:00:00+00:00" }];
+    expect(notOlder(mine, server).map((r) => r.id)).toEqual(["2026-11-15", "d1"]);
   });
 });
 

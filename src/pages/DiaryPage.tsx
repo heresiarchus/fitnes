@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useOpenedDay, useToday } from "../clock";
 import { useSearchParams } from "react-router-dom";
 import { Card } from "../components/Card";
 import { DiaryAdd, DiaryList, diaryReport } from "../components/Diary";
@@ -9,10 +10,12 @@ import { downloadFile } from "../lib/download";
 
 export function DiaryPage() {
   const { t } = useI18n();
-  const today = iso(new Date());
+  const today = useToday();
+  const { day: opened } = useOpenedDay();
   const entries = useItems("diary") ?? [];
   const [params] = useSearchParams();
-  const [date, setDate] = useState(today);
+  const [picked, setDate] = useState<string | null>(null);
+  const date = picked ?? opened;
   const [from, setFrom] = useState(iso(addDays(new Date(), -30)));
   const [to, setTo] = useState(today);
   const [copied, setCopied] = useState(false);

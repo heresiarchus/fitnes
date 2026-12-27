@@ -550,6 +550,18 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .due-top h2 { font-size: 1.35rem; }
 .due-top p { margin: 2px 0 0; color: var(--muted); font-size: 0.92rem; }
 @media (min-width: 900px) { .due-screen { align-items: center; } .due-sheet { border-radius: 26px; } }
+.due-sheet.ask { outline: none; }
+.danger-zone .actions { grid-template-columns: minmax(0, 1fr); }
+
+/* Yesterday left unfinished: the window's text and the slim line that stays after it */
+.yd-left { margin: 0; padding: 12px 14px; border-radius: var(--r-ctl); background: var(--field); font-weight: 600; }
+.yd-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; background: var(--surface-hi); border: 1px solid var(--line); border-radius: 20px; }
+.yd-card .yd-go { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 4px 10px 12px; background: none; text-align: left; min-height: 56px; }
+.yd-go b, .yd-go small { display: block; }
+.yd-go small { color: var(--muted); font-size: 0.86rem; font-weight: 500; }
+.yd-go .chev { font-size: 1.4rem; line-height: 1; width: auto; height: auto; }
+.yd-card .yd-x { min-width: 48px; min-height: 48px; padding: 0; background: none; color: var(--muted); }
+.rolled { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: var(--r-ctl); background: var(--accent-soft); font-size: 0.92rem; font-weight: 600; }
 
 /* Palette picker */
 .pal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

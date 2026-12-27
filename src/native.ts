@@ -7,7 +7,7 @@ import { GOAL_DEFS, goalProgress } from "./lib/goals";
 import { iso } from "./lib/date";
 import { fmt, fmtInt } from "./lib/format";
 import { eveningDay, eveningMissing } from "./lib/due";
-import { EVENING_ID, type PlannedReminder, planReminders, styleOf } from "./lib/reminders";
+import { EVENING_ID, EVENINGS_AHEAD, type PlannedReminder, planReminders, styleOf } from "./lib/reminders";
 import { getSnooze, setSnooze } from "./lib/snooze";
 import type { DaysMap, Lang, ReminderStyle, Settings } from "./lib/types";
 
@@ -34,7 +34,7 @@ export async function updateWidget(days: DaysMap, t: TFn, lang: Lang, settings?:
     const def = GOAL_DEFS.find((d) => d.metric === g.metric)!;
     const f = (v: number) => (def.step < 1 ? fmt(v, lang) : fmtInt(v, lang));
     data[`g${i + 1}Label`] = t(`goal.${g.metric}` as MessageKey);
-    data[`g${i + 1}Value`] = `${g.value == null ? none : f(g.value)} / ${f(g.target)}${def.unit ? " " + def.unit : ""}`;
+    data[`g${i + 1}Value`] = `${g.value == null ? none : f(g.value)} / ${f(g.target)}${def.unit ? " " + t(def.unit) : ""}`;
     data[`g${i + 1}Pct`] = String(g.pct);
   });
   for (let i = goalProgress(settings, days[today]).slice(0, 3).length; i < 3; i++) data[`g${i + 1}Label`] = "";
@@ -81,13 +81,22 @@ export async function askNotifications(): Promise<boolean> {
   return (await LocalNotifications.requestPermissions()).display === "granted";
 }
 
+/** The plan the phone holds now, to leave its alarms alone while nothing about them changes. */
+let planned = "";
+
 /**
- * Replaces all scheduled reminders with the plan for the next two weeks.
- * Rescheduling on every start and save lets today's reminder disappear once
- * the thing it asks for has been logged.
+ * Replaces all scheduled reminders with the plan for the next two weeks, so they keep coming even
+ * when the app isn't opened for days. Checked on every start and save: today's reminder
+ * disappears once the thing it asks for has been logged.
  */
-export async function syncReminders(settings: Settings, days: DaysMap, t: TFn, diary?: ReadonlySet<string>) {
-  if (!isNative) return;
+export function syncReminders(settings: Settings, days: DaysMap, t: TFn, diary?: ReadonlySet<string>): Promise<void> {
+  if (!isNative) return Promise.resolve();
+  // One at a time: two saves in a row must not mix their plans.
+  return (syncing = syncing.then(() => replan(settings, days, t, diary)));
+}
+let syncing: Promise<void> = Promise.resolve();
+
+async function replan(settings: Settings, days: DaysMap, t: TFn, diary?: ReadonlySet<string>): Promise<void> {
   try {
     const evening = eveningDay(settings, new Date()) ?? iso(new Date());
     const done = eveningMissing(settings, days[evening], evening, diary).length === 0;
@@ -98,19 +107,22 @@ export async function syncReminders(settings: Settings, days: DaysMap, t: TFn, d
     // (or always, when the reminder module now shows them).
     const stale = delivered.notifications.filter((n) => (n.id >= EVENING_ID && (done || native)) || (n.id >= 1000 && n.id < EVENING_ID));
     if (stale.length) await LocalNotifications.removeDeliveredNotifications({ notifications: stale });
-    const pending = await LocalNotifications.getPending();
-    if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
-    // Evening repeats are many, so plan only the next couple of evenings; the app replans on every open.
-    const plan: PlannedReminder[] = planReminders(settings, days, new Date(), 2, diary);
+    if (native && done) await Reminders.clearShown();
+    const plan: PlannedReminder[] = planReminders(settings, days, new Date(), EVENINGS_AHEAD, diary);
     const text = (p: PlannedReminder) => {
       // The text names what the evening still lacks, as of planning time.
       const miss = eveningMissing(settings, days[p.date], p.date, diary);
       const names = miss.map((m) => (m.kind === "habit" ? m.habit.title : t(`day.left.${m.kind}`)));
       return { title: t("remind.missing.title"), body: names.length ? t("remind.missing.body", { list: names.join(", ") }) : t("remind.missing.generic") };
     };
+    const allowed = await notificationsAllowed();
+    const snooze = getSnooze();
+    const key = JSON.stringify([allowed, snooze, settings.reminders.evening.style, settings.reminders.evening.sound, plan.map((p) => [p.id, p.at.getTime(), text(p)])]);
+    if (key === planned) return;
+    planned = "";
+    const pending = await LocalNotifications.getPending();
+    if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
     if (native) {
-      if (done) await Reminders.clearShown();
-      const snooze = getSnooze();
       const style = settings.reminders.evening.style;
       const sound = settings.reminders.evening.sound ?? DEFAULT_SOUND;
       await Reminders.schedule({
@@ -118,9 +130,8 @@ export async function syncReminders(settings: Settings, days: DaysMap, t: TFn, d
           .map((p) => ({ id: p.id, at: p.at.getTime(), ...text(p), style: styleOf(style, p.rep ?? 0), sound })),
       });
     }
-    if (!(await notificationsAllowed())) return;
     const local = plan.filter((p) => p.kind === "review" || !native);
-    if (!local.length) return;
+    if (!allowed || !local.length) { planned = key; return; }
     await LocalNotifications.schedule({
       notifications: local.map((p) => {
         if (p.kind === "review") {
@@ -136,6 +147,7 @@ export async function syncReminders(settings: Settings, days: DaysMap, t: TFn, d
         };
       }),
     });
+    planned = key;
   } catch {
     // Reminders are best effort.
   }

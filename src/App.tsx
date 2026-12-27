@@ -4,7 +4,8 @@ import { applyLook } from "./look";
 import { HashRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { PwaPrompt } from "./components/PwaPrompt";
 import { DueScreen } from "./components/DueScreen";
-import { useDays, useItems, useSettings } from "./db";
+import { useToday } from "./clock";
+import { useDays, useItems, useSettings, useStoredSettings } from "./db";
 import { I18nProvider, type MessageKey, useI18n } from "./i18n";
 import { DayLog } from "./pages/DayLog";
 import { Overview } from "./pages/Overview";
@@ -53,6 +54,7 @@ function Shell() {
   const location = useLocation();
   const [notifOk, setNotifOk] = useState(false);
   const [snoozed, setSnoozed] = useState(0);
+  const today = useToday();
   useEffect(() => {
     const on = () => setSnoozed((n) => n + 1);
     window.addEventListener("fitnes:snooze", on);
@@ -80,7 +82,7 @@ function Shell() {
     void updateWidget(days, t, lang, settings);
     void syncReminders(settings, days, t, new Set(diaryKey ? diaryKey.split(",") : []));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [days, diaryKey, settings.reminders, settings.habits, settings.goals, lang, notifOk, snoozed]);
+  }, [days, diaryKey, settings.reminders, settings.habits, settings.goals, lang, notifOk, snoozed, today]);
 
   return (
     <>
@@ -121,9 +123,11 @@ function Shell() {
 }
 
 export function App() {
-  const settings = useSettings();
+  const { settings, ready } = useStoredSettings();
 
   useEffect(() => {
+    // Until the settings are read, the look remembered by index.html stays.
+    if (!ready) return;
     const root = document.documentElement;
     root.lang = settings.lang;
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -131,7 +135,7 @@ export function App() {
     apply();
     mq.addEventListener("change", apply);
     return () => mq.removeEventListener("change", apply);
-  }, [settings.lang, settings.theme, settings.palette]);
+  }, [ready, settings.lang, settings.theme, settings.palette]);
 
   return (
     <I18nProvider lang={settings.lang}>

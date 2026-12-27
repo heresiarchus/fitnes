@@ -1,4 +1,5 @@
 import { addDays, iso } from "./date";
+import { periodSummaries } from "./summaries";
 import { sickBpReadings, sickBpsText, tempReadings, tempsText } from "./illness";
 import type { BpEpisode, BpReading, DayEntry, DayType, DiaryItem, Flag, Habit, HabitStatus, Item, MonthItem, PainArea, Symptom, TaskItem, WorkoutItem } from "./types";
 import { BP_SLOTS } from "./types";
@@ -143,6 +144,8 @@ export function buildSheets(days: DayEntry[], items: Item[], habits: Habit[], no
       "Для Claude": table(["date", "day"], ["date", "day"], live.map((d): Cell[] => [
         d.date, daySummary(d, workouts.filter((w) => w.date === d.date).sort((a, b) => a.start.localeCompare(b.start)), habits),
       ]).filter((r) => r[1] !== "")),
+      "Підсумки": table(["period", "from", "to", "summary"], ["period", "from", "to", "summary"],
+        periodSummaries(Object.fromEntries(live.map((d) => [d.date, d])), workouts, now).map((x) => [x.period, x.from, x.to, x.summary])),
       "Дні": table(dayHeader, dayText, dayRows.filter((r) => String(r[0]) >= recentFrom)),
       "Дні-архів": table(dayHeader, dayText, dayRows.filter((r) => String(r[0]) < recentFrom)),
       "Годинник-дні": table(["date", "stepsTotal", "sleepStart", "sleepEnd", "sleepMin", "napMin", "restingHr", "noWatch"], ["date", "sleepStart", "sleepEnd"],
@@ -169,6 +172,23 @@ export function buildSheets(days: DayEntry[], items: Item[], habits: Habit[], no
         months.map((m) => [m.month, m.tracker, m.runKm, m.walkKm, m.bikeKm, m.runs])),
     },
   };
+}
+
+/**
+ * A short fingerprint of what the tables hold (not of when they were built), to skip sending the
+ * same content again. Two different contents giving the same one is practically impossible.
+ */
+export function sheetsHash(p: SheetsPayload): string {
+  const s = JSON.stringify(p.sheets);
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s.charCodeAt(i);
+    a = Math.imul(a ^ ch, 2654435761);
+    b = Math.imul(b ^ ch, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return `${(b >>> 0).toString(36)}-${(a >>> 0).toString(36)}-${s.length}`;
 }
 
 /** A web-app address from Apps Script looks like https://script.google.com/macros/s/…/exec */

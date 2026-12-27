@@ -33,6 +33,31 @@ describe("evening notifications", () => {
   });
 });
 
+describe("two weeks of evenings", () => {
+  it("plans every evening ahead, within Android's alarm limit and with its own ids", () => {
+    const plan = planReminders(s, {}, new Date(2026, 10, 12, 12, 0), 14);
+    expect(new Set(plan.map((p) => p.date)).size).toBe(14);
+    expect(new Set(plan.map((p) => p.id)).size).toBe(plan.length);
+    const often = { ...s, reminders: { ...s.reminders, evening: { ...s.reminders.evening, every: 1 } } };
+    const many = planReminders(often, {}, new Date(2026, 10, 12, 12, 0), 14);
+    expect(many.length).toBeLessThanOrEqual(400);
+    // Whole evenings, never cut off in the middle.
+    const last = many[many.length - 1];
+    expect(hhmm(last.at).slice(3)).toBe("01:00");
+  });
+  it("keeps repeating until the end, however many repeats that takes", () => {
+    const long = { ...s, reminders: { ...s.reminders, evening: { ...s.reminders.evening, time: "19:00", until: "01:00", every: 5 } } };
+    const times = planReminders(long, {}, new Date(2026, 10, 12, 12, 0), 1).map((p) => hhmm(p.at));
+    expect(times).toHaveLength(73);
+    expect(times[times.length - 1]).toBe("13 01:00");
+  });
+  it("puts a start after midnight on the night after that day", () => {
+    const late = { ...s, reminders: { ...s.reminders, evening: { ...s.reminders.evening, time: "00:30", until: "01:00", every: 15 } } };
+    const plan = planReminders(late, {}, new Date(2026, 10, 12, 12, 0), 1);
+    expect(plan.map((p) => [p.date, hhmm(p.at)])).toEqual([["2026-11-12", "13 00:30"], ["2026-11-12", "13 00:45"], ["2026-11-12", "13 01:00"]]);
+  });
+});
+
 describe("reminder style per repeat", () => {
   it("defaults to the full screen", () => {
     expect(styleOf(undefined, 0)).toBe("fullscreen");
