@@ -21,14 +21,14 @@ export function SettingsMenu({ settings, oldCopy, sheets }: { settings: Settings
   const hcOn = settings.healthLinked || !!health?.on;
   // Red only for something actually broken: the account or Samsung not answering, the sheet not updating, the old copy unreadable.
   const hcBroken = !!health?.on && !!health.lastError && health.lastError !== QUOTA;
-  const ev = settings.reminders.evening, ownDays = Object.values(ev.days ?? {}).some(Boolean);
+  const ev = settings.reminders.evening;
   const rows: { cat: string; icon: IconName; state: string; warn?: boolean }[] = [
     { cat: "account", icon: "user", warn: !!session && account.state === "error", state: !cloudConfigured() ? t("acc.notReadyShort") : session ? (account.state === "error" ? t("menu.syncError") : session.user.email ?? "") : t("acc.signedOut") },
     { cat: "connect", icon: "data", warn: hcBroken || !!sheets?.lastError || (oldCopy && old.state === "error" && old.error !== "network"),
       state: [`Samsung: ${hcBroken ? t("menu.error") : hcOn ? yes : no}`, `${t("menu.table")}: ${sheets?.lastError ? t("menu.error") : sheets ? yes : no}`, ...(oldCopy ? [t("old.menu")] : [])].join(" · ") },
     { cat: "sources", icon: "watch", state: settings.healthLinked ? t("menu.fromWatch", { n: SOURCE_KEYS.filter((k) => fromWatch(settings, k)).length, all: SOURCE_KEYS.length }) : t("menu.manualOnly") },
     { cat: "goals", icon: "move", state: settings.goals.filter((g) => g.on).map((g) => t(`goal.${g.metric}` as MessageKey)).join(", ") || no },
-    { cat: "reminders", icon: "bell", state: !ev.on ? no : `${ev.time}–${ev.until ?? ""}${ownDays ? ` · ${t("menu.ownDays")}` : ""}${ev.duty?.on ? ` · ${t("menu.duty", { t: ev.duty.time })}` : ""}` },
+    { cat: "reminders", icon: "bell", state: !ev.on ? no : `${ev.time}–${ev.until ?? ""}${ev.duty?.on || Object.values(ev.days ?? {}).some(Boolean) ? ` · ${t("menu.ownDays")}` : ""}` },
     { cat: "widget", icon: "widget", state: "" },
     { cat: "habits", icon: "habits", state: t("menu.habits", { n: settings.habits.filter((h) => h.enabled).length }) },
     { cat: "look", icon: "palette", state: t(`pal.${settings.palette}` as MessageKey) },

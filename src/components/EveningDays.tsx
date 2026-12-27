@@ -30,8 +30,11 @@ export function EveningDays({ settings, onChange }: { settings: Settings; onChan
         <ul className="plain ev-list">
           {WEEK.map((wd) => (
             <li key={wd} className={own[wd] ? "own" : ""}>
-              <span><b>{name(wd, "long")}</b>{own[wd] ? <button type="button" className="link" disabled={!ev.on} aria-label={`${name(wd, "long")}: ${t("remind.days.reset")}`} onClick={() => set(wd, "")}>{t("remind.days.reset")}</button> : <small>{t("remind.days.usual")}</small>}</span>
-              <small className="num">{span(dateOf(wd))}</small>
+              <span>
+                <b>{name(wd, "long")}</b>
+                <small className="num">{own[wd] ? span(dateOf(wd)) : t("remind.days.usual")}</small>
+                {own[wd] && <button type="button" className="link" disabled={!ev.on} aria-label={`${name(wd, "long")}: ${t("remind.days.reset")}`} onClick={() => set(wd, "")}>{t("remind.days.reset")}</button>}
+              </span>
               <input type="time" aria-label={name(wd, "long")} value={own[wd] ?? ev.time} disabled={!ev.on} onChange={(e) => set(wd, e.target.value)} />
             </li>
           ))}

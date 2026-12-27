@@ -262,22 +262,23 @@ details:not(.ex-card)[open] > summary { margin-bottom: 12px; }
 .remind-ctl input:disabled { opacity: 0.5; }
 .ev-days summary small { display: block; color: var(--muted); font-size: var(--fs-2); font-weight: 500; }
 .ev-list { display: grid; }
-.ev-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto 112px; gap: 10px; align-items: center; padding: 6px 0; min-height: 56px; }
+.ev-list li { display: grid; grid-template-columns: minmax(0, 1fr) 138px; gap: 10px; align-items: center; padding: 6px 0; min-height: 56px; }
 .ev-list li + li { border-top: 1px solid var(--line); }
 .ev-list b { display: block; font-weight: 600; }
 .ev-list b::first-letter { text-transform: uppercase; }
 .ev-list small { color: var(--muted); font-size: var(--fs-2); }
+.ev-list .link { padding: 0 12px 0 0; text-align: left; min-height: 40px; }
 .ev-list .own .num { color: var(--ink); font-weight: 650; }
-.ev-list input { padding: 0 8px; }
+.ev-list input { padding: 0 10px; }
 .wdg-list { display: grid; }
-.wdg-list li { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; }
+.wdg-list li { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; }
 .wdg-list li + li { border-top: 1px solid var(--line); }
 .wdg-list b, .wdg-list small { display: block; }
 .wdg-list small { color: var(--muted); font-size: var(--fs-2); }
 .wdg-list small.ok { color: var(--good); font-weight: 650; }
 .wdg-list .help-text { grid-column: 1 / -1; margin: 0; }
 /* As many cells as the widget takes, in its own colours. */
-.wdg-prev { width: calc(var(--w) * 18px); height: calc(var(--h) * 18px); border-radius: 7px; background: repeating-linear-gradient(90deg, transparent 0 17px, rgb(255 255 255 / 0.75) 17px 18px), repeating-linear-gradient(transparent 0 17px, rgb(255 255 255 / 0.75) 17px 18px), linear-gradient(#1a6a5d, #1a6a5d) bottom / 100% 34% no-repeat, linear-gradient(#86ccff, #c4e8ff); }
+.wdg-prev { width: calc(var(--w) * 15px); height: calc(var(--h) * 15px); border-radius: 7px; background: repeating-linear-gradient(90deg, transparent 0 14px, rgb(255 255 255 / 0.75) 14px 15px), repeating-linear-gradient(transparent 0 14px, rgb(255 255 255 / 0.75) 14px 15px), linear-gradient(#1a6a5d, #1a6a5d) bottom / 100% 34% no-repeat, linear-gradient(#86ccff, #c4e8ff); }
 
 
 /* Habits, diary */

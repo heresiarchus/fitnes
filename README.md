@@ -49,9 +49,22 @@ App for fitness tracking and reports — an offline-first PWA, Ukrainian/English
   (ходьба/похід/доріжка → хвилини прогулянки, решта → кардіо), `weight`, `blood_pressure`.
 - **Вибір джерел:** у «Налаштуваннях» для кроків, ходьби й кардіо, ваги, тиску окремо —
   «Samsung Health» чи «вручну». Імпорт оновлює лише ввімкнені показники.
-- **Коректний автоматичний шлях:** Android-оболонка (Capacitor) над цим самим застосунком +
-  плагін Health Connect з агрегованим читанням `Steps` по днях (Health Connect сам прибирає дублікати
-  між телефоном і годинником). Samsung Health → Health Connect синхронізується на телефоні.
+- **Автоматично:** Android-застосунок (нижче) читає Health Connect, куди Samsung Health пише сам.
+
+## Android-застосунок
+
+Оболонка на Capacitor (`android/`), яка показує опубліковану вебверсію: зміни сайту приходять без
+перевстановлення, а новий APK потрібен лише після змін у `android/`. Збірка — `.github/workflows/android.yml`,
+готовий файл — [останній випуск](https://github.com/heresiarchus/fitnes/releases/latest/download/fitnes.apk);
+ставиться поверх старого, бо підписаний тим самим ключем.
+
+- **Віджет** (`FitnesWidget`, `WidgetViews`, `Scene`) — той самий краєвид у розмірах 2×1, 2×2, 3×2, 4×2, 4×3;
+  розтягнутий, перебудовується під новий розмір. Числа й тексти передає `src/lib/widget.ts`.
+- **Оновлення у фоні** (`StepsJob`, `HealthSteps`) — приблизно раз на годину, з дозволом Android 14+;
+  кроки рахує `StepCount` так само, як `samsungDay` у вебчастині (спільні приклади в `android/app/src/test/resources`).
+- **Заставка** (`MainActivity`, `ShellPlugin`, `src/components/Launch.tsx`) — у кольорах вибраного стилю.
+- **Нагадування** (`ReminderPlugin`) — на весь екран або банером; час може бути своїм для днів тижня й чергувань.
+- **Швидкі дії** з іконки (`res/xml/shortcuts.xml`), збереження файлів і друк через вікна телефона.
 
 ## Розробка
 
