@@ -8,7 +8,9 @@ import type { DayEntry, DaysMap, Item, Settings, SheetsConfig, SyncConfig } from
 import { connectionRecords, type Secret, stampLegacy } from "./cloud/plan";
 
 interface SettingsRow extends Settings { key: "main" }
-type MetaRow = { key: "sync"; value: SyncConfig } | { key: "sheets"; value: SheetsConfig } | { key: "health"; value: HealthState } | { key: "migrations"; value: string[] } | { key: "cloud"; value: CloudState };
+type MetaRow = { key: "sync"; value: SyncConfig } | { key: "sheets"; value: SheetsConfig } | { key: "health"; value: HealthState } | { key: "migrations"; value: string[] } | { key: "cloud"; value: CloudState } | { key: "oldCopy"; value: OldCopyResult };
+/** When the last of the old GitHub copy moved to the account, and how many records only it had. */
+export interface OldCopyResult { at: string; added: number }
 export interface CloudState { userId: string; lastServerAt: string | null; synced: Record<string, string>; lastAt?: string; /** 2 = pulled in full once since pulls overlap, so nothing missed before stays missed. */ v?: 2 }
 export interface HealthState { on: boolean; history?: boolean; lastPullAt?: string; lastFullAt?: string; lastError?: string; lastCount?: number; /** End of Samsung's latest step record today: how fresh its data in Health Connect is. */ lastDataAt?: string; /** Health Connect refused for quota: automatic pulls wait until then. */ pausedUntil?: string; /** Roughly how many Health Connect calls the last pull made. */ lastCalls?: number; /** Workouts this phone has read before (date|start|type), to notice when one is deleted on the watch. */ seen?: string[] }
 
@@ -171,16 +173,13 @@ export async function getSyncConfig(): Promise<SyncConfig | undefined> {
   return live((await db.meta.get("sync"))?.value as SyncConfig | undefined);
 }
 
-/**
- * Sets or removes the GitHub data connection. A user change gets a new timestamp so it
- * follows the account; `keepStamp` is for the app's own bookkeeping (last sync time).
- */
-export async function setSyncConfig(value: SyncConfig | null, keepStamp = false) {
-  const now = new Date().toISOString();
-  if (value) await db.meta.put({ key: "sync", value: keepStamp ? value : { ...value, updatedAt: now } });
-  else await db.meta.put({ key: "sync", value: { provider: "github", repo: "", token: "", path: "", deleted: true, updatedAt: now } });
-  if (!keepStamp) changed();
+/** Forgets the old GitHub connection, here and (through the account) on the other devices. */
+export async function forgetSyncConfig() {
+  await db.meta.put({ key: "sync", value: { provider: "github", repo: "", token: "", path: "", deleted: true, updatedAt: new Date().toISOString() } });
+  changed();
 }
+
+export const useOldCopyResult = () => useLiveQuery(async () => (await db.meta.get("oldCopy"))?.value as OldCopyResult | undefined, []);
 
 export function useSyncConfig(): SyncConfig | null | undefined {
   return useLiveQuery(async () => live((await db.meta.get("sync"))?.value as SyncConfig | undefined) ?? null, []);

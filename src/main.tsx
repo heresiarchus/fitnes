@@ -4,9 +4,9 @@ import { App } from "./App";
 import "@fontsource-variable/onest";
 import "./styles.css";
 import "./design.css";
-import { startAutoSync } from "./sync/engine";
 import { runMigrations } from "./db";
-import { startCloudSync } from "./cloud/sync";
+import { cloudSync, startCloudSync } from "./cloud/sync";
+import { retireOldCopy } from "./sync/oldCopy";
 import { startAutoSheets } from "./sync/sheets";
 import { startAutoHealth } from "./health";
 
@@ -14,8 +14,7 @@ import { startAutoHealth } from "./health";
 navigator.storage?.persist?.().catch(() => {});
 
 void runMigrations();
-startAutoSync();
-startCloudSync();
+startCloudSync(() => void retireOldCopy(cloudSync));
 startAutoSheets();
 startAutoHealth();
 

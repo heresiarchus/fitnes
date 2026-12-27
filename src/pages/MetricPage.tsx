@@ -106,7 +106,7 @@ export function PeriodBar({ st, p, onChange }: { st: PeriodState; p: Period; onC
   const [rangeStart, setRangeStart] = useState<string | null>(null);
   const { span, offset, custom } = st;
   const label = span === "week" ? `${ddmm(p.from)}–${ddmm(p.to)}` : span === "month" ? monthName(p.from, lang)
-    : span === "quarter" ? `${parseIso(p.from).toLocaleDateString(loc, { month: "short" })} – ${monthName(p.to, lang)}`
+    : span === "quarter" ? `${parseIso(p.from).toLocaleDateString(loc, { month: "short" })} – ${parseIso(p.to).toLocaleDateString(loc, { month: "short" })} ${p.to.slice(0, 4)}`
     : span === "year" ? p.from.slice(0, 4) : span === "all" ? t("an.allTime") : `${ddmm(p.from)}–${ddmm(p.to)}`;
   return (
     <section className="block mperiod">
@@ -279,7 +279,6 @@ export function MetricView({ days, settings, pid, p, st, onChange, view, setView
   const monday = new Date(2024, 0, 1);
   const wdName = (i: number) => new Date(monday.getTime() + i * 864e5).toLocaleDateString(loc, { weekday: "short" });
 
-  const pick = picked != null ? buckets[picked] : null;
   const openCal = () => { if (span !== "month") onChange({ ...st, span: "month", offset: 0 }); setView(view === "cal" ? "chart" : "cal"); setPicked(null); };
 
   return (
@@ -318,23 +317,21 @@ export function MetricView({ days, settings, pid, p, st, onChange, view, setView
                 {day && <DayCard date={day} entry={days[day]} lang={lang} onOpen={() => nav(`/log?date=${day}`)} />}
               </>
             ) : (<>
-            <div className="mchart-wrap">
-              <MetricChart buckets={buckets} kind={c.kind} second={second} smooth={smooth ?? undefined} goal={goalOnChart} events={events} hue={c.hue}
-                label={(b) => `${bucketName(b)}: ${b.v == null ? "—" : num(b.v)}`} tick={tick} picked={picked} onPick={setPicked} zeroBase={c.zero} />
-              {pick && (
-                <div className="mpop" role="dialog" aria-label={bucketName(pick)} style={{ left: `${Math.min(80, Math.max(20, ((picked! + 0.5) / buckets.length) * 100))}%` }}>
-                  <span>{bucketName(pick)}</span>
-                  <b>{pick.v == null ? t("an.noDay") : bucketValue(pick, picked!)}</b>
-                  {g !== "day" && pick.v != null && <small>{t("an.perDayAvg")}</small>}
-                  {events[picked!] > 0 && <small>{t("an.eventsN", { n: events[picked!] })}</small>}
+            <MetricChart buckets={buckets} kind={c.kind} second={second} smooth={smooth ?? undefined} goal={goalOnChart} events={events} hue={c.hue}
+                label={(b) => `${bucketName(b)}: ${b.v == null ? "—" : num(b.v)}`} tick={tick} picked={picked} onPick={setPicked} zeroBase={c.zero} minSpan={pid === "weight" ? 3 : undefined}
+              pop={(b, i) => (
+                <>
+                  <span>{bucketName(b)}</span>
+                  <b>{b.v == null ? t("an.noDay") : bucketValue(b, i)}</b>
+                  {g !== "day" && b.v != null && <small>{t("an.perDayAvg")}</small>}
+                  {events[i] > 0 && <small>{t("an.eventsN", { n: events[i] })}</small>}
                   <button type="button" className="compact primary" onClick={() => {
-                    if (g === "day") nav(`/log?date=${pick.start}`);
-                    else if (g === "month") nav(`/history?month=${pick.start.slice(0, 7)}`);
-                    else onChange({ span: "custom", offset: 0, custom: { from: pick.start, to: pick.end } });
+                    if (g === "day") nav(`/log?date=${b.start}`);
+                    else if (g === "month") nav(`/history?month=${b.start.slice(0, 7)}`);
+                    else onChange({ span: "custom", offset: 0, custom: { from: b.start, to: b.end } });
                   }}>{t(g === "day" ? "an.open.day" : g === "month" ? "an.open.month" : "an.open.week")}</button>
-                </div>
-              )}
-            </div>
+                </>
+              )} />
             <p className="mlegend">{smooth && <span><i className="lg-smooth" style={{ background: c.hue[1] }} />{t(pid === "weight" ? "an.lg.trend" : "an.lg.avg7")}</span>}{goalOnChart != null && <span><i className="lg-goal" />{t("an.lg.goal")}</span>}{toGoal != null && <span>{toGoal > 0 ? t("an.lg.toGoal", { kg: fmtKg(toGoal, lang), goal: fmtKg(goal!, lang) }) : t("an.lg.goalMet")}</span>}{events.some((x) => x > 0) && <span>{t("an.lg.stars")}</span>}</p>
             </>)}
           </>

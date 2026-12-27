@@ -6,6 +6,7 @@ import { num } from "../lib/format";
 import type { Habit, HabitMeasure, Lang, MeasureType } from "../lib/types";
 import { iso } from "../lib/date";
 import { MEASURE_TYPES } from "../lib/types";
+import { ask } from "./Ask";
 import { Head } from "./Head";
 import { HabitMarker } from "./HabitMarker";
 
@@ -76,7 +77,7 @@ export function HabitEditor({ habit, onSave, onDelete }: { habit: Habit; onSave:
 
       <div className="pill-row">
         <button type="button" className="primary compact" disabled={!h.title.trim() || !changed} onClick={() => onSave({ ...h, title: h.title.trim(), minVersion: h.minVersion.trim() })}>{t("common.save")}</button>
-        {onDelete && <button type="button" className="danger compact" onClick={() => confirm(t("hb.deleteConfirm")) && onDelete()}>{t("common.delete")}</button>}
+        {onDelete && <button type="button" className="danger compact" onClick={() => void ask({ title: t("hb.deleteQ", { h: habit.title || t("habit.name") }), text: t("hb.deleteText"), yes: t("common.delete") }).then((ok) => { if (ok) onDelete(); })}>{t("common.delete")}</button>}
       </div>
     </div>
   );

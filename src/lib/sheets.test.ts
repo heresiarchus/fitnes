@@ -69,7 +69,8 @@ describe("buildSheets", () => {
     expect(p.sheets["Щоденник"].rows.map((r) => r[2])).toEqual(["можна"]);
     expect(p.sheets["Щоденник-лічильник"].rows).toEqual([["2026-11-11", 2]]);
     expect(JSON.stringify(p)).not.toContain("секрет");
-    expect(p.sheets["Справи"].rows).toHaveLength(1);
+    // Tasks were removed from the app; old records of that kind stay out of the sheet.
+    expect(p.sheets["Справи"]).toBeUndefined();
     expect(JSON.stringify(p)).not.toContain("прогулявся");
     const shared: Item[] = [...items, { id: "dd-2026-11-11", kind: "diary", date: "2026-11-11", event: "прогулявся", share: true, createdAt: u, updatedAt: u }];
     const t = buildSheets(days, shared, DEFAULT_HABITS, new Date(u)).sheets["Дні"];

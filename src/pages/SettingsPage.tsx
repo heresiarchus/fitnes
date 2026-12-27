@@ -5,13 +5,12 @@ import { Head } from "../components/Head";
 import { AccountCard } from "../components/AccountCard";
 import { HabitEditor } from "../components/HabitEditor";
 import { Stepper } from "../components/Stepper";
-import { SyncBadge } from "../components/SyncBadge";
+import { OldCopyCard } from "../components/OldCopyCard";
 import { Link, useParams } from "react-router-dom";
 import { SettingsMenu } from "./SettingsMenu";
-import { deleteRecords, liveDays, liveItems, newId, normalizeSettings, saveDays, saveItems, setSheetsConfig, setSyncConfig, updateSettings, useHealthState, useItems, useSheetsConfig, useSyncConfig, type WipeChoice } from "../db";
+import { deleteRecords, liveDays, liveItems, newId, normalizeSettings, saveDays, saveItems, setSheetsConfig, updateSettings, useHealthState, useItems, useSheetsConfig, useSyncConfig, type WipeChoice } from "../db";
 import { parseHistory } from "../lib/history";
 import { connectHealth, diagnoseHealth, disconnectHealth, healthReport, HISTORY_DAYS, openHealthSettings, pullHealth, QUOTA, todayHealth, type TypeReport } from "../health";
-import { makePairCode, readPairCode } from "../sync/pair";
 import { GOAL_DEFS } from "../lib/goals";
 import { type NearbyDevice, scanNearby } from "../scale";
 import { isScriptUrl } from "../lib/sheets";
@@ -25,8 +24,6 @@ import { makeBackup, parseBackup } from "../lib/backup";
 import { downloadFile } from "../lib/download";
 import { num } from "../lib/format";
 import { applySamsung, emptySamsung, parseSamsungFile } from "../lib/samsung";
-import { syncNow } from "../sync/engine";
-import { checkRepo, SyncError } from "../sync/github";
 import type { DaysMap, Lang, Phase, ReminderCfg, Settings, Theme } from "../lib/types";
 import { fromWatch, PALETTES, type Palette, type ReminderKind, SOURCE_KEYS } from "../lib/types";
 
@@ -67,10 +64,6 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
   const samsungRef = useRef<HTMLInputElement>(null);
   const [samsung, setSamsung] = useState<Status>({ text: "" });
   const syncCfg = useSyncConfig();
-  const [repo, setRepo] = useState("");
-  const [token, setToken] = useState("");
-  const [connecting, setConnecting] = useState(false);
-  const [syncMsg, setSyncMsg] = useState<Status>({ text: "" });
   const [notifOk, setNotifOk] = useState(true);
   useEffect(() => { if (isNative) void notificationsAllowed().then(setNotifOk); }, []);
   const setReminder = (k: ReminderKind, patch: Partial<ReminderCfg>) =>
@@ -208,45 +201,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
   const addHabit = () =>
     updateSettings({ habits: [...settings.habits, { id: newId("habit"), title: t("hb.newTitle"), minVersion: "", enabled: true, activeFrom: iso(new Date()), remind: null, measure: defaultMeasure("count", settings.lang) }] });
 
-  const pair = readPairCode(token);
-  async function copyPairCode() {
-    if (!syncCfg) return;
-    const code = makePairCode(syncCfg.repo, syncCfg.token);
-    try { await navigator.clipboard.writeText(code); setSyncMsg({ text: t("sync.codeCopied"), kind: "ok" }); }
-    catch { window.prompt(t("sync.copyCode"), code); }
-  }
-
-  async function connect() {
-    if (pair) { await connectWith(pair.repo, pair.token); return; }
-    await connectWith(repo, token.trim());
-  }
-
-  async function connectWith(repoIn: string, tokenIn: string) {
-    const r = repoIn.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/+$/, "");
-    if (!/^[\w.-]+\/[\w.-]+$/.test(r)) { setSyncMsg({ text: t("sync.badRepo"), kind: "err" }); return; }
-    setConnecting(true);
-    setSyncMsg({ text: t("sync.connecting") });
-    try {
-      await checkRepo(r, tokenIn);
-      await setSyncConfig({ provider: "github", repo: r, token: tokenIn, path: "fitnes-data.json" });
-      setRepo("");
-      setToken("");
-      setSyncMsg({ text: "" });
-      await syncNow();
-    } catch (e) {
-      const code = e instanceof SyncError ? e.code : "http";
-      setSyncMsg({ text: t(`sync.err.${code}` as MessageKey), kind: "err" });
-    } finally {
-      setConnecting(false);
-    }
-  }
-
-  async function disconnect() {
-    await setSyncConfig(null);
-    await syncNow();
-  }
-
-  if (!cat) return <SettingsMenu settings={settings} syncOn={!!syncCfg} sheets={sheets} />;
+  if (!cat) return <SettingsMenu settings={settings} oldCopy={!!syncCfg} sheets={sheets} />;
   const catTitle = t(`cat.${cat}` as MessageKey);
   // Keyed by category, so help left open on one page doesn't stay open on the next.
   return (
@@ -377,50 +332,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
           </>
         ) : <p className="help-text">{t("scale.webOnly")}</p>}
       </section>
-      <section className="block">
-        <details className="adv" open={!!syncCfg}>
-          <summary>{t("adv.title")}</summary>
-          <div className="ctx">
-        <Head title={t("adv.github")} help={t("h.github")} />
-        <SyncBadge detailed />
-        {syncCfg ? (
-          <>
-            <p className="status" style={{ margin: 0 }}>{t("sync.connectedTo", { repo: syncCfg.repo })}</p>
-            <div className="actions">
-              <button type="button" onClick={() => void syncNow()}>{t("sync.now")}</button>
-              <button type="button" onClick={copyPairCode}>{t("sync.copyCode")}</button>
-              <button type="button" className="danger" onClick={disconnect}>{t("sync.disconnect")}</button>
-            </div>
-          </>
-        ) : (
-          <>
-            <Head as="label" title={null} helpLabel={t("help.sync.how")} help={(
-              <ol className="steps-list">
-                <li>{t("sync.step1")}</li>
-                <li>{t("sync.step2")}</li>
-                <li>{t("sync.step3")}</li>
-              </ol>
-            )} />
-            <div className="fields one">
-              <div className="field">
-                <Head as="label" title={t("sync.code")} help={t("sync.codeHelp")} />
-                <input type="password" autoComplete="off" aria-label={t("sync.code")} placeholder={t("sync.codePh")} value={token} onChange={(e) => setToken(e.target.value)} />
-              </div>
-              {pair ? <span className="status ok">{t("sync.repoFromCode", { repo: pair.repo })}</span> : (
-                <label className="field"><span>{t("sync.repo")}</span>
-                  <input type="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="heresiarchus/fitnes-data" value={repo} onChange={(e) => setRepo(e.target.value)} />
-                </label>
-              )}
-            </div>
-            <div className="actions">
-              <button type="button" className="primary" onClick={connect} disabled={connecting || !token.trim() || (!pair && !repo.trim())}>{t("sync.connect")}</button>
-            </div>
-          </>
-        )}
-        {syncMsg.text && <p className={"status " + (syncMsg.kind ?? "")} role="status">{syncMsg.text}</p>}
-          </div>
-        </details>
-      </section>
+      <OldCopyCard />
         </>
       )}
       {cat === "sources" && (

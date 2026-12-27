@@ -4,6 +4,7 @@ import { useI18n } from "../i18n";
 import { ddmm, parseIso } from "../lib/date";
 import { fmt, monthName } from "../lib/format";
 import type { DiaryItem } from "../lib/types";
+import { ask } from "./Ask";
 import { ChipScale } from "./ChipScale";
 
 const SCALE = Array.from({ length: 11 }, (_, i) => i);
@@ -72,7 +73,7 @@ function DiaryEdit({ entry, onClose }: { entry: DiaryItem; onClose: () => void }
       <RatingChips value={rating} onChange={setRating} />
       <label className="share-toggle"><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />{t("diary.share")}</label>
       <div className="dedit-actions">
-        <button type="button" className="danger-text" onClick={() => { if (confirm(t("diary.deleteConfirm"))) void deleteItem(entry).then(onClose); }}>{t("common.delete")}</button>
+        <button type="button" className="danger-text" onClick={() => void ask({ title: t("diary.deleteConfirm"), text: entry.event, yes: t("common.delete") }).then((ok) => { if (ok) void deleteItem(entry).then(onClose); })}>{t("common.delete")}</button>
         <button type="button" className="compact" onClick={onClose}>{t("common.cancel")}</button>
         <button type="button" className="compact primary" disabled={!text.trim()} onClick={save}>{t("diary.saveEdit")}</button>
       </div>

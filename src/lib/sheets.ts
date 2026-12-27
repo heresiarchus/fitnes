@@ -1,7 +1,7 @@
 import { addDays, iso } from "./date";
 import { periodSummaries } from "./summaries";
 import { sickBpReadings, sickBpsText, tempReadings, tempsText } from "./illness";
-import type { BpEpisode, BpReading, DayEntry, DayType, DiaryItem, Flag, Habit, HabitStatus, Item, MonthItem, PainArea, Symptom, TaskItem, WorkoutItem } from "./types";
+import type { BpEpisode, BpReading, DayEntry, DayType, DiaryItem, Flag, Habit, HabitStatus, Item, MonthItem, PainArea, Symptom, WorkoutItem } from "./types";
 import { BP_SLOTS } from "./types";
 
 type Cell = string | number;
@@ -124,7 +124,6 @@ export function buildSheets(days: DayEntry[], items: Item[], habits: Habit[], no
     }
   }
 
-  const tasks = liveItems.filter((i): i is TaskItem => i.kind === "task").sort((a, b) => (b.dueDate ?? "").localeCompare(a.dueDate ?? "") || b.id.localeCompare(a.id));
   const diary = liveItems.filter((i): i is DiaryItem => i.kind === "diary").sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   const months = liveItems.filter((i): i is MonthItem => i.kind === "hmonth").sort((a, b) => b.month.localeCompare(a.month));
   const workouts = liveItems.filter((i): i is WorkoutItem => i.kind === "workout").sort((a, b) => b.date.localeCompare(a.date) || b.start.localeCompare(a.start));
@@ -163,8 +162,6 @@ export function buildSheets(days: DayEntry[], items: Item[], habits: Habit[], no
       "Звички": table(["date", "habitId", "status", "detail", "reasonIfNo", ...extraKeys, "value", "unit"], ["date", "detail", "reasonIfNo", ...extraKeys, "unit"], habitRows),
       "Довідник звичок": table(["id", "title", "minVersion", "enabled", "activeFrom", "activeTo"], ["id", "title", "minVersion", "activeFrom", "activeTo"],
         habits.map((h) => [h.id, h.title, h.minVersion, h.enabled ? "yes" : "no", c(h.activeFrom), c(h.activeTo)])),
-      "Справи": table(["id", "title", "dueDate", "doneDate", "note", "updatedAt"], ["id", "title", "dueDate", "doneDate", "note", "updatedAt"],
-        tasks.map((x) => [x.id, x.title, c(x.dueDate), c(x.doneDate), c(x.note), x.updatedAt])),
       "Щоденник": table(["id", "date", "event", "feeling", "tag", "createdAt", "rating"], ["id", "date", "event", "feeling", "createdAt"],
         diary.filter((e) => e.share).map((e) => [e.id, e.date, e.event, c(e.feeling), c(e.tag), e.createdAt, c(e.rating)])),
       "Щоденник-лічильник": table(["date", "entries"], ["date"], [...counts.entries()].map(([d, k]) => [d, k])),

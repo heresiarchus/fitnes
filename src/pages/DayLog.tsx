@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ChipScale } from "../components/ChipScale";
-import { SyncWarning } from "../components/SyncBadge";
+import { AccountWarning } from "../components/AccountWarning";
+import { ask } from "../components/Ask";
 import { Card } from "../components/Card";
 import { DiaryAdd, DiaryList } from "../components/Diary";
 import { SamsungLine } from "../components/SamsungLine";
@@ -120,22 +121,22 @@ function DayForm({ date, today, entry, days, settings, rolled, onDate }: FormPro
       return sickBpOf(r) ? { ...p, sickBps: [...p.sickBps, r].sort(byTime), bpNew: emptySickBp() } : p;
     });
   }
-  const dropReading = (k: "temps" | "sickBps", i: number) => {
-    if (confirm(t("ill.removeConfirm"))) setF((p) => ({ ...p, [k]: p[k].filter((_, j) => j !== i) }));
+  const dropReading = async (k: "temps" | "sickBps", i: number, what: string) => {
+    if (await ask({ title: t("ill.removeConfirm"), text: what, yes: t("common.delete") })) setF((p) => ({ ...p, [k]: p[k].filter((_, j) => j !== i) }));
   };
   const lastTemp = tempOf(f.temps[f.temps.length - 1] ?? emptyTemp());
   const lastSickBp = f.sickBps.length ? sickBpOf(f.sickBps[f.sickBps.length - 1]) : null;
   const dec = (v: string) => (lang === "uk" ? v.replace(".", ",") : v);
   const painData = PAIN_AREAS.some((a) => f.pain[a] !== "") || f.flags.length > 0 || f.nightEpisode === "yes";
   // Unticking a block with something written in it asks first, then clears it.
-  function toggleIll() {
-    if (f.ill && illData && !confirm(t("ill.clearConfirm"))) return;
+  async function toggleIll() {
+    if (f.ill && illData && !(await ask({ title: t("ill.clearQ"), text: t("ill.clearText"), yes: t("form.clearYes") }))) return;
     setF((p) => (p.ill
       ? { ...p, ill: false, temps: [], tempNew: emptyTemp(), sickBps: [], bpNew: emptySickBp(), symptoms: [], symptomsOther: "" }
       : { ...p, ill: true }));
   }
-  function togglePain() {
-    if (f.painOn && painData && !confirm(t("pain.clearConfirm"))) return;
+  async function togglePain() {
+    if (f.painOn && painData && !(await ask({ title: t("pain.clearQ"), text: t("pain.clearText"), yes: t("form.clearYes") }))) return;
     setF((p) => (p.painOn
       ? { ...p, painOn: false, pain: { foot: "", back: "", shoulder: "" }, flags: [], nightEpisode: "", episodeNote: "" }
       : { ...p, painOn: true }));
@@ -230,7 +231,7 @@ function DayForm({ date, today, entry, days, settings, rolled, onDate }: FormPro
   }, []);
 
   async function onDelete() {
-    if (!confirm(t("form.deleteConfirm", { d: ddmm(date) }))) return;
+    if (!(await ask({ title: t("form.deleteConfirm", { d: ddmm(date) }), text: t("form.deleteText"), yes: t("common.delete") }))) return;
     await deleteDay(date);
     navigate("/history");
   }
@@ -279,7 +280,7 @@ function DayForm({ date, today, entry, days, settings, rolled, onDate }: FormPro
         </p>
         <SamsungLine entry={entry} settings={settings} onNoWeight={() => set("weightChoice", "no")} />
       </section>
-      <SyncWarning />
+      <AccountWarning />
 
       {!isWatch("weight") && (
         <Card icon="weight" title={t("form.weight")}
@@ -464,7 +465,7 @@ function DayForm({ date, today, entry, days, settings, rolled, onDate }: FormPro
               {f.temps.map((r, i) => (
                 <li key={`${i}-${r.time}-${r.value}`}>
                   <span>{r.time || "—"}</span><b>{dec(r.value)} °C</b>
-                  <button type="button" className="link" aria-label={t("common.delete")} onClick={() => dropReading("temps", i)}>✕</button>
+                  <button type="button" className="link" aria-label={t("common.delete")} onClick={() => dropReading("temps", i, `${r.time ? r.time + " · " : ""}${dec(r.value)} °C`)}>✕</button>
                 </li>
               ))}
             </ul>
@@ -482,7 +483,7 @@ function DayForm({ date, today, entry, days, settings, rolled, onDate }: FormPro
                 <li key={`${i}-${r.time}-${r.sys}-${r.dia}-${r.pulse}`}>
                   <span>{r.time || "—"}</span>
                   <b>{r.sys || "—"}/{r.dia || "—"}{r.pulse && <small> · {t("form.bpPulse").toLowerCase()} {r.pulse}</small>}</b>
-                  <button type="button" className="link" aria-label={t("common.delete")} onClick={() => dropReading("sickBps", i)}>✕</button>
+                  <button type="button" className="link" aria-label={t("common.delete")} onClick={() => dropReading("sickBps", i, `${r.time ? r.time + " · " : ""}${r.sys || "—"}/${r.dia || "—"}`)}>✕</button>
                 </li>
               ))}
             </ul>

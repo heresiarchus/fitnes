@@ -170,6 +170,7 @@ export interface SheetsConfig {
   lastHash?: string;
 }
 
+/** The connection to the old GitHub copy, kept only until its records are in the account. */
 export interface SyncConfig {
   provider: "github";
   /** "owner/name" of a private repository. */
@@ -253,6 +254,7 @@ export interface HabitMark {
 
 /** Records other than days; synced one by one by id. */
 interface ItemBase { id: string; updatedAt: string; deleted?: true }
+/** Tasks are gone from the app; records made earlier still travel with the account. */
 export interface TaskItem extends ItemBase { kind: "task"; title: string; dueDate?: string; doneDate?: string; note?: string }
 export interface DiaryItem extends ItemBase { kind: "diary"; date: string; event: string; /** How good it was, 0–10. */ rating?: number; feeling?: string; tag?: string; share: boolean; createdAt: string }
 export interface MonthItem extends ItemBase { kind: "hmonth"; month: string; tracker: string; runKm: number; walkKm: number; bikeKm: number; runs: number }
@@ -262,8 +264,6 @@ export interface WorkoutItem extends ItemBase {
   distanceKm?: number; avgHr?: number; maxHr?: number; kcal?: number; source?: string;
 }
 export type Item = TaskItem | DiaryItem | MonthItem | WorkoutItem;
-
-export const DIARY_TAGS = ["move", "food", "work", "study", "people", "other"] as const;
 
 /** A field comes from the watch only when Samsung Health is actually connected and the user chose it. */
 export const fromWatch = (s: Pick<Settings, "healthLinked" | "sources">, k: SourceKey) => s.healthLinked && s.sources[k];
