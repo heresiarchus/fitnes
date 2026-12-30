@@ -4,7 +4,8 @@ import { useHealthState } from "../db";
 import { useI18n } from "../i18n";
 import { fmtInt, fmtKg } from "../lib/format";
 import { bpSummary } from "../lib/stats";
-import type { DayEntry, Settings } from "../lib/types";
+import { shown, written } from "../lib/layout";
+import type { BuiltInField, DayEntry, Settings } from "../lib/types";
 import { fromWatch } from "../lib/types";
 import { isNative } from "../native";
 import { Icon } from "./Card";
@@ -19,20 +20,21 @@ export function SamsungLine({ entry, settings, onNoWeight }: { entry: DayEntry |
   const [open, setOpen] = useState(false);
   if (!settings.healthLinked || !Object.values(settings.sources).some(Boolean)) return null;
   const on = (k: Parameters<typeof fromWatch>[1]) => fromWatch(settings, k);
+  const vis = (id: BuiltInField) => shown(settings, id) || written(id, entry);
   const wait = t("watch.waitShort");
   const b = bpSummary(entry);
   const bpText = [b.morning, b.evening].filter(Boolean).map((x) => `${x!.sys}/${x!.dia}`).join(" · ");
   const tiles: [string, string | null][] = [];
-  if (on("steps")) tiles.push([t("cal.day.steps"), entry?.steps != null ? fmtInt(entry.steps, lang) : null]);
-  if (on("exercise")) {
+  if (on("steps") && vis("steps")) tiles.push([t("cal.day.steps"), entry?.steps != null ? fmtInt(entry.steps, lang) : null]);
+  if (on("exercise") && vis("workouts")) {
     tiles.push([t("cal.day.walk"), entry?.walkMin ? `${entry.walkMin} ${t("common.min")}` : null]);
     if (entry?.cardioMin) tiles.push([entry.cardioWhat || t("cal.day.cardio"), `${entry.cardioMin} ${t("common.min")}`]);
   }
-  if (on("weight")) tiles.push([t("cal.day.weight"), entry?.weight != null ? `${fmtKg(entry.weight, lang)} ${t("common.kg")}` : entry?.noWeight ? t("form.noWeightChosen") : null]);
-  if (on("bp")) tiles.push([t("cal.day.bp"), bpText || null]);
+  if (on("weight") && vis("weight")) tiles.push([t("cal.day.weight"), entry?.weight != null ? `${fmtKg(entry.weight, lang)} ${t("common.kg")}` : entry?.noWeight ? t("form.noWeightChosen") : null]);
+  if (on("bp") && (vis("bpAm") || vis("bpPm"))) tiles.push([t("cal.day.bp"), bpText || null]);
   if (on("sleep")) {
-    tiles.push([t("cal.day.sleep"), entry?.sleepMin ? `${Math.floor(entry.sleepMin / 60)}:${String(entry.sleepMin % 60).padStart(2, "0")}` : null]);
-    if (entry?.restingHr) tiles.push([t("cal.day.restingHr"), String(entry.restingHr)]);
+    if (vis("sleep")) tiles.push([t("cal.day.sleep"), entry?.sleepMin ? `${Math.floor(entry.sleepMin / 60)}:${String(entry.sleepMin % 60).padStart(2, "0")}` : null]);
+    if (entry?.restingHr && vis("restingHr")) tiles.push([t("cal.day.restingHr"), String(entry.restingHr)]);
   }
   const updated = health?.lastPullAt ? new Date(health.lastPullAt).toTimeString().slice(0, 5) : null;
   const have = tiles.filter(([, v]) => v != null);

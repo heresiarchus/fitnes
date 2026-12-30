@@ -1,6 +1,6 @@
 import { parseIso } from "./date";
 import { activeHabits, habitAnswered } from "./habits";
-import type { BuiltInField, DayEntry, FieldId, FieldRule, Habit, Item, Settings } from "./types";
+import type { BuiltInField, DayEntry, FieldId, FieldRule, Habit, Item, Settings, SourceKey } from "./types";
 
 /*
  * What the day's record asks for. Every place that shows, asks for, reminds of or sends an answer
@@ -8,30 +8,66 @@ import type { BuiltInField, DayEntry, FieldId, FieldRule, Habit, Item, Settings 
  * touches what is already written.
  */
 
-/** The fields by block, in the order of the day's page. */
-export const BLOCKS: { id: string; fields: BuiltInField[] }[] = [
+export type BlockId = "weight" | "habits" | "watch" | "strength" | "bp" | "evening";
+/** The fields by block, in the usual order of the day's page. The person's habits are the fields of theirs. */
+const BLOCKS: { id: BlockId; fields: BuiltInField[] }[] = [
   { id: "weight", fields: ["weight"] },
+  { id: "habits", fields: [] },
   { id: "watch", fields: ["steps", "workouts", "sleep", "restingHr"] },
   { id: "strength", fields: ["strength"] },
   { id: "bp", fields: ["bpAm", "bpPm"] },
-  { id: "evening", fields: ["feel", "energyAm", "energyPm", "dayType", "partner", "diary", "note"] },
-  { id: "body", fields: ["ill", "pain"] },
+  { id: "evening", fields: ["feel", "energyAm", "energyPm", "dayType", "partner", "diary", "note", "ill", "pain"] },
 ];
 /** Asked for unless the person says otherwise. */
-const REQUIRED = new Set<BuiltInField>(["weight", "feel", "energyAm", "energyPm", "dayType", "partner", "diary"]);
-/** Nothing to answer by hand, so nothing to ask for. */
-export const NEVER_ASKED = new Set<BuiltInField>(["steps", "workouts", "sleep", "restingHr", "ill", "pain"]);
+const REQUIRED = new Set<FieldId>(["weight", "feel", "energyAm", "energyPm", "dayType", "partner", "diary"]);
+/** Nothing to answer by hand every day, so nothing to ask for. */
+export const NEVER_ASKED = new Set<FieldId>(["steps", "workouts", "sleep", "restingHr", "ill", "pain"]);
 
 export const habitField = (h: Pick<Habit, "id">): FieldId => `habit:${h.id}`;
 
-/** How a field is used; evening pressure used to be asked for by a reminder of its own. */
+/** The list with what the person has put in order first; the rest stays where it was, after the one before it. */
+function inOrder<T>(list: T[], key: (x: T) => string, order: string[] | undefined): T[] {
+  if (!order?.length) return list;
+  let last = -1;
+  return list.map((x) => { const i = order.indexOf(key(x)); if (i >= 0) last = i; return { x, at: i >= 0 ? i : last + 0.5 }; }).sort((a, b) => a.at - b.at).map(({ x }) => x);
+}
+
+/** The day's page: its blocks and their fields, in order. Habits keep the order of their own list. */
+export const blocksOf = (s: Settings): { id: BlockId; fields: FieldId[] }[] =>
+  inOrder(BLOCKS, (b) => b.id, s.layoutOrder).map((b) => ({ id: b.id, fields: b.id === "habits" ? s.habits.map(habitField) : inOrder<FieldId>(b.fields, (f) => f, s.layoutOrder) }));
+
+/** One step up (-1) or down (1) for a block or a field within its block: what to save, or null at the edge. */
+export function moved(s: Settings, id: string, by: -1 | 1): Partial<Settings> | null {
+  const swap = <T,>(list: T[], i: number): T[] | null => { const j = i + by; if (i < 0 || j < 0 || j >= list.length) return null; const out = [...list]; [out[i], out[j]] = [out[j], out[i]]; return out; };
+  if (id.startsWith("habit:")) { const habits = swap(s.habits, s.habits.findIndex((h) => habitField(h) === id)); return habits && { habits }; }
+  const all = blocksOf(s), b = all.findIndex((x) => x.id === id);
+  const flat = (list: typeof all) => list.flatMap((x) => [x.id as string, ...(x.id === "habits" ? [] : x.fields)]);
+  // A block with one field of the same name is moved as a block.
+  if (b >= 0) { const next = swap(all, b); return next && { layoutOrder: [...new Set(flat(next))] }; }
+  const own = all.findIndex((x) => x.fields.includes(id as FieldId));
+  const fields = own < 0 ? null : swap(all[own].fields, all[own].fields.indexOf(id as FieldId));
+  return fields && { layoutOrder: [...new Set(flat(all.map((x, i) => (i === own ? { ...x, fields } : x))))] };
+}
+
+/** How a field is used. A habit is put away with its own switch; evening pressure used to be asked for by a reminder's. */
 export function useOf(s: Settings, id: FieldId): "req" | "opt" | "off" {
   const own = s.layout?.[id]?.use;
-  if (own) return own === "req" && NEVER_ASKED.has(id as BuiltInField) ? "opt" : own;
-  if (id.startsWith("habit:") || REQUIRED.has(id as BuiltInField) || (id === "bpPm" && s.reminders.bp.on)) return "req";
-  return "opt";
+  if (id.startsWith("habit:")) return s.habits.find((h) => habitField(h) === id)?.enabled ? (own === "opt" ? "opt" : "req") : "off";
+  if (own) return own === "req" && NEVER_ASKED.has(id) ? "opt" : own;
+  return REQUIRED.has(id) || (id === "bpPm" && s.reminders.bp.on) ? "req" : "opt";
 }
 export const shown = (s: Settings, id: FieldId) => useOf(s, id) !== "off";
+
+/** How many fields the day's page shows. */
+export const layoutCount = (s: Settings) => blocksOf(s).flatMap((b) => b.fields).filter((id) => shown(s, id)).length;
+
+/** Whether the watch is read for this: not for what was put away, except the numbers a goal still counts. */
+export function collected(s: Settings, k: SourceKey): boolean {
+  if (k === "steps") return shown(s, "steps") || s.goals.some((g) => g.on && (g.metric === "steps" || g.metric === "distanceKm" || g.metric === "activeMin"));
+  if (k === "exercise") return shown(s, "workouts") || s.goals.some((g) => g.on && (g.metric === "activeKcal" || g.metric === "activeMin"));
+  if (k === "sleep") return shown(s, "sleep") || shown(s, "restingHr") || s.goals.some((g) => g.on && g.metric === "sleepH");
+  return k === "bp" ? shown(s, "bpAm") || shown(s, "bpPm") : shown(s, "weight");
+}
 
 /** The answer is due on this day. A field asked for by the kind of day waits until the kind is chosen. */
 export function required(s: Settings, id: FieldId, date: string, day?: Pick<DayEntry, "dayType">): boolean {
@@ -40,9 +76,6 @@ export function required(s: Settings, id: FieldId, date: string, day?: Pick<DayE
   if (r?.types?.length) return !!day?.dayType && r.types.includes(day.dayType);
   return !r?.days?.length || r.days.includes(parseIso(date).getDay());
 }
-
-/** The habits this day's page shows. */
-export const dayHabits = (s: Settings, date: string): Habit[] => activeHabits(s.habits, date).filter((h) => shown(s, habitField(h)));
 
 /** Whether the day has its answer to a field that can be asked for. */
 export function answered(id: BuiltInField, d: DayEntry | undefined, hasDiary: boolean): boolean {
@@ -65,9 +98,15 @@ export function answered(id: BuiltInField, d: DayEntry | undefined, hasDiary: bo
 /** Everything due on this day, and what of it is still without an answer. */
 export function dayAsks(s: Settings, date: string, day: DayEntry | undefined, hasDiary: boolean): { asked: FieldId[]; missing: FieldId[] } {
   const asked: FieldId[] = [], missing: FieldId[] = [];
-  for (const id of BLOCKS.flatMap((b) => b.fields)) if (required(s, id, date, day)) { asked.push(id); if (!answered(id, day, hasDiary)) missing.push(id); }
-  for (const h of dayHabits(s, date)) if (required(s, habitField(h), date, day)) { asked.push(habitField(h)); if (!habitAnswered(day, h)) missing.push(habitField(h)); }
+  for (const id of blocksOf(s).flatMap((b) => (b.id === "habits" ? [] : b.fields)) as BuiltInField[]) if (required(s, id, date, day)) { asked.push(id); if (!answered(id, day, hasDiary)) missing.push(id); }
+  for (const h of activeHabits(s.habits, date)) if (required(s, habitField(h), date, day)) { asked.push(habitField(h)); if (!habitAnswered(day, h)) missing.push(habitField(h)); }
   return { asked, missing };
+}
+
+/** How much of what the day asks for has its answer. */
+export function dayAnswers(s: Settings, date: string, day: DayEntry | undefined, hasDiary: boolean): { done: number; total: number } {
+  const { asked, missing } = dayAsks(s, date, day, hasDiary);
+  return { done: asked.length - missing.length, total: asked.length };
 }
 
 /** The day's values each field stands for. */
@@ -81,6 +120,13 @@ const VALUES: Record<BuiltInField, (keyof DayEntry)[]> = {
   ill: ["ill", "temps", "sickBps", "temp", "tempTime", "sickBp", "symptoms", "symptomsOther"],
   pain: ["pain", "painOn", "flags", "nightEpisode", "episodeNote", "bpEpisodes"],
 };
+
+/** The day holds something of this field: then it is shown even when the field was put away since. */
+export function written(id: BuiltInField, d: DayEntry | undefined): boolean {
+  if (id === "bpAm" || id === "bpPm") return answered(id, d, false);
+  // "No" is an answer to whether she was around; elsewhere it is only an empty tick.
+  return !!d && VALUES[id].some((k) => d[k] !== undefined && (d[k] !== false || k === "partnerHere"));
+}
 
 /** Goes to the Google table now. */
 export const toGoogle = (r: FieldRule | undefined) => !r?.kept?.some(([, to]) => !to);

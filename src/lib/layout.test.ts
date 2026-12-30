@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "../db";
-import { dayAsks, dayHabits, forTable, required, shown, toGoogle, useOf, withGoogle } from "./layout";
+import { blocksOf, collected, dayAsks, dayAnswers, forTable, moved, required, shown, toGoogle, useOf, withGoogle, written } from "./layout";
 import { mergeSettings, stampedSettings } from "./merge";
 import type { DayEntry, FieldRule, Item, Settings } from "./types";
 
@@ -17,10 +17,12 @@ describe("what the day's record asks for", () => {
     expect(dayAsks(bp, D, undefined, false).missing).toContain("bpPm");
   });
   it("follows the settings: optional and hidden fields aren't asked for", () => {
-    const s = S({ weight: { use: "opt" }, partner: { use: "off" }, "habit:eat_before_pc": { use: "off" }, note: { use: "req" } });
+    const s = S({ weight: { use: "opt" }, partner: { use: "off" }, "habit:eat_before_pc": { use: "opt" }, note: { use: "req" } });
     expect(dayAsks(s, D, undefined, true).missing).toEqual(["feel", "energyAm", "energyPm", "dayType", "note", "habit:move_before_pc"]);
     expect([shown(s, "weight"), shown(s, "partner")]).toEqual([true, false]);
-    expect(dayHabits(s, D).map((h) => h.id)).toEqual(["move_before_pc"]);
+    expect(shown({ ...s, habits: s.habits.map((h) => ({ ...h, enabled: false })) }, "habit:move_before_pc")).toBe(false);
+    // A day that has it written down still shows it.
+    expect([written("partner", day({ partnerHere: false })), written("partner", day()), written("ill", day({ ill: true })), written("bpPm", day({ bp: { m1: { sys: 1, dia: 1, pulse: 1 } } }))]).toEqual([true, false, true, false]);
     // The watch answers by itself: there is nothing to ask a person.
     expect(useOf(S({ sleep: { use: "req" } }), "sleep")).toBe("opt");
   });
@@ -28,6 +30,31 @@ describe("what the day's record asks for", () => {
     const s = S({ weight: { days: [1, 4] }, bpPm: { use: "req", types: ["duty", "postduty"] } });
     expect(["2026-12-28", "2026-12-29", "2026-12-31"].map((d) => required(s, "weight", d))).toEqual([true, false, true]);
     expect([undefined, "normal", "duty"].map((t) => required(s, "bpPm", D, day({ dayType: t as DayEntry["dayType"] })))).toEqual([false, false, true]);
+  });
+  it("counts what is answered, a watch weight and a movement habit included", () => {
+    expect(dayAnswers(DEFAULT_SETTINGS, D, undefined, false)).toEqual({ done: 0, total: 9 });
+    expect(dayAnswers(DEFAULT_SETTINGS, D, day({ weight: 90, walkMin: 15, energyAm: 3 }), true)).toEqual({ done: 4, total: 9 });
+    expect(dayAnswers(S({ weight: { use: "opt" }, energyAm: { use: "off" } }), D, undefined, true)).toEqual({ done: 1, total: 7 });
+  });
+  it("keeps the person's order, and a field it doesn't know stays at its place", () => {
+    const ids = (s: Settings) => blocksOf(s).map((b) => b.id);
+    expect(ids(DEFAULT_SETTINGS)).toEqual(["weight", "habits", "watch", "strength", "bp", "evening"]);
+    const up = { ...DEFAULT_SETTINGS, ...moved(DEFAULT_SETTINGS, "evening", -1) };
+    expect(ids(up)).toEqual(["weight", "habits", "watch", "strength", "evening", "bp"]);
+    const note = { ...up, ...moved(up, "note", -1) };
+    expect(blocksOf(note).find((b) => b.id === "evening")!.fields).toEqual(["feel", "energyAm", "energyPm", "dayType", "partner", "note", "diary", "ill", "pain"]);
+    expect(ids(note)).toEqual(ids(up));
+    expect(moved(DEFAULT_SETTINGS, "weight", -1)).toBeNull();
+    expect(moved(DEFAULT_SETTINGS, "feel", -1)).toBeNull();
+    expect(moved(DEFAULT_SETTINGS, "habit:eat_before_pc", -1)!.habits!.map((h) => h.id).slice(0, 2)).toEqual(["eat_before_pc", "move_before_pc"]);
+    // "ill" is newer than the saved order: it stays after what it used to follow.
+    expect(blocksOf({ ...DEFAULT_SETTINGS, layoutOrder: ["evening", "note", "feel", "weight"] }).map((b) => [b.id, b.fields.length])[0]).toEqual(["evening", 9]);
+  });
+  it("the watch isn't read for what was put away, unless a goal counts it", () => {
+    const g = (metric: string, on = true) => [{ metric, target: 1, on }] as Settings["goals"];
+    expect([collected(S({}), "sleep"), collected(S({ sleep: { use: "off" } }, { goals: [] }), "sleep")]).toEqual([true, true]);
+    const off = { sleep: { use: "off" }, restingHr: { use: "off" }, steps: { use: "off" } } as Settings["layout"];
+    expect([collected(S(off, { goals: [] }), "sleep"), collected(S(off, { goals: [] }), "steps"), collected(S(off, { goals: g("steps") }), "steps"), collected(S(off, { goals: g("steps", false) }), "steps")]).toEqual([false, false, true, false]);
   });
   it("set on two devices, field by field", () => {
     const base = stampedSettings(DEFAULT_SETTINGS, DEFAULT_SETTINGS, "2026-12-28T06:00:00.000Z");

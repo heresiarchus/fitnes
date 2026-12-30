@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ChipScale } from "../components/ChipScale";
 import { AnswersTrail } from "../components/AnswersTrail";
@@ -18,13 +18,15 @@ import { useHour, useOpenedDay, useToday } from "../clock";
 import { deleteDay, deleteItem, saveItem, updateDay, useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { addDays, ddmm, iso, parseIso } from "../lib/date";
-import { applyForm, carriedOver, dayAnswers, type DayFormState, emptySickBp, emptyTemp, fromFormState, missingHabits, missingRequired, storedForm, takeStored, type SetRow, sickBpOf, stampRow, tempOf, toFormState } from "../lib/dayForm";
+import { applyForm, carriedOver, type DayFormState, emptySickBp, emptyTemp, fromFormState, storedForm, takeStored, type SetRow, sickBpOf, stampRow, tempOf, toFormState } from "../lib/dayForm";
 import { byTime } from "../lib/illness";
 import { sameDay } from "../lib/merge";
 import { fmtKg, num } from "../lib/format";
-import { activeHabits } from "../lib/habits";
+import { activeHabits, habitAnswered } from "../lib/habits";
+import { type BlockId, blocksOf, dayAsks, habitField, required, shown, written } from "../lib/layout";
+import { dueName } from "../lib/due";
 import { lastStrengthFor, previousBp, previousWeight, previousWorkout } from "../lib/stats";
-import type { BpSlot, DayEntry, DaysMap, Flag, PainArea, Settings, SourceKey, Symptom } from "../lib/types";
+import type { BpSlot, BuiltInField, DayEntry, DaysMap, FieldId, Flag, PainArea, Settings, SourceKey, Symptom } from "../lib/types";
 import { fromWatch, SOURCE_KEYS } from "../lib/types";
 import { BP_SLOTS, DAY_TYPES, EXERCISES, FLAGS, HEART_FLAGS, PAIN_AREAS, SYMPTOMS } from "../lib/types";
 
@@ -165,15 +167,19 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
   const hour = useHour();
   const evening = date < today || hour >= EVENING_HOUR;
   const hasDiary = (diary ?? []).some((x) => x.date === date);
+  const opt = { habits, watch, labels: { walk: t("cal.day.walk").toLowerCase(), strength: t("cal.day.strength").toLowerCase(), min: t("common.min"), auto: t("habit.auto") } };
+  /** The day as the form has it now, saved or not: what is due is counted from it. */
+  const draft = fromFormState(date, f, new Date(), { ...opt, keep: entry }) ?? undefined;
   // While the diary is loading it isn't counted as missing.
   // The same things the evening check and the morning after ask about: "all done" here means nothing is asked later.
-  const left = missingRequired(f, watchWeight, diary === undefined || hasDiary).filter((m) => m === "weight" || evening).map((m) => t(`day.left.${m}` as MessageKey));
-  if (evening) {
-    if (settings.reminders.bp.on && !entry?.bp?.e1 && !entry?.bp?.e2) left.push(t("day.left.bp"));
-    left.push(...missingHabits(f, habits).map((h) => `«${h.title}»`));
-  }
+  const { asked, missing } = dayAsks(settings, date, draft, diary === undefined || hasDiary);
+  const left = missing.filter((id) => evening || id === "weight" || id === "bpAm")
+    .map((id) => (id.startsWith("habit:") ? `«${habits.find((h) => habitField(h) === id)?.title}»` : dueName({ kind: "field", id: id as BuiltInField }, t)));
+  /** A field put away in the settings is still shown on a day that has it written down. */
+  const vis = (id: BuiltInField) => shown(settings, id) || written(id, entry);
   // The evening's own answers, whatever the time: the card's tick shows only when all are given.
-  const eveningLeft = missingRequired(f, true, diary === undefined || hasDiary).filter((m) => m !== "weight");
+  const blocks = blocksOf(settings), eveningIds = blocks.find((b) => b.id === "evening")!.fields as BuiltInField[];
+  const eveningAsked = eveningIds.some((id) => asked.includes(id)), eveningLeft = eveningIds.some((id) => missing.includes(id));
 
   const [openEx, setOpenEx] = useState<string | null>(null);
   /** "2×15 · 7,5 кг" */
@@ -212,7 +218,6 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
   const start = useRef(f);
   const dirty = useRef(false);
   const firstRender = useRef(true);
-  const opt = { habits, watch, labels: { walk: t("cal.day.walk").toLowerCase(), strength: t("cal.day.strength").toLowerCase(), min: t("common.min"), auto: t("habit.auto") } };
 
   async function persist() {
     if (!dirty.current) return;
@@ -310,48 +315,57 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
   })();
 
   const todayDiary = (diary ?? []).filter((x) => x.date === date);
-  const habitsDone = habits.length - missingHabits(f, habits).length;
-  const answers = dayAnswers(f, habits, watchWeight, diary === undefined || hasDiary);
+  const habitsDone = habits.filter((h) => habitAnswered(draft, h)).length;
+  const answers = { done: asked.length - missing.length, total: asked.length };
   const strengthDone = EXERCISES.filter((id) => f.ex[id].reps).length + f.custom.filter((c) => c.reps).length;
   const bpCount = BP_SLOTS.filter((sl) => f.bp[sl].sys && f.bp[sl].dia).length;
   const okChip = (text: string) => ({ text, tone: "ok" as const });
   const todoChip = (text: string) => ({ text, tone: "todo" as const });
 
-  return (
-    <>
-      {date === today && <YesterdayCard days={days} settings={settings} />}
-      <section className="block day-top">
-        <AnswersTrail date={date} {...answers} />
-        {rolled && (
-          <div className="rolled" role="status">
-            <span>{t("day.rolled")}</span>
-            <button type="button" className="compact" onClick={() => onDate(today)}>{t("day.toToday")}</button>
+  const eveningField: Partial<Record<FieldId, ReactNode>> = {
+    feel: <>
+        <span className="sub-h">{t("form.feel")}</span>
+        <ChipScale value={f.feel} onChange={(v) => set("feel", v)} values={[1, 2, 3, 4, 5]} label={t("form.feel")} clearable={false} />
+        <div className="scale-ends"><span>{t("form.feel.1")}</span><span>{t("form.feel.5")}</span></div>
+    </>,
+    energyAm: <div className="field"><span>{t("ctx.energyAm")}</span><Scale value={f.energyAm} onChange={(v) => set("energyAm", v)} values={[1, 2, 3, 4, 5]} label={t("ctx.energyAm")} /></div>,
+    energyPm: <div className="field"><span>{t("ctx.energyPm")}</span><Scale value={f.energyPm} onChange={(v) => set("energyPm", v)} values={[1, 2, 3, 4, 5]} label={t("ctx.energyPm")} /></div>,
+    dayType: (
+        <label className="field"><span>{t("ctx.dayType")}</span>
+          <select value={f.dayType} onChange={(e) => set("dayType", e.target.value as DayFormState["dayType"])}>
+            <option value="">{t("ctx.dayType.none")}</option>
+            {DAY_TYPES.map((k) => <option key={k} value={k}>{t(`ctx.dayType.${k}` as MessageKey)}</option>)}
+          </select>
+        </label>
+    ),
+    partner: (
+        <div className="field"><span>{t("ctx.partner")}</span>
+          <div className="seg full" role="radiogroup" aria-label={t("ctx.partner")}>
+            {(["yes", "no"] as const).map((v) => (
+              <button key={v} type="button" role="radio" aria-checked={f.partnerHere === v} className={f.partnerHere === v ? "on" : ""} onClick={() => set("partnerHere", f.partnerHere === v ? "" : v)}>{t(v === "yes" ? "ctx.yes" : "ctx.no")}</button>
+            ))}
           </div>
-        )}
-        <div className="pnav">
-          <button type="button" aria-label={t("form.prevDay")} onClick={() => shift(-1)}>‹</button>
-          <div className="pnav-mid">
-            {/* Readable date on top; the invisible date input underneath opens the calendar on tap. */}
-            <label className="date-pick">
-              <span>{dateLabel.rel && <small>{dateLabel.rel}</small>}{dateLabel.text}</span>
-              <input type="date" aria-label={t("form.date")} value={date} max={today} onChange={(e) => e.target.value && onDate(e.target.value)}
-                onClick={(e) => { try { (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.(); } catch { /* not allowed here */ } }} />
-            </label>
-            {date !== today && <button type="button" className="link" onClick={() => onDate(today)}>{t("form.today")}</button>}
-          </div>
-          <button type="button" aria-label={t("form.nextDay")} onClick={() => shift(1)} disabled={date >= today}>›</button>
         </div>
-        <p className={"day-left" + (left.length ? "" : " done")}>
-          {left.length ? t("day.left", { list: left.join(", ") }) : evening || f.feel ? t("day.allDone") : t("day.morningDone")}
-          {(saveErr || savedAt) && <small className={saveErr ? "err" : ""}>{saveErr || t("day.saved", { t: savedAt! })}</small>}
-        </p>
-        <SamsungLine entry={entry} settings={settings} onNoWeight={() => set("weightChoice", "no")} />
-      </section>
-      <AccountWarning />
-
-      {!isWatch("weight") && (
+    ),
+    diary: <>
+        <span className="sub-h">{t("diary.title")}</span>
+        <DiaryList entries={todayDiary} showDate={false} />
+        <DiaryAdd date={date} compact />
+    </>,
+    note: (
+        <label className="field"><span>{t("form.note")}</span>
+          <textarea className="short" maxLength={1000} value={f.note} placeholder={t("form.notePh")} onChange={(e) => set("note", e.target.value)} />
+        </label>
+    ),
+    ill: <div className="checks"><label><input type="checkbox" checked={f.ill} onChange={toggleIll} /> {t("ill.toggle")}</label></div>,
+    pain: <div className="checks"><label><input type="checkbox" checked={f.painOn} onChange={togglePain} /> {t("form.body")}</label></div>,
+  };
+  const manualSteps = !isWatch("steps") && vis("steps"), manualMoves = !isWatch("exercise") && vis("workouts");
+  const bpSlots = BP_SLOTS.filter((sl) => vis(sl[0] === "m" ? "bpAm" : "bpPm"));
+  const block: Record<BlockId, ReactNode> = {
+    weight: !isWatch("weight") && vis("weight") && (
         <Card id="day-weight" icon="weight" title={t("form.weight")}
-          status={f.weightChoice === "yes" ? okChip(`${fmtKg(num(f.weight), lang)} ${t("common.kg")}`) : f.weightChoice === "no" ? okChip(t("form.noWeightChosen")) : todoChip(t("form.required"))}>
+          status={f.weightChoice === "yes" ? okChip(`${fmtKg(num(f.weight), lang)} ${t("common.kg")}`) : f.weightChoice === "no" ? okChip(t("form.noWeightChosen")) : required(settings, "weight", date, draft) ? todoChip(t("form.required")) : undefined}>
           <div className={"weight-box" + (f.weightChoice === "yes" ? "" : " pending")}>
             <WeightPicker value={f.weight} onChange={(v) => setF((p) => weighed(p, v))} />
             <div className="weight-side">
@@ -376,25 +390,23 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
             </div>
           </div>
         </Card>
-      )}
-
-      {habits.length > 0 && (
+      ),
+    habits: habits.length > 0 && (
         <Card icon="habits" title={t("habit.title")} status={habitsDone === habits.length ? okChip("✓") : todoChip(`${habitsDone}/${habits.length}`)}>
           {habits.map((h) => (
             <HabitMarker key={h.id} habit={h} row={f.habits[h.id] ?? { status: "", detail: "", reason: "", extra: {} }}
               onChange={(row) => setF((p) => ({ ...p, habits: { ...p.habits, [h.id]: stampRow(p.habits[h.id], row, date) } }))} />
           ))}
         </Card>
-      )}
-
-      {(!isWatch("steps") || !isWatch("exercise")) && (
+      ),
+    watch: (manualSteps || manualMoves) && (
         <Card icon="move" title={t("form.cardioBlock")}>
-          {!isWatch("steps") && (
+          {manualSteps && (
             <div className="field"><span>{t("form.steps")}</span>
               <Stepper value={f.steps} onChange={(v) => set("steps", v)} step={500} max={100000} label={t("form.steps")} />
             </div>
           )}
-          {!isWatch("exercise") && (
+          {manualMoves && (
             <>
               <div className="field"><span>{t("form.walk")}</span>
                 <Stepper value={f.walk} onChange={(v) => set("walk", v)} step={5} max={600} label={t("form.walk")} />
@@ -427,9 +439,9 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
             </>
           )}
         </Card>
-      )}
-
-      <Card icon="strength" title={t("form.strength")} fold open={strengthDone > 0} status={strengthDone ? okChip(String(strengthDone)) : undefined}>
+      ),
+    strength: vis("strength") && (
+        <Card icon="strength" title={t("form.strength")} fold open={strengthDone > 0} status={strengthDone ? okChip(String(strengthDone)) : undefined}>
         {lastWorkout && (
           <div className="pill-row"><button type="button" className="pill" onClick={repeatWorkout}>↻ {t("form.repeatWorkout", { d: ddmm(lastWorkout.date) })}</button></div>
         )}
@@ -468,11 +480,11 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
         </div>
         <button type="button" className="link" onClick={() => set("custom", [...f.custom, { key: Date.now(), name: "", sets: "", reps: "", kg: "" }])}>{t("form.addCustom")}</button>
       </Card>
-
-      {!isWatch("bp") && (
+      ),
+    bp: !isWatch("bp") && bpSlots.length > 0 && (
         <Card icon="heart" title={t("form.bp")} fold open={bpOpen} status={bpCount ? okChip(String(bpCount)) : undefined}>
           <div className="bp-list">
-            {BP_SLOTS.map((slot) => {
+            {bpSlots.map((slot) => {
               const label = t(`form.bp.${slot}` as MessageKey);
               const r = f.bp[slot];
               const prev = lastBp?.[slot] ?? lastBp?.m1 ?? lastBp?.e1;
@@ -490,39 +502,48 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
           </div>
           <p className="status" style={{ margin: 0 }}>{t("form.bpHint")}</p>
         </Card>
-      )}
-
-      <Card id="day-evening" icon="moon" title={t("day.evening")} fold open={evening || goTo === "evening" || !!f.feel || todayDiary.length > 0 || f.ill || f.painOn}
-        status={!eveningLeft.length ? okChip("✓") : evening ? todoChip(t("form.required")) : undefined}>
-        <span className="sub-h">{t("form.feel")}</span>
-        <ChipScale value={f.feel} onChange={(v) => set("feel", v)} values={[1, 2, 3, 4, 5]} label={t("form.feel")} clearable={false} />
-        <div className="scale-ends"><span>{t("form.feel.1")}</span><span>{t("form.feel.5")}</span></div>
-        <div className="field"><span>{t("ctx.energyAm")}</span><Scale value={f.energyAm} onChange={(v) => set("energyAm", v)} values={[1, 2, 3, 4, 5]} label={t("ctx.energyAm")} /></div>
-        <div className="field"><span>{t("ctx.energyPm")}</span><Scale value={f.energyPm} onChange={(v) => set("energyPm", v)} values={[1, 2, 3, 4, 5]} label={t("ctx.energyPm")} /></div>
-        <label className="field"><span>{t("ctx.dayType")}</span>
-          <select value={f.dayType} onChange={(e) => set("dayType", e.target.value as DayFormState["dayType"])}>
-            <option value="">{t("ctx.dayType.none")}</option>
-            {DAY_TYPES.map((k) => <option key={k} value={k}>{t(`ctx.dayType.${k}` as MessageKey)}</option>)}
-          </select>
-        </label>
-        <div className="field"><span>{t("ctx.partner")}</span>
-          <div className="seg full" role="radiogroup" aria-label={t("ctx.partner")}>
-            {(["yes", "no"] as const).map((v) => (
-              <button key={v} type="button" role="radio" aria-checked={f.partnerHere === v} className={f.partnerHere === v ? "on" : ""} onClick={() => set("partnerHere", f.partnerHere === v ? "" : v)}>{t(v === "yes" ? "ctx.yes" : "ctx.no")}</button>
-            ))}
-          </div>
-        </div>
-        <span className="sub-h">{t("diary.title")}</span>
-        <DiaryList entries={todayDiary} showDate={false} />
-        <DiaryAdd date={date} compact />
-        <label className="field"><span>{t("form.note")}</span>
-          <textarea className="short" maxLength={1000} value={f.note} placeholder={t("form.notePh")} onChange={(e) => set("note", e.target.value)} />
-        </label>
-        <div className="checks">
-          <label><input type="checkbox" checked={f.ill} onChange={toggleIll} /> {t("ill.toggle")}</label>
-          <label><input type="checkbox" checked={f.painOn} onChange={togglePain} /> {t("form.body")}</label>
-        </div>
+      ),
+    evening: eveningIds.some(vis) && (
+        <Card id="day-evening" icon="moon" title={t("day.evening")} fold open={evening || goTo === "evening" || !!f.feel || todayDiary.length > 0 || f.ill || f.painOn}
+        status={eveningAsked && !eveningLeft ? okChip("✓") : evening && eveningLeft ? todoChip(t("form.required")) : undefined}>
+        {eveningIds.filter(vis).map((id) => <Fragment key={id}>{eveningField[id]}</Fragment>)}
       </Card>
+      ),
+  };
+
+  return (
+    <>
+      {date === today && <YesterdayCard days={days} settings={settings} />}
+      <section className="block day-top">
+        <AnswersTrail date={date} {...answers} />
+        {rolled && (
+          <div className="rolled" role="status">
+            <span>{t("day.rolled")}</span>
+            <button type="button" className="compact" onClick={() => onDate(today)}>{t("day.toToday")}</button>
+          </div>
+        )}
+        <div className="pnav">
+          <button type="button" aria-label={t("form.prevDay")} onClick={() => shift(-1)}>‹</button>
+          <div className="pnav-mid">
+            {/* Readable date on top; the invisible date input underneath opens the calendar on tap. */}
+            <label className="date-pick">
+              <span>{dateLabel.rel && <small>{dateLabel.rel}</small>}{dateLabel.text}</span>
+              <input type="date" aria-label={t("form.date")} value={date} max={today} onChange={(e) => e.target.value && onDate(e.target.value)}
+                onClick={(e) => { try { (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.(); } catch { /* not allowed here */ } }} />
+            </label>
+            {date !== today && <button type="button" className="link" onClick={() => onDate(today)}>{t("form.today")}</button>}
+          </div>
+          <button type="button" aria-label={t("form.nextDay")} onClick={() => shift(1)} disabled={date >= today}>›</button>
+        </div>
+        <p className={"day-left" + (left.length ? "" : " done")}>
+          {left.length ? t("day.left", { list: left.join(", ") }) : evening || f.feel ? t("day.allDone") : t("day.morningDone")}
+          {(saveErr || savedAt) && <small className={saveErr ? "err" : ""}>{saveErr || t("day.saved", { t: savedAt! })}</small>}
+        </p>
+        <SamsungLine entry={entry} settings={settings} onNoWeight={() => set("weightChoice", "no")} />
+      </section>
+      <AccountWarning />
+
+      {blocks.map((b) => <Fragment key={b.id}>{block[b.id]}</Fragment>)}
 
       {f.ill && (
         <Card icon="ill" title={t("ill.title")} sub={t("ill.sub")}>
@@ -609,7 +630,7 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
         </Card>
       )}
 
-      <DayDial day={fromFormState(date, f, new Date(), { ...opt, keep: entry }) ?? undefined} date={date} today={today} settings={settings} canEdit={canEditTime} onTime={setTime} />
+      <DayDial day={draft} date={date} today={today} settings={settings} canEdit={canEditTime} onTime={setTime} />
 
       {entry && <div className="pill-row day-delete"><button type="button" className="danger compact" onClick={onDelete}>{t("form.deleteDay")}</button></div>}
     </>

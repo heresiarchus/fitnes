@@ -139,6 +139,8 @@ export interface Settings {
   activeWeekGoal?: number;
   /** What the day's record asks for, by field (see lib/layout.ts); a field not listed is as it always was. */
   layout?: Partial<Record<FieldId, FieldRule>>;
+  /** The blocks and fields of the day's page in the person's own order; what isn't listed keeps its usual place. */
+  layoutOrder?: string[];
   /** Monday summary already closed for this week (Monday's date). */
   summarySeen?: string;
   updatedAt: string;

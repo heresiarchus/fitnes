@@ -7,7 +7,7 @@ const SH = "com.sec.android.app.shealth";
 
 const s = DEFAULT_SETTINGS; // evening check 23:20, every 5 min until 01:00
 const at = (d: number, h: number, m = 0) => new Date(2026, 10, d, h, m);
-const kinds = (r: ReturnType<typeof dueItems>) => r?.items.map((x) => (x.kind === "habit" ? x.habit.id : x.kind));
+const kinds = (r: ReturnType<typeof dueItems>) => r?.items.map((x) => (x.kind === "habit" ? x.habit.id : x.id));
 
 describe("evening check", () => {
   it("runs from 23:20 past midnight, still about the evening's day", () => {
@@ -51,19 +51,19 @@ describe("evening check", () => {
   });
   it("asks for weight, rating and every unmarked habit", () => {
     expect(dueItems(s, {}, at(12, 18))).toBeNull();
-    expect(kinds(dueItems(s, {}, at(12, 23, 25)))).toEqual(["weight", "feel", "context", "move_before_pc", "eat_before_pc"]);
+    expect(kinds(dueItems(s, {}, at(12, 23, 25)))).toEqual(["weight", "feel", "energyAm", "energyPm", "dayType", "partner", "move_before_pc", "eat_before_pc"]);
     // With the diary's dates known, a day without an entry asks for one.
     expect(kinds(dueItems(s, {}, at(12, 23, 25), new Set()))).toContain("diary");
     expect(kinds(dueItems(s, {}, at(12, 23, 25), new Set(["2026-11-12"])))).not.toContain("diary");
     const pressure = { ...s, reminders: { ...s.reminders, bp: { on: true, time: "" } } };
-    expect(kinds(dueItems(pressure, {}, at(13, 0, 30)))).toContain("bp");
+    expect(kinds(dueItems(pressure, {}, at(13, 0, 30)))).toContain("bpPm");
   });
   it("is done once everything is answered", () => {
     const day = { date: "2026-11-12", updatedAt: "x", noWeight: true as const, feel: 4, energyAm: 3, energyPm: 2, dayType: "normal" as const, partnerHere: true,
       habitLog: [{ habitId: "move_before_pc", status: "min" as const }, { habitId: "eat_before_pc", status: "rest" as const }] };
     expect(dueItems(s, { "2026-11-12": day }, at(13, 0, 10))).toBeNull();
     expect(dueItems(s, { "2026-11-12": day }, at(13, 0, 10), new Set(["2026-11-12"]))).toBeNull();
-    expect(kinds(dueItems(s, { "2026-11-12": { ...day, partnerHere: undefined } }, at(13, 0, 10)))).toEqual(["context"]);
+    expect(kinds(dueItems(s, { "2026-11-12": { ...day, partnerHere: undefined } }, at(13, 0, 10)))).toEqual(["partner"]);
     expect(dueItems(s, { "2026-11-12": { ...day, weight: 130, noWeight: undefined } }, at(12, 23, 30))).toBeNull();
   });
 });

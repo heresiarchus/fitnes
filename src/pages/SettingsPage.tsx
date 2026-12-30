@@ -5,6 +5,8 @@ import { Head } from "../components/Head";
 import { AccountCard } from "../components/AccountCard";
 import { EveningDays } from "../components/EveningDays";
 import { HabitEditor } from "../components/HabitEditor";
+import { RecordLayout } from "../components/RecordLayout";
+import { useOf } from "../lib/layout";
 import { Stepper } from "../components/Stepper";
 import { WidgetSettings } from "../components/WidgetSettings";
 import { OldCopyCard } from "../components/OldCopyCard";
@@ -52,7 +54,7 @@ const SubH = ({ title, help }: { title: string; help: string }) => <div classNam
 
 /** Explanations that belong to a whole settings category, shown behind "?" next to its title. */
 const CAT_HELP: Record<string, MessageKey> = {
-  account: "acc.help", goals: "goals.help", reminders: "remind.how", sources: "src.intro", habits: "habit.manageHelp", data: "settings.dataHint",
+  account: "acc.help", goals: "goals.help", reminders: "remind.how", sources: "src.intro", habits: "habit.manageHelp", layout: "lay.help", data: "settings.dataHint",
 };
 
 /** Read from one app when several wrote them, so nothing counts twice. */
@@ -402,7 +404,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
               {ev.on && <ReminderStylePicker value={ev.style} every={ev.every ?? 5} onChange={(style) => setReminder("evening", { style })}
                 sound={ev.sound} soundTitle={ev.soundTitle} onSound={(sound, soundTitle) => setReminder("evening", { sound, soundTitle: soundTitle ?? ev.soundTitle })} />}
               <SubH title={t("remind.includeBp")} help={t("h.rem.bp")} />
-              {onOff(settings.reminders.bp.on, (v) => setReminder("bp", { on: v }), t("remind.includeBp"))}
+              {onOff(useOf(settings, "bpPm") === "req", (v) => void updateSettings({ reminders: { ...settings.reminders, bp: { ...settings.reminders.bp, on: v } }, layout: { ...settings.layout, bpPm: { ...settings.layout?.bpPm, use: v ? "req" : "opt" } } }), t("remind.includeBp"))}
               <SubH title={t("remind.review")} help={t("h.rem.review")} />
               <div className="remind-ctl">
                 {onOff(settings.reminders.review.on, (v) => setReminder("review", { on: v }), t("remind.review"))}
@@ -415,6 +417,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
         </>
       )}
       {cat === "widget" && <WidgetSettings settings={settings} />}
+      {cat === "layout" && <RecordLayout settings={settings} />}
       {cat === "habits" && (
         <>
       <section className="block">

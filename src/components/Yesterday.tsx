@@ -2,12 +2,11 @@ import { useSyncExternalStore } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useHour, useToday } from "../clock";
 import { useItems } from "../db";
-import { type MessageKey, type TFn, useI18n } from "../i18n";
+import { type TFn, useI18n } from "../i18n";
 import { parseIso } from "../lib/date";
-import { dayAnswers, toFormState } from "../lib/dayForm";
+import { dayAnswers } from "../lib/layout";
 import { getDraft } from "../lib/draft";
-import { type DueItem, eveningDay, yesterdayGaps, YESTERDAY_UNTIL } from "../lib/due";
-import { activeHabits } from "../lib/habits";
+import { type DueItem, dueName, eveningDay, yesterdayGaps, YESTERDAY_UNTIL } from "../lib/due";
 import { getSnooze, setSnooze } from "../lib/snooze";
 import type { DaysMap, Lang, Settings } from "../lib/types";
 import { Icon } from "./Card";
@@ -30,7 +29,7 @@ const useMark = (k: string) => useSyncExternalStore(subscribe, () => read(k));
 
 /** "вага, оцінка дня, щоденник": the unanswered things by name. */
 export const missingNames = (items: DueItem[], t: TFn, date?: string) => items.map((m) => (m.kind === "habit" ? `«${m.habit.title}»`
-  : m.kind === "diary" && date && getDraft(date) ? t("day.left.diaryDraft") : t(`day.left.${m.kind}` as MessageKey))).join(", ");
+  : m.id === "diary" && date && getDraft(date) ? t("day.left.diaryDraft") : dueName(m, t))).join(", ");
 export const longDay = (d: string, lang: Lang) => parseIso(d).toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", { day: "numeric", month: "long" });
 
 function useGaps(days: DaysMap, settings: Settings) {
@@ -39,8 +38,7 @@ function useGaps(days: DaysMap, settings: Settings) {
   const gap = yesterdayGaps(settings, days, new Date(), diary && new Set(diary.map((d) => d.date)));
   if (!gap) return null;
   // How much is written down is said first: a missing answer must not look like a lost day.
-  const habits = activeHabits(settings.habits, gap.date);
-  return { ...gap, ...dayAnswers(toFormState(days[gap.date], "light", null, habits), habits, false, !!diary?.some((d) => d.date === gap.date)) };
+  return { ...gap, ...dayAnswers(settings, gap.date, days[gap.date], !!diary?.some((d) => d.date === gap.date)) };
 }
 
 /**

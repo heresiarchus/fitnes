@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyForm, carriedOver, fromFormState, missingHabits, missingRequired, storedForm, takeStored, toFormState } from "./dayForm";
+import { applyForm, carriedOver, fromFormState, storedForm, takeStored, toFormState } from "./dayForm";
 import { DEFAULT_HABITS } from "./habits";
 import type { DayEntry, Habit } from "./types";
 
@@ -33,15 +33,12 @@ describe("day form conversion", () => {
     const f = toFormState(undefined, "light", 130.5);
     expect(f.weight).toBe("130.5");
     expect(f.weightChoice).toBe("pending");
-    expect(missingRequired(f)).toEqual(["weight", "feeling", "energy", "dayType", "partner"]);
-    expect(missingRequired(f, false, false)).toContain("diary");
     f.steps = "100";
     expect(fromFormState("2026-11-11", f, now)?.weight).toBeUndefined();
     f.weightChoice = "yes";
     f.feel = "4";
     f.positive = " прогулявся ";
     f.energyAm = "3"; f.energyPm = "4"; f.dayType = "normal"; f.partnerHere = "no";
-    expect(missingRequired(f)).toEqual([]);
     const saved = fromFormState("2026-11-11", f, now)!;
     expect(saved.weight).toBe(130.5);
     expect(saved.feel).toBe(4);
@@ -100,10 +97,6 @@ describe("saving the form never erases pulled data", () => {
     const manual = fromFormState("2026-11-12", f, now, { keep })!;
     expect(manual.steps).toBe(100);
     expect(manual.sleepMin).toBe(410);
-  });
-  it("treats a watch weight as answered", () => {
-    const f = toFormState(undefined, "light");
-    expect(missingRequired(f, true)).toEqual(["feeling", "energy", "dayType", "partner"]);
   });
 });
 
@@ -215,11 +208,5 @@ describe("an open form and other hands on the same day", () => {
     // The form's own answer comes back from the storage tidied up: what is being typed stays.
     const typed = { ...was, note: "Good " }, stored = storedForm(day({ note: "Good" }), 90, []);
     expect(takeStored(was, stored, typed, typed, stored, was).form).toBe(typed);
-  });
-  it("counts a habit as answered by its value or by the movement", () => {
-    const glass: Habit = { id: "g", title: "Вода", minVersion: "", enabled: true, remind: null, measure: { type: "yesno" } };
-    const f = storedForm(day(), 90, [move, glass]);
-    expect(missingHabits(f, [move, glass]).map((h) => h.id)).toEqual(["m", "g"]);
-    expect(missingHabits({ ...f, walk: "15", habits: { ...f.habits, g: { ...f.habits.g, value: "no" } } }, [move, glass])).toEqual([]);
   });
 });
