@@ -122,11 +122,11 @@ export function WidgetSettings({ settings }: { settings: Settings }) {
   );
 }
 
-const OUTCOME: Record<string, MessageKey> = { ok: "wdg.r.ok", later: "wdg.r.later", error: "wdg.r.error", quota: "wdg.r.quota" };
+const WHY: Record<string, MessageKey> = { later: "wdg.r.later", error: "wdg.r.error", quota: "wdg.r.quota" };
 /** One round in words: by whom it was started, and how each part went. What isn't set up is left out. */
 function runText(r: BackgroundRun, t: TFn): string {
   const parts = r.page === "ok"
-    ? (["health", "account", "table"] as const).filter((k) => r[k] && r[k] !== "off").map((k) => `${t(`wdg.r.${k}`)} ${t(OUTCOME[r[k]!])}`)
+    ? (["health", "account", "table"] as const).filter((k) => r[k] && r[k] !== "off").map((k) => t(`wdg.r.${k}`) + (r[k] === "ok" ? " ✓" : ": " + t(WHY[r[k]!])))
     : [t(`wdg.r.${r.page}`)];
   return [t(`wdg.how.${r.how}`), ...parts, r.error].filter(Boolean).join(" · ");
 }
