@@ -2,6 +2,7 @@ import { useState } from "react";
 import { deleteItem, newId, saveItem } from "../db";
 import { useI18n } from "../i18n";
 import { ddmm, parseIso } from "../lib/date";
+import { type DiaryDraft, getDraft, putDraft } from "../lib/draft";
 import { fmt, monthName } from "../lib/format";
 import type { DiaryItem } from "../lib/types";
 import { ask } from "./Ask";
@@ -23,10 +24,10 @@ function RatingChips({ value, onChange }: { value: number | null; onChange: (v: 
 /** Adds one diary entry: what happened and how good it was (0–10). */
 export function DiaryAdd({ date, compact = false, initial = "", focus }: { date: string; compact?: boolean; initial?: string; /** Ready to write at once. */ focus?: boolean }) {
   const { t } = useI18n();
-  const [text, setText] = useState(initial);
-  const [rating, setRating] = useState<number | null>(null);
-  // Entries go to Claude unless switched off for one.
-  const [share, setShare] = useState(true);
+  // Written but not added yet: it waits here for this day, whatever happens to the page.
+  const [draft, setDraft] = useState<DiaryDraft>(() => getDraft(date) ?? { text: initial, rating: null, share: true });
+  const { text, rating, share } = draft;
+  const edit = (part: Partial<DiaryDraft>) => { const next = { ...draft, ...part }; setDraft(next); putDraft(date, next); };
   const [done, setDone] = useState(false);
   const ready = !!text.trim() && rating != null;
 
@@ -35,20 +36,20 @@ export function DiaryAdd({ date, compact = false, initial = "", focus }: { date:
     if (!event || rating == null) return;
     const now = new Date().toISOString();
     await saveItem({ id: newId("diary"), kind: "diary", date, event, rating, share, createdAt: now, updatedAt: now });
-    setText(""); setRating(null); setShare(true); setDone(true);
+    setDraft({ text: "", rating: null, share: true }); putDraft(date, null); setDone(true);
     setTimeout(() => setDone(false), 2000);
   }
 
   return (
     <div className="ctx">
       <textarea autoFocus={focus} className={compact ? "short" : ""} maxLength={500} value={text} placeholder={t("diary.eventPh")} aria-label={t("diary.event")}
-        onChange={(e) => setText(e.target.value)} />
-      <RatingChips value={rating} onChange={setRating} />
+        onChange={(e) => edit({ text: e.target.value })} />
+      <RatingChips value={rating} onChange={(v) => edit({ rating: v })} />
       <div className="pill-row between">
-        <label className="share-toggle"><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />{t("diary.share")}</label>
+        <label className="share-toggle"><input type="checkbox" checked={share} onChange={(e) => edit({ share: e.target.checked })} />{t("diary.share")}</label>
         <button type="button" className="primary compact" disabled={!ready} onClick={add}>{done ? "✓" : t("diary.add")}</button>
       </div>
-      {!!text.trim() && rating == null && <p className="status">{t("diary.needRating")}</p>}
+      {!!text.trim() && <p className="status">{t(rating == null ? "diary.needRating" : "diary.notAdded")}</p>}
     </div>
   );
 }

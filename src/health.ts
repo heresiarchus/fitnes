@@ -1,20 +1,23 @@
 import { Health } from "@capgo/capacitor-health";
-import { db, getHealthState, getSettings, saveDays, saveItems, setHealthState, updateSettings } from "./db";
+import { changeDays, db, type HealthState, getHealthState, getSettings, saveItems, setHealthState, updateSettings } from "./db";
 import { loadLang, makeT, type MessageKey } from "./i18n";
 import { addDays, iso } from "./lib/date";
 import { activeFromTotal, cleanWorkouts, coveredWorkouts, dayRanges, goneMinutes, type HcAggregate, type HcSample, type HcWorkout, isQuotaError, isSamsung, isWalk, itemKey, type KcalRecord, latestSamsung, mapHealth, MIN_WORKOUT_S, minuteShare, samsungDay, samsungTotal, seenWorkouts, splitByDay, staleWorkouts, type StepDay, type StepRecord, workoutItem } from "./lib/healthMap";
 import { applySamsung } from "./lib/samsung";
-import type { DayEntry, DaysMap, Settings, SourceKey, WorkoutItem } from "./lib/types";
+import type { Settings, SourceKey, WorkoutItem } from "./lib/types";
 import { SOURCE_KEYS } from "./lib/types";
-import { isNative } from "./native";
+import { isNative, onAppActive } from "./native";
 
 type HType = "steps" | "workouts" | "weight" | "bloodPressure" | "sleep" | "restingHeartRate" | "heartRate" | "calories" | "totalCalories" | "basalCalories" | "distance";
 const TYPES: Record<SourceKey, HType[]> = {
   steps: ["steps", "distance"], exercise: ["workouts", "heartRate", "calories", "totalCalories", "basalCalories"], weight: ["weight"], bp: ["bloodPressure"], sleep: ["sleep", "restingHeartRate"],
 };
 const ALL: HType[] = SOURCE_KEYS.flatMap((k) => TYPES[k]);
-/** Regular pulls look a week back; a full pull covers what Health Connect allows without history access. */
+/** An automatic pull starts with today and yesterday, so the numbers on the screen are fresh at once. */
+const NOW_DAYS = 2;
+/** Every hour it also looks a week back, and once a day as far as Health Connect allows without history access. */
 const RECENT_DAYS = 7;
+const RECENT_MS = 3600 * 1000;
 const FULL_DAYS = 30;
 export const HISTORY_DAYS = 365;
 const wanted = (s: Settings) => SOURCE_KEYS.filter((k) => s.sources[k]).flatMap((k) => TYPES[k]);
@@ -293,27 +296,36 @@ export async function diagnoseHealth(): Promise<TypeReport[]> {
 }
 
 let running: Promise<number> | null = null;
+/** When a pull last read something from Health Connect. */
+let readAt = 0;
 
 /**
- * Reads recent days and updates the log; once a day (and on demand) a full 30 days.
- * Returns how many days changed. Without `days` it is an automatic pull, which waits
- * while Health Connect's read limit is used up.
+ * Reads recent days and updates the log. Returns how many days changed. Without `days` it is an
+ * automatic pull: today first, then further back when that is due; it waits while Health
+ * Connect's read limit is used up.
  */
 export function pullHealth(days?: number): Promise<number> {
-  running ??= run(days).finally(() => { running = null; });
+  running ??= (days == null ? auto() : run(days)).finally(() => { running = null; });
   return running;
 }
 
-async function run(daysArg?: number): Promise<number> {
+async function auto(): Promise<number> {
+  const paused = (st: HealthState | undefined) => !!st?.pausedUntil && Date.parse(st.pausedUntil) > Date.now();
+  const older = (at: string | undefined, ms: number) => !at || Date.now() - Date.parse(at) > ms;
+  if (paused(await getHealthState())) return 0;
+  const from = Date.now(), n = await run(NOW_DAYS), st = await getHealthState();
+  if (!st?.on || readAt < from || paused(st)) return n;
+  const span = older(st.lastFullAt, 20 * RECENT_MS) ? FULL_DAYS : older(st.lastRecentAt, RECENT_MS) ? RECENT_DAYS : 0;
+  return span ? n + await run(span) : n;
+}
+
+async function run(span: number): Promise<number> {
   const state = await getHealthState();
   if (!isNative || !state?.on) return 0;
-  if (daysArg == null && state.pausedUntil && Date.parse(state.pausedUntil) > Date.now()) return 0;
   const settings = await getSettings();
   const errors: string[] = [];
   let quota = false;
   calls = 0;
-  const fullDue = !state.lastFullAt || Date.now() - Date.parse(state.lastFullAt) > 20 * 3600 * 1000;
-  const span = daysArg ?? (fullDue ? FULL_DAYS : RECENT_DAYS);
   const failed = (type: string, e: unknown) => {
     if (isQuotaError(e)) quota = true;
     else errors.push(`${type}: ${(e as Error).message || "error"}`);
@@ -338,6 +350,7 @@ async function run(daysArg?: number): Promise<number> {
         else if (type === "bloodPressure") got.bp = r.samples;
         else if (type === "sleep") got.sleep = r.samples;
         else got.restingHr = r.samples;
+        readAt = Date.now();
       } catch (e) {
         failed(type, e);
       }
@@ -352,8 +365,6 @@ async function run(daysArg?: number): Promise<number> {
         failed("totalCalories", e);
       }
     }
-    const days: DaysMap = {};
-    await db.days.each((d: DayEntry) => { if (!d.deleted) days[d.date] = d; });
     await loadLang(settings.lang);
     const t = makeT(settings.lang);
     // Accidental and double workouts are left out, and those deleted in Samsung Health since the
@@ -371,15 +382,16 @@ async function run(daysArg?: number): Promise<number> {
         gone = goneMinutes(stale, raw, got.workouts);
       }
     }
-    const { changes } = applySamsung(days, { ...mapHealth(got), gone }, settings.sources, (k) => t(`cardio.${k}` as MessageKey));
-    await saveDays(changes);
+    const data = { ...mapHealth(got), gone };
+    // Over the days as they are now: an answer given while the watch was being read stays.
+    const changes = await changeDays((days) => applySamsung(days, data, settings.sources, (k) => t(`cardio.${k}` as MessageKey)).changes);
     const stamp = new Date().toISOString();
     await saveItems(stale.map((i) => ({ id: i.id, kind: "workout", deleted: true, updatedAt: stamp }) as WorkoutItem));
     if (got.workouts?.length && !quota) quota = await saveWorkouts(got.workouts, granted.has("heartRate"), errors);
     const nowIso = new Date().toISOString();
     await setHealthState({
       on: true, history: state.history, seen: raw && raw.length < WORKOUT_LIMIT ? seenWorkouts(state.seen, raw, from) : state.seen, lastPullAt: nowIso, lastCount: changes.length, lastDataAt, lastCalls: calls,
-      lastFullAt: span >= FULL_DAYS && !quota ? nowIso : state.lastFullAt,
+      lastFullAt: span >= FULL_DAYS && !quota ? nowIso : state.lastFullAt, lastRecentAt: span >= RECENT_DAYS && !quota ? nowIso : state.lastRecentAt,
       ...(quota ? { lastError: QUOTA, pausedUntil: new Date(Date.now() + QUOTA_PAUSE_MS).toISOString() } : errors.length ? { lastError: errors.join("; ") } : {}),
     });
     if (!settings.healthLinked) await updateSettings({ healthLinked: true });
@@ -423,20 +435,41 @@ async function saveWorkouts(list: HcWorkout[], withHr: boolean, errors: string[]
   return quota;
 }
 
-/** Automatic pulls when the app comes back to the screen are at most this often. */
-const RETURN_GAP_MS = 3 * 60 * 1000;
+/** Numbers read this recently are fresh enough when the app comes back to the screen. */
+const FRESH_MS = 60 * 1000;
+const OPEN_EVERY_MS = 5 * 60 * 1000;
+/** Health Connect refuses an app it doesn't see on the screen yet: right after opening, try again. */
+const AGAIN_MS = [1500, 4000, 10_000];
 
-/** Pulls on start, whenever the app comes back to the screen, and every 10 minutes while open. */
+let opening: Promise<void> | null = null;
+const seen = () => document.visibilityState === "visible";
+
+/** Reads as soon as the app is on the screen, and again for a while if that was too early. */
+function pullOnOpen(): Promise<void> {
+  opening ??= (async () => {
+    for (const wait of [0, ...AGAIN_MS]) {
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      // A read begun while the app was hidden is let through first; it may well have been refused.
+      if (running) await running;
+      if (!seen() || Date.now() - readAt < FRESH_MS) return;
+      const from = Date.now();
+      await pullHealth();
+      const st = await getHealthState();
+      if (readAt >= from || !st?.on || (st.pausedUntil && Date.parse(st.pausedUntil) > Date.now())) return;
+    }
+  })().finally(() => { opening = null; });
+  return opening;
+}
+
+/** Reads on start, whenever the app comes back to the screen, and every few minutes while it is there. */
 export function startAutoHealth() {
   if (!isNative) return;
-  let last = Date.now();
-  void pullHealth();
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "visible" || Date.now() - last < RETURN_GAP_MS) return;
-    last = Date.now();
-    void pullHealth();
-  });
-  setInterval(() => { last = Date.now(); void pullHealth(); }, 10 * 60 * 1000);
+  const open = () => { if (seen()) void pullOnOpen(); };
+  open();
+  document.addEventListener("visibilitychange", open);
+  onAppActive(open);
+  // Only on the screen: hidden, the app isn't allowed to read, and a refused try helps nobody.
+  setInterval(() => { if (seen()) void pullHealth(); }, OPEN_EVERY_MS);
 }
 
 export const openHealthSettings = () => Health.openHealthConnectSettings();

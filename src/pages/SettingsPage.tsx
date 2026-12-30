@@ -10,7 +10,7 @@ import { WidgetSettings } from "../components/WidgetSettings";
 import { OldCopyCard } from "../components/OldCopyCard";
 import { Link, useParams } from "react-router-dom";
 import { SettingsMenu } from "./SettingsMenu";
-import { deleteRecords, liveDays, liveItems, newId, normalizeSettings, saveDays, saveItems, setSheetsConfig, updateSettings, useHealthState, useItems, useSheetsConfig, useSyncConfig, type WipeChoice } from "../db";
+import { changeDays, deleteRecords, liveDays, liveItems, newId, normalizeSettings, saveDays, saveItems, setSheetsConfig, updateSettings, useHealthState, useItems, useSheetsConfig, useSyncConfig, type WipeChoice } from "../db";
 import { parseHistory } from "../lib/history";
 import { connectHealth, diagnoseHealth, disconnectHealth, healthReport, HISTORY_DAYS, openHealthSettings, pullHealth, QUOTA, todayHealth, type TypeReport } from "../health";
 import { GOAL_DEFS } from "../lib/goals";
@@ -133,8 +133,8 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
     // An explicit file import applies everything in the file unless the watch is connected and a metric is set to manual.
     const all = { steps: true, exercise: true, weight: true, bp: true, sleep: true };
     const src = settings.healthLinked ? settings.sources : all;
-    const { changes, counts } = applySamsung(days, data, src, (k) => t(`cardio.${k}` as MessageKey));
-    await saveDays(changes);
+    let counts = { steps: 0, exercise: 0, weight: 0, bp: 0 };
+    const changes = await changeDays((stored) => { const r = applySamsung(stored, data, src, (k) => t(`cardio.${k}` as MessageKey)); counts = r.counts; return r.changes; });
     const skipped = data.kinds.filter((k) => !src[k]).map((k) => t(`src.${k}` as MessageKey).toLowerCase());
     const parts = [changes.length ? t("samsung.done2", counts) : t("samsung.nothing")];
     if (skipped.length) parts.push(t("samsung.skipped", { list: skipped.join(", ") }));

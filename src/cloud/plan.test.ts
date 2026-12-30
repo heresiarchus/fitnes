@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "../db";
-import { connectionRecords, LEGACY_STAMP, notOlder, planSync, stampLegacy, type Row } from "./plan";
+import { connectionRecords, LEGACY_STAMP, planSync, settle, stampLegacy, type Row } from "./plan";
 
 const day = (date: string, updatedAt: string, extra = {}) => ({ date, updatedAt, ...extra });
 const row = (kind: Row["kind"], id: string, data: Row["data"]): Row => ({ kind, id, data, updated_at: data.updatedAt, server_at: "s" });
@@ -21,6 +21,20 @@ describe("account sync plan", () => {
     const edited = planSync({ days: [day("2026-11-15", "t10", { feel: 4 })], items: [], settings: null, secrets: {} }, [], synced);
     expect(edited.push.map((r) => [r.id, r.updated_at])).toEqual([["2026-11-15", "t10"]]);
   });
+  it("the evening filled in on one device survives the watch's steps written by another", () => {
+    const d = "2026-12-28", before = { date: d, steps: 5000, updatedAt: `${d}T18:00:00.000Z` };
+    const evening = { ...before, weight: 90, feel: 4, energyPm: 3, updatedAt: `${d}T21:30:00.000Z` };
+    const morning = { ...before, steps: 6200, updatedAt: "2026-12-29T06:00:00.000Z" };
+    const seen = { ["day:" + d]: before.updatedAt };
+    const phone = planSync({ days: [morning], items: [], settings: null, secrets: {} }, [row("day", d, evening)], seen);
+    const both = phone.days[0];
+    expect(both).toMatchObject({ steps: 6200, weight: 90, feel: 4, energyPm: 3 });
+    expect(phone.push[0].data).toEqual(both);
+    // The other device takes the result as it is and has nothing to send back.
+    const computer = planSync({ days: [evening], items: [], settings: null, secrets: {} }, [row("day", d, both as unknown as Row["data"])], { ["day:" + d]: evening.updatedAt });
+    expect(computer.days).toEqual([both]);
+    expect(computer.push).toEqual([]);
+  });
   it("carries settings, items, tombstones and connections", () => {
     const settings = { ...DEFAULT_SETTINGS, palette: "gold" as const, updatedAt: "t2" };
     const p = planSync(
@@ -35,12 +49,20 @@ describe("account sync plan", () => {
 });
 
 describe("writing to the account", () => {
+  const at = (h: number) => `2026-11-15T${h}:00:00.000Z`;
   it("leaves alone a record another device wrote later", () => {
-    const at = (h: number) => `2026-11-15T${h}:00:00.000Z`;
-    const mine = [row("day", "2026-11-14", day("2026-11-14", at(10))), row("day", "2026-11-15", day("2026-11-15", at(12))), row("item", "d1", { updatedAt: at(11) })];
+    const mine = [row("settings", "main", { updatedAt: at(10) }), row("item", "d2", { updatedAt: at(12) }), row("item", "d1", { updatedAt: at(11) })];
     // The database answers in its own notation of the same moments.
-    const server = [{ kind: "day" as const, id: "2026-11-14", updated_at: "2026-11-15T11:00:00+00:00" }, { kind: "day" as const, id: "2026-11-15", updated_at: "2026-11-15T12:00:00+00:00" }];
-    expect(notOlder(mine, server).map((r) => r.id)).toEqual(["2026-11-15", "d1"]);
+    const server = [{ ...row("settings", "main", { updatedAt: at(11) }), updated_at: "2026-11-15T11:00:00+00:00" }, { ...row("item", "d2", { updatedAt: at(12) }), updated_at: "2026-11-15T12:00:00+00:00" }];
+    expect(settle(mine, server, {}).write.map((r) => r.id)).toEqual(["d2", "d1"]);
+  });
+  it("puts a day together with a version written a moment ago", () => {
+    const mine = row("day", "2026-11-15", day("2026-11-15", at(12), { steps: 6200 })), theirs = row("day", "2026-11-15", day("2026-11-15", at(11), { steps: 5000, feel: 4 }));
+    const r = settle([mine], [theirs], { "day:2026-11-15": at(9) });
+    expect(r.write[0].data).toMatchObject({ steps: 6200, feel: 4 });
+    expect(r.days[0]).toEqual(r.write[0].data);
+    // The version this device already took in is simply replaced.
+    expect(settle([mine], [theirs], { "day:2026-11-15": at(11) })).toEqual({ write: [mine], days: [] });
   });
 });
 

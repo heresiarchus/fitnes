@@ -1,7 +1,8 @@
 import { num } from "./format";
-import { movementDetail, statusFromValue } from "./habits";
+import { hasMovement, movementDetail, statusFromValue } from "./habits";
 import { addDays, iso, parseIso } from "./date";
 import { byTime, sickBpReadings, tempReadings } from "./illness";
+import { changes, same, withChanges } from "./merge";
 import type { BpEpisode, BpSlot, DayEntry, DaysMap, DayType, Flag, Habit, HabitMark, HabitStatus, PainArea, SourceKey, StrengthItem, Symptom, TempReading, WalkIntensity, WeightCond } from "./types";
 import { BP_SLOTS, EXERCISES, FLAGS, PAIN_AREAS, SYMPTOMS } from "./types";
 
@@ -328,10 +329,16 @@ export function missingRequired(f: DayFormState, weightFromWatch = false, hasDia
   return out;
 }
 
+/** Habits of the day without an answer. Movement logged the usual way answers a movement habit. */
+export function missingHabits(f: DayFormState, habits: Habit[]): Habit[] {
+  const moved = hasMovement({ walkMin: num(f.walk) ?? 0, cardioMin: num(f.cardio) ?? 0 }) || Object.values(f.ex).some(setItem) || f.custom.some((c) => c.name.trim() && setItem(c));
+  return habits.filter((h) => !(f.habits[h.id] && markFromRow(h, f.habits[h.id])) && !(h.autoFrom === "movement" && moved));
+}
+
 /** How much of the day's record is answered: the required questions plus every habit of the day. */
 export function dayAnswers(f: DayFormState, habits: Habit[], weightFromWatch = false, hasDiary = true): { done: number; total: number } {
   const total = REQUIRED + habits.length;
-  return { done: total - missingRequired(f, weightFromWatch, hasDiary).length - habits.filter((h) => !f.habits[h.id]?.status).length, total };
+  return { done: total - missingRequired(f, weightFromWatch, hasDiary).length - missingHabits(f, habits).length, total };
 }
 
 export const rowFromMark = (m: HabitMark | undefined): HabitRow => ({
@@ -371,4 +378,58 @@ export function markFromRow(h: Habit, row: HabitRow): Omit<HabitMark, "habitId">
   const extra = Object.fromEntries(Object.entries(row.extra).filter(([, v]) => v));
   if (Object.keys(extra).length) mark.extra = extra;
   return mark;
+}
+
+const NOTHING_CARRIED = { ill: false, painOn: false };
+/** The stored day as the form shows it, without what is only carried over from the days before. */
+export const storedForm = (d: DayEntry | undefined, prevWeight: number | null, habits: Habit[]) => toFormState(d, "light", prevWeight, habits, NOTHING_CARRIED);
+
+/**
+ * What the person changed on the form since `base`, written over the stored day: every other
+ * answer of that day stays as it is now, whoever wrote it meanwhile. Null when nothing is left.
+ */
+export function applyForm(stored: DayEntry, base: DayFormState, form: DayFormState, opt: Omit<FromOptions, "keep">, now = new Date()): DayEntry | null {
+  const read = (f: DayFormState, labels: FromOptions["labels"]) => fromFormState(stored.date, f, now, { ...opt, labels, keep: stored }) ?? undefined;
+  // Marks made by themselves (movement) are never part of `base`, so they get written once.
+  const patch = changes(read(base, undefined), read(form, opt.labels));
+  for (const h of opt.habits ?? []) {
+    const by = form.habits[h.id];
+    if (patch.get("habitLog." + h.id) && !(by && markFromRow(h, by)) && stored.habitLog?.some((m) => m.habitId === h.id)) patch.delete("habitLog." + h.id);
+  }
+  return patch.size ? withChanges(stored, patch) : stored;
+}
+
+/** Parts of the form that change as one. */
+const AS_ONE: (keyof DayFormState)[][] = [["weight", "weightChoice", "weightTime", "weightCond"], ["flags", "ok", "nightEpisode", "episodeNote", "painOn", "painSet"], ["ill", "illSet"], ["cardio", "cardioWhat"]];
+/** Parts with a place for each habit, exercise or reading; each place is on its own. */
+const BY_PLACE = ["habits", "ex", "bp", "pain"] as const;
+
+/**
+ * The stored day changed under an open form (another device, the watch): its new answers go into
+ * the form, except where the person has already changed the same thing here. `was` and `is` are the
+ * stored day before and now, `base` the form as it was last saved, `ours` what `base` stores,
+ * `start` the form as it was opened. Returns the same objects when there is nothing to take.
+ */
+export function takeStored(was: DayFormState, is: DayFormState, base: DayFormState, form: DayFormState, ours: DayFormState, start: DayFormState): { base: DayFormState; form: DayFormState } {
+  let nextBase = base, nextForm = form;
+  const put = (part: object) => { nextBase = { ...nextBase, ...part }; nextForm = { ...nextForm, ...part }; };
+  const single = (Object.keys(is) as (keyof DayFormState)[]).filter((k) => !(BY_PLACE as readonly string[]).includes(k) && k !== "tempNew" && k !== "bpNew" && !AS_ONE.some((g) => g.includes(k)));
+  for (const keys of [...AS_ONE, ...single.map((k) => [k])]) {
+    const pick = (f: DayFormState) => keys.map((k) => f[k]);
+    // What this form saved itself comes back too (perhaps tidied up): that is no news.
+    if (same(pick(was), pick(is)) || same(pick(is), pick(ours))) continue;
+    // "Ill" and the pain block may be ticked only because yesterday was: that isn't an answer yet.
+    const carried = (keys.includes("ill") || keys.includes("painOn")) && same(pick(form), pick(start));
+    if (!carried && !same(pick(form), pick(base))) continue;
+    put(Object.fromEntries(keys.map((k) => [k, is[k]])));
+  }
+  for (const k of BY_PLACE) {
+    const at = (f: DayFormState, p: string) => (f[k] as Record<string, unknown>)[p];
+    for (const p of Object.keys(is[k])) {
+      if (same(at(was, p), at(is, p)) || same(at(is, p), at(ours, p)) || !same(at(form, p), at(base, p))) continue;
+      nextBase = { ...nextBase, [k]: { ...nextBase[k], [p]: at(is, p) } };
+      nextForm = { ...nextForm, [k]: { ...nextForm[k], [p]: at(is, p) } };
+    }
+  }
+  return { base: nextBase, form: nextForm };
 }

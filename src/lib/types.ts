@@ -95,7 +95,12 @@ export interface DayEntry {
   updatedAt: string;
   /** Tombstone: the day was deleted (kept so the deletion syncs to other devices). */
   deleted?: true;
+  /** When each answer was last changed, to join copies from two devices (see lib/merge.ts). */
+  stamps?: Stamps;
 }
+
+/** `v`: the version of the record these belong to; `f`: a time for each answer; `all`: for every answer not listed. */
+export interface Stamps { v: string; f: Record<string, string>; all?: string }
 
 export interface Settings {
   phase: Phase;

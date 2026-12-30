@@ -15,11 +15,12 @@ import { Stepper } from "../components/Stepper";
 import { WeightPicker } from "../components/WeightPicker";
 import { YesterdayCard } from "../components/Yesterday";
 import { useHour, useOpenedDay, useToday } from "../clock";
-import { deleteDay, deleteItem, saveDay, saveItem, useItems } from "../db";
+import { deleteDay, deleteItem, saveItem, updateDay, useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { addDays, ddmm, iso, parseIso } from "../lib/date";
-import { carriedOver, dayAnswers, type DayFormState, emptySickBp, emptyTemp, fromFormState, missingRequired, type SetRow, sickBpOf, stampRow, tempOf, toFormState } from "../lib/dayForm";
+import { applyForm, carriedOver, dayAnswers, type DayFormState, emptySickBp, emptyTemp, fromFormState, missingHabits, missingRequired, storedForm, takeStored, type SetRow, sickBpOf, stampRow, tempOf, toFormState } from "../lib/dayForm";
 import { byTime } from "../lib/illness";
+import { sameDay } from "../lib/merge";
 import { fmtKg, num } from "../lib/format";
 import { activeHabits } from "../lib/habits";
 import { lastStrengthFor, previousBp, previousWeight, previousWorkout } from "../lib/stats";
@@ -165,7 +166,12 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
   const evening = date < today || hour >= EVENING_HOUR;
   const hasDiary = (diary ?? []).some((x) => x.date === date);
   // While the diary is loading it isn't counted as missing.
-  const left = missingRequired(f, watchWeight, diary === undefined || hasDiary).filter((m) => m === "weight" || evening);
+  // The same things the evening check and the morning after ask about: "all done" here means nothing is asked later.
+  const left = missingRequired(f, watchWeight, diary === undefined || hasDiary).filter((m) => m === "weight" || evening).map((m) => t(`day.left.${m}` as MessageKey));
+  if (evening) {
+    if (settings.reminders.bp.on && !entry?.bp?.e1 && !entry?.bp?.e2) left.push(t("day.left.bp"));
+    left.push(...missingHabits(f, habits).map((h) => `«${h.title}»`));
+  }
   // The evening's own answers, whatever the time: the card's tick shows only when all are given.
   const eveningLeft = missingRequired(f, true, diary === undefined || hasDiary).filter((m) => m !== "weight");
 
@@ -198,44 +204,69 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
   }
 
   // Autosave: every change is written shortly after it is made; nothing waits for an evening "save".
-  const entryRef = useRef(entry);
-  entryRef.current = entry;
+  // Only what was changed here is written: `base` is the form as the stored day has it, so answers
+  // given meanwhile on another device, or numbers from the watch, are never written over.
   const fRef = useRef(f);
+  const base = useRef<DayFormState>(null as unknown as DayFormState);
+  base.current ??= storedForm(entry, prevW?.weight ?? null, habits);
+  const start = useRef(f);
   const dirty = useRef(false);
   const firstRender = useRef(true);
-
-  /** The day as the form would save it. */
-  const toEntry = (form: DayFormState, keep: DayEntry | undefined) => fromFormState(date, form, new Date(), {
-    habits, keep, watch,
-    labels: { walk: t("cal.day.walk").toLowerCase(), strength: t("cal.day.strength").toLowerCase(), min: t("common.min"), auto: t("habit.auto") },
-  });
+  const opt = { habits, watch, labels: { walk: t("cal.day.walk").toLowerCase(), strength: t("cal.day.strength").toLowerCase(), min: t("common.min"), auto: t("habit.auto") } };
 
   async function persist() {
     if (!dirty.current) return;
     dirty.current = false;
-    const keep = entryRef.current;
-    const data = toEntry(fRef.current, keep);
+    const form = fRef.current, was = base.current;
+    let wrote = false;
     try {
-      // Everything on the form was cleared: the saved day has to go too, or it would come back.
-      if (!data) { if (keep) { await deleteDay(date); setSavedAt(new Date().toTimeString().slice(0, 5)); } return; }
-      await saveDay(data);
+      const now = new Date();
+      const day = await updateDay(date, (d) => { const next = applyForm(d, was, form, opt, now); wrote = next !== d; return next; });
+      // Answers that came from another device during the write stay as they came.
+      const came = base.current;
+      base.current = came === was ? form : Object.fromEntries((Object.keys(form) as (keyof DayFormState)[]).map((k) => [k, came[k] === was[k] ? form[k] : came[k]])) as unknown as DayFormState;
+      if (!wrote) return;
       // The day's good thing also lives in the diary, so it reaches the therapist export.
-      const id = "dd-" + date;
-      const existing = diary?.find((x) => x.id === id);
-      if (data.positive) {
-        if (existing?.event !== data.positive) await saveItem({ id, kind: "diary", date, event: data.positive, share: existing?.share ?? true, createdAt: existing?.createdAt ?? new Date().toISOString(), updatedAt: "" });
-      } else if (existing) await deleteItem(existing);
-      setSavedAt(new Date().toTimeString().slice(0, 5));
+      if (form.positive.trim() !== was.positive.trim()) {
+        const id = "dd-" + date;
+        const existing = diary?.find((x) => x.id === id);
+        if (day?.positive) await saveItem({ id, kind: "diary", date, event: day.positive, share: existing?.share ?? true, createdAt: existing?.createdAt ?? now.toISOString(), updatedAt: "" });
+        else if (existing) await deleteItem(existing);
+      }
+      setSavedAt(now.toTimeString().slice(0, 5));
       setSaveErr("");
     } catch (err) {
+      // Still unsaved: the next change, or leaving the page, tries again.
+      dirty.current = true;
       setSaveErr(t("form.error", { e: (err as Error).message }));
     }
   }
 
+  // The stored day changed under the open form (another device, the watch): its new answers appear here.
+  const seen = useRef(entry);
   useEffect(() => {
-    fRef.current = f;
+    const was = seen.current;
+    if (was === entry) return;
+    seen.current = entry;
+    if (sameDay(was, entry)) return;
+    const as = (d: DayEntry | undefined) => storedForm(d, prevW?.weight ?? null, habits);
+    const ours = as(applyForm({ date, updatedAt: "" }, as(undefined), base.current, opt) ?? undefined);
+    const before = base.current, take = (form: DayFormState) => takeStored(as(was), as(entry), before, form, ours, start.current);
+    const got = take(fRef.current);
+    base.current = got.base;
+    if (got.form === fRef.current) return;
+    const drawn = fRef.current;
+    fRef.current = got.form;
+    // A tap may be on its way that isn't drawn yet: it must survive too.
+    setF((p) => (p === drawn ? got.form : take(p).form));
+    if (got.form.cardioWhat !== drawn.cardioWhat || got.form.cardio !== drawn.cardio) setCardioKind(cardioKindOf(got.form.cardioWhat, t, got.form.cardio !== ""));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry]);
+
+  useEffect(() => {
     if (firstRender.current) { firstRender.current = false; return; }
-    dirty.current = true;
+    if (fRef.current !== f) { fRef.current = f; dirty.current = true; }
+    if (!dirty.current) return;
     const id = setTimeout(() => void persist(), 700);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -279,7 +310,7 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
   })();
 
   const todayDiary = (diary ?? []).filter((x) => x.date === date);
-  const habitsDone = habits.filter((h) => f.habits[h.id]?.status).length;
+  const habitsDone = habits.length - missingHabits(f, habits).length;
   const answers = dayAnswers(f, habits, watchWeight, diary === undefined || hasDiary);
   const strengthDone = EXERCISES.filter((id) => f.ex[id].reps).length + f.custom.filter((c) => c.reps).length;
   const bpCount = BP_SLOTS.filter((sl) => f.bp[sl].sys && f.bp[sl].dia).length;
@@ -311,7 +342,7 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
           <button type="button" aria-label={t("form.nextDay")} onClick={() => shift(1)} disabled={date >= today}>›</button>
         </div>
         <p className={"day-left" + (left.length ? "" : " done")}>
-          {left.length ? t("day.left", { list: left.map((m) => t(`day.left.${m}` as MessageKey)).join(", ") }) : evening || f.feel ? t("day.allDone") : t("day.morningDone")}
+          {left.length ? t("day.left", { list: left.join(", ") }) : evening || f.feel ? t("day.allDone") : t("day.morningDone")}
           {(saveErr || savedAt) && <small className={saveErr ? "err" : ""}>{saveErr || t("day.saved", { t: savedAt! })}</small>}
         </p>
         <SamsungLine entry={entry} settings={settings} onNoWeight={() => set("weightChoice", "no")} />
@@ -578,7 +609,7 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
         </Card>
       )}
 
-      <DayDial day={toEntry(f, entry) ?? undefined} date={date} today={today} settings={settings} canEdit={canEditTime} onTime={setTime} />
+      <DayDial day={fromFormState(date, f, new Date(), { ...opt, keep: entry }) ?? undefined} date={date} today={today} settings={settings} canEdit={canEditTime} onTime={setTime} />
 
       {entry && <div className="pill-row day-delete"><button type="button" className="danger compact" onClick={onDelete}>{t("form.deleteDay")}</button></div>}
     </>
