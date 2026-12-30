@@ -131,7 +131,7 @@ async function readDailyTotals(dataType: "calories" | "distance", days: number):
  * Step totals and active minutes per calendar day, midnight to midnight, from Samsung
  * Health's own records (its daily total, else phone and watch merged minute by minute), so
  * another app higher in Health Connect's priority list can't replace the watch's count.
- * A day Samsung Health wrote nothing for falls back to Health Connect's merged count.
+ * A day Samsung Health wrote nothing for falls back to Health Connect's merged count, or to the records as they are.
  */
 async function readDailySteps(days: number): Promise<{ steps: HcAggregate[]; activeMin: HcAggregate[]; sources: string[]; latest: string | null }> {
   const ranges = dayRanges(new Date(), days);
@@ -141,7 +141,9 @@ async function readDailySteps(days: number): Promise<{ steps: HcAggregate[]; act
   for (const r of ranges) {
     const recs = byDay.get(r.date) ?? [];
     // Without Samsung's records: Health Connect's merged count, active minutes from any app's minutes.
-    const d = samsungDay(recs) ?? (recs.length ? { steps: Math.round(merged.get(r.date) ?? 0), activeMin: samsungDay(recs, true)?.activeMin ?? 0 } : null);
+    // No merged count when none of these apps is in its list of sources: then the records themselves, as on the widget (HealthSteps.java).
+    const any = samsungDay(recs, true);
+    const d = samsungDay(recs) ?? (any && { steps: Math.round(merged.get(r.date) || any.steps), activeMin: any.activeMin });
     steps.push({ startDate: r.start.toISOString(), value: d?.steps ?? 0 });
     activeMin.push({ startDate: r.start.toISOString(), value: d?.activeMin ?? 0 });
   }
