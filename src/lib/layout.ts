@@ -109,8 +109,8 @@ export function dayAnswers(s: Settings, date: string, day: DayEntry | undefined,
   return { done: asked.length - missing.length, total: asked.length };
 }
 
-/** The day's values each field stands for. */
-const VALUES: Record<BuiltInField, (keyof DayEntry)[]> = {
+/** The day's values each field stands for (pressure and habits are told apart by their parts). */
+export const VALUES = {
   weight: ["weight", "weightCond", "weightTime", "weightOrigin", "noWeight"],
   steps: ["steps", "distanceKm", "activeKcal", "activeMin"],
   workouts: ["walkMin", "walkIntensity", "cardioMin", "cardioWhat"],
@@ -119,13 +119,14 @@ const VALUES: Record<BuiltInField, (keyof DayEntry)[]> = {
   feel: ["feel", "ok"], energyAm: ["energyAm"], energyPm: ["energyPm"], dayType: ["dayType"], partner: ["partnerHere"], diary: ["positive"], note: ["note"],
   ill: ["ill", "temps", "sickBps", "temp", "tempTime", "sickBp", "symptoms", "symptomsOther"],
   pain: ["pain", "painOn", "flags", "nightEpisode", "episodeNote", "bpEpisodes"],
-};
+} as const satisfies Record<BuiltInField, readonly (keyof DayEntry)[]>;
 
 /** The day holds something of this field: then it is shown even when the field was put away since. */
+const valuesOf = (id: BuiltInField): readonly (keyof DayEntry)[] => VALUES[id];
 export function written(id: BuiltInField, d: DayEntry | undefined): boolean {
   if (id === "bpAm" || id === "bpPm") return answered(id, d, false);
   // "No" is an answer to whether she was around; elsewhere it is only an empty tick.
-  return !!d && VALUES[id].some((k) => d[k] !== undefined && (d[k] !== false || k === "partnerHere"));
+  return !!d && valuesOf(id).some((k) => d[k] !== undefined && (d[k] !== false || k === "partnerHere"));
 }
 
 /** Goes to the Google table now. */
@@ -140,22 +141,33 @@ export function withGoogle(r: FieldRule | undefined, on: boolean, today: string)
 }
 const isKept = (r: FieldRule | undefined, date: string) => !!r?.kept?.some(([from, to]) => date >= from && (!to || date < to));
 
+/** Back to the usual record. The days a field was kept out of the table stay out of it: they were private. */
+export function usualLayout(s: Settings, today: string): Partial<Settings> {
+  const kept = Object.entries(s.layout ?? {}).map(([id, r]) => [id, withGoogle({ kept: r!.kept }, true, today)] as const).filter(([, r]) => r.kept);
+  return { layoutOrder: undefined, layout: kept.length ? Object.fromEntries(kept.map(([id, r]) => [id, { kept: r.kept }])) : undefined };
+}
+/** Something here differs from the usual record. */
+export const changedLayout = (s: Settings) => !!s.layoutOrder?.length || Object.values(s.layout ?? {}).some((r) => r && (r.use || r.days || r.types || !toGoogle(r)));
+
 /** The records as the Google table may see them: without what the person keeps out of it. */
-export function forTable(s: Settings, days: DayEntry[], items: Item[]): { days: DayEntry[]; items: Item[] } {
+export function forTable(s: Settings, days: DayEntry[], items: Item[]): { days: DayEntry[]; items: Item[]; habits: Habit[] } {
   const rules = Object.entries(s.layout ?? {}).filter(([, r]) => r?.kept?.length) as [FieldId, FieldRule][];
-  if (!rules.length) return { days, items };
-  return {
-    days: days.map((d) => {
+  if (!rules.length) return { days, items, habits: s.habits };
+  const seen = days.map((d) => {
       const out = rules.filter(([, r]) => isKept(r, d.date)).map(([id]) => id);
       if (!out.length) return d;
       const next: DayEntry = { ...d };
       for (const id of out) {
         if (id.startsWith("habit:")) { next.habitLog = next.habitLog?.filter((m) => habitField({ id: m.habitId }) !== id); continue; }
-        for (const k of VALUES[id as BuiltInField] ?? []) delete next[k];
+        for (const k of valuesOf(id as BuiltInField) ?? []) delete next[k];
         if (next.bp && (id === "bpAm" || id === "bpPm")) next.bp = Object.fromEntries(Object.entries(next.bp).filter(([slot]) => slot[0] !== (id === "bpAm" ? "m" : "e")));
       }
       return next;
-    }),
+    });
+  return {
+    days: seen,
+    // A habit kept out of the table is named there only while its older marks still are.
+    habits: s.habits.filter((h) => toGoogle(s.layout?.[habitField(h)]) || seen.some((d) => d.habitLog?.some((m) => m.habitId === h.id))),
     items: items.filter((i) => !(i.kind === "diary" && isKept(s.layout?.diary, i.date)) && !(i.kind === "workout" && isKept(s.layout?.workouts, i.date))),
   };
 }

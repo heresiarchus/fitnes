@@ -94,11 +94,12 @@ export async function getSettings(): Promise<Settings> {
   return normalizeSettings(rest);
 }
 
-export async function updateSettings(patch: Partial<Settings>) {
+/** A change worked out from the settings as they are stored now takes a function: two quick taps then both count. */
+export async function updateSettings(patch: Partial<Settings> | ((s: Settings) => Partial<Settings>)) {
   await db.transaction("rw", db.settings, async () => {
     const { key: _key, ...cur } = (await db.settings.get("main")) ?? ({} as Partial<SettingsRow>);
     const was = normalizeSettings(cur);
-    await db.settings.put({ ...stampedSettings(was, { ...was, ...patch }, new Date().toISOString()), key: "main" });
+    await db.settings.put({ ...stampedSettings(was, { ...was, ...(typeof patch === "function" ? patch(was) : patch) }, new Date().toISOString()), key: "main" });
   });
   changed();
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "../db";
-import { blocksOf, collected, dayAsks, dayAnswers, forTable, moved, required, shown, toGoogle, useOf, withGoogle, written } from "./layout";
+import { blocksOf, changedLayout, collected, dayAsks, dayAnswers, forTable, moved, required, shown, toGoogle, useOf, usualLayout, VALUES, withGoogle, written } from "./layout";
 import { mergeSettings, stampedSettings } from "./merge";
 import type { DayEntry, FieldRule, Item, Settings } from "./types";
 
@@ -76,6 +76,28 @@ describe("what goes to the Google table", () => {
     // Off and on again on one day leaves no trace, and pressing twice changes nothing.
     expect(withGoogle(withGoogle(undefined, false, D), true, D)).toEqual({});
     expect(withGoogle(off, false, "2026-12-22")).toEqual(off);
+  });
+  it("going back to the usual record doesn't send what was private", () => {
+    const s = S({ weight: { use: "off", kept: [["2026-12-20"]] }, note: { use: "req" }, feel: { kept: [[D]] } }, { layoutOrder: ["evening"] });
+    expect(changedLayout(s)).toBe(true);
+    const back = { ...s, ...usualLayout(s, D) };
+    expect([back.layout, back.layoutOrder, changedLayout(back)]).toEqual([{ weight: { kept: [["2026-12-20", D]] } }, undefined, false]);
+    expect(forTable(back, [day({ weight: 90 }, "2026-12-21"), day({ weight: 91 })], []).days.map((d) => d.weight)).toEqual([undefined, 91]);
+    // And another device, which still has the changed record, comes to the usual one too.
+    const other = stampedSettings(DEFAULT_SETTINGS, s, "2026-12-28T06:00:00.000Z"), here = stampedSettings(other, { ...other, ...usualLayout(other, D) }, "2026-12-28T07:00:00.000Z");
+    expect(mergeSettings(other, here).layout).toEqual({ weight: { kept: [["2026-12-20", D]] } });
+    expect(mergeSettings(here, other).layoutOrder).toBeUndefined();
+  });
+  it("names a private habit only while its older marks are in the table", () => {
+    const s = S({ "habit:eat_before_pc": { kept: [["2026-12-20"]] } }), mark = { habitLog: [{ habitId: "eat_before_pc", status: "done" as const }] };
+    const names = (d: DayEntry[]) => forTable(s, d, []).habits.some((h) => h.id === "eat_before_pc");
+    expect([names([day(mark)]), names([day(mark), day(mark, "2026-12-19")])]).toEqual([false, true]);
+  });
+  it("every value of a day belongs to some field", () => {
+    // Checked by the compiler: a new value without a field would slip past the person's choice.
+    type Left = Exclude<keyof DayEntry, (typeof VALUES)[keyof typeof VALUES][number] | "date" | "updatedAt" | "deleted" | "stamps" | "bp" | "habitLog">;
+    const all: [Left] extends [never] ? true : Left = true;
+    expect(all).toBe(true);
   });
   it("takes out exactly what the field stands for", () => {
     const kept: FieldRule = { kept: [[D]] }, r = { sys: 120, dia: 80, pulse: 60 };

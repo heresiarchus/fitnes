@@ -1168,11 +1168,12 @@ html.morph .tabbar { view-transition-name: fitnes-bar; }
 .lay-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .lay-move { display: inline-flex; gap: 6px; flex: none; }
 .lay-move button { width: 44px; min-height: 44px; padding: 0; border-radius: var(--r-s); }
-.lay-f.off > summary .ex-name { opacity: 0.6; }
+.lay-f.off > summary .ex-name b { color: var(--muted); font-weight: 500; }
 .lay-f > summary .ex-name small { white-space: normal; }
 .lay-body { display: grid; gap: 12px; padding: 0 12px 12px; }
 .lay-body .seg { background: var(--surface); }
 .lay-body .seg button { font-size: var(--fs-2); }
+.lay-body > .seg { grid-auto-columns: auto; }
 .lay-body .seg button.on { background: var(--accent); color: var(--on-accent); }
 .lay-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .lay-days .chip:not(.on), .lay-foot .lay-move button { background: var(--surface); }

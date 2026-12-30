@@ -26,8 +26,8 @@ async function run(force: boolean): Promise<SheetsResult> {
   const cfg = await getSheetsConfig();
   if (!cfg?.url) return "off";
   if (!navigator.onLine) return "offline";
-  const settings = await getSettings(), seen = forTable(settings, await db.days.toArray(), await db.items.toArray());
-  const payload = buildSheets(seen.days, seen.items, settings.habits);
+  const seen = forTable(await getSettings(), await db.days.toArray(), await db.items.toArray());
+  const payload = buildSheets(seen.days, seen.items, seen.habits);
   const hash = sheetsHash(payload);
   if (!force && !cfg.lastError && cfg.lastHash === hash && cfg.lastSentAt && Date.now() - Date.parse(cfg.lastSentAt) < RESEND_MS) return "ok";
   // text/plain keeps this a "simple" request, which Apps Script accepts without a preflight.

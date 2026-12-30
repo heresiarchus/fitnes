@@ -164,7 +164,7 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
     if (it.id === "note") return <DueNote key="note" date={today} text={day.note ?? ""} done={done} />;
     if (it.id === "bpAm" || it.id === "bpPm") {
       const am = it.id === "bpAm", bp = typed[it.id] ?? NO_BP, setBp = (f: (p: typeof NO_BP) => typeof NO_BP) => setTyped((p) => ({ ...p, [it.id]: f(p[it.id] ?? NO_BP) }));
-      const title = t(am ? "due.bpAm" : "cal.bpAdd"), full = num(bp.sys) && num(bp.dia), was = am ? day.bp?.m2 ?? day.bp?.m1 : day.bp?.e2 ?? day.bp?.e1;
+      const title = t(am ? "lay.f.bpAm" : "lay.f.bpPm"), full = num(bp.sys) && num(bp.dia), was = am ? day.bp?.m2 ?? day.bp?.m1 : day.bp?.e2 ?? day.bp?.e1;
       // Another "save" here would add a second reading, so a saved one is corrected on the day's page.
       if (done) return <Card key={it.id} icon="heart" title={title} sub={t("due.bpFix")} status={ok(`${was?.sys ?? "—"}/${was?.dia ?? "—"}`)} />;
       return (

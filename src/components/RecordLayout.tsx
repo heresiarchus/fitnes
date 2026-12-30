@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { updateSettings } from "../db";
 import { type MessageKey, type TFn, useI18n } from "../i18n";
 import { iso, parseIso } from "../lib/date";
-import { type BlockId, blocksOf, moved, NEVER_ASKED, toGoogle, useOf, withGoogle } from "../lib/layout";
+import { type BlockId, blocksOf, changedLayout, habitField, moved, NEVER_ASKED, toGoogle, useOf, usualLayout, withGoogle } from "../lib/layout";
 import { DAY_TYPES, type FieldId, type FieldRule, type Lang, type Settings } from "../lib/types";
 import { ask } from "./Ask";
 import { Head } from "./Head";
@@ -11,7 +11,7 @@ import { Head } from "./Head";
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
 const weekday = (wd: number, lang: Lang) => parseIso(`2026-11-0${wd + 1}`).toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", { weekday: "short" });
 
-const fieldTitle = (s: Settings, id: FieldId, t: TFn) => (id.startsWith("habit:") ? s.habits.find((h) => "habit:" + h.id === id)?.title || t("habit.name") : t(`lay.f.${id}` as MessageKey));
+const fieldTitle = (s: Settings, id: FieldId, t: TFn) => (id.startsWith("habit:") ? s.habits.find((h) => habitField(h) === id)?.title || t("habit.name") : t(`lay.f.${id}` as MessageKey));
 
 /** "обов'язково · пн, чт", "за бажанням", "сховано": the field's rule in a few words. */
 function ruleText(s: Settings, id: FieldId, t: TFn, lang: Lang): string {
@@ -26,19 +26,20 @@ function ruleText(s: Settings, id: FieldId, t: TFn, lang: Lang): string {
 export function RecordLayout({ settings }: { settings: Settings }) {
   const { t, lang } = useI18n();
   const blocks = blocksOf(settings);
-  const own = !!settings.layoutOrder?.length || Object.keys(settings.layout ?? {}).length > 0;
 
-  const rule = (id: FieldId, next: FieldRule): Partial<Settings> => ({ layout: { ...settings.layout, [id]: next } });
-  const patch = (id: FieldId, p: Partial<FieldRule>) => void updateSettings(rule(id, Object.fromEntries(Object.entries({ ...settings.layout?.[id], ...p }).filter(([, v]) => v !== undefined)) as FieldRule));
+  /** Changes one field's rule, starting from what is stored now. */
+  const change = (id: FieldId, f: (r: FieldRule | undefined) => FieldRule) => void updateSettings((s) => ({ layout: { ...s.layout, [id]: Object.fromEntries(Object.entries(f(s.layout?.[id])).filter(([, v]) => v !== undefined)) as FieldRule } }));
   function use(id: FieldId, to: "req" | "opt" | "off") {
-    if (!id.startsWith("habit:")) return patch(id, { use: to });
+    if (!id.startsWith("habit:")) return change(id, (r) => ({ ...r, use: to }));
     // A habit is put away with its own switch, the one on the habits' page.
-    const habits = settings.habits.map((h) => ("habit:" + h.id === id ? { ...h, enabled: to !== "off", ...(to !== "off" && !h.enabled ? { activeFrom: h.activeFrom ?? iso(new Date()) } : {}) } : h));
-    void updateSettings({ habits, ...(to === "off" ? {} : rule(id, { ...settings.layout?.[id], use: to })) });
+    void updateSettings((s) => ({
+      habits: s.habits.map((h) => (habitField(h) === id ? { ...h, enabled: to !== "off", ...(to !== "off" && !h.enabled ? { activeFrom: h.activeFrom ?? iso(new Date()) } : {}) } : h)),
+      ...(to === "off" ? {} : { layout: { ...s.layout, [id]: { ...s.layout?.[id], use: to } } }),
+    }));
   }
-  const move = (id: string, by: -1 | 1) => { const p = moved(settings, id, by); if (p) void updateSettings(p); };
+  const move = (id: string, by: -1 | 1) => void updateSettings((s) => moved(s, id, by) ?? {});
   async function reset() {
-    if (await ask({ title: t("lay.resetQ"), text: t("lay.resetText"), yes: t("lay.reset") })) void updateSettings({ layout: undefined, layoutOrder: undefined });
+    if (await ask({ title: t("lay.resetQ"), text: t("lay.resetText"), yes: t("lay.reset") })) void updateSettings((s) => usualLayout(s, iso(new Date())));
   }
 
   const arrows = (id: string, name: string, first: boolean, last: boolean) => (
@@ -66,14 +67,14 @@ export function RecordLayout({ settings }: { settings: Settings }) {
           {now === "req" && (
             <div className="field"><span>{t("lay.when")}</span>
               <div className="seg full" role="radiogroup" aria-label={`${name}: ${t("lay.when")}`}>
-                {(["daily", "days", "types"] as const).map((w) => <button key={w} type="button" role="radio" aria-checked={when === w} className={when === w ? "on" : ""} onClick={() => when !== w && patch(id, { days: w === "days" ? [] : undefined, types: w === "types" ? [] : undefined })}>{t(`lay.when.${w}` as MessageKey)}</button>)}
+                {(id === "dayType" ? (["daily", "days"] as const) : (["daily", "days", "types"] as const)).map((w) => <button key={w} type="button" role="radio" aria-checked={when === w} className={when === w ? "on" : ""} onClick={() => when !== w && change(id, (x) => ({ ...x, days: w === "days" ? [] : undefined, types: w === "types" ? [] : undefined }))}>{t(`lay.when.${w}` as MessageKey)}</button>)}
               </div>
-              {when === "days" && <div className="lay-days">{WEEK.map((d) => <button key={d} type="button" className={"chip" + (r?.days?.includes(d) ? " on" : "")} aria-pressed={!!r?.days?.includes(d)} onClick={() => patch(id, { days: toggle(r?.days, d) })}>{weekday(d, lang)}</button>)}</div>}
-              {when === "types" && <div className="pill-row">{DAY_TYPES.map((k) => <button key={k} type="button" className={"pill" + (r?.types?.includes(k) ? " on" : "")} aria-pressed={!!r?.types?.includes(k)} onClick={() => patch(id, { types: toggle(r?.types, k) })}>{t(`ctx.dayType.${k}` as MessageKey)}</button>)}</div>}
-              {when !== "daily" && <small className="lay-note">{t(when === "types" ? (r?.types?.length ? "lay.typesNote" : "lay.pickNone") : r?.days?.length ? "lay.daysNote" : "lay.pickNone")}</small>}
+              {when === "days" && <div className="lay-days">{WEEK.map((d) => <button key={d} type="button" className={"chip" + (r?.days?.includes(d) ? " on" : "")} aria-pressed={!!r?.days?.includes(d)} onClick={() => change(id, (x) => ({ ...x, days: toggle(x?.days, d) }))}>{weekday(d, lang)}</button>)}</div>}
+              {when === "types" && <div className="pill-row">{DAY_TYPES.map((k) => <button key={k} type="button" className={"pill" + (r?.types?.includes(k) ? " on" : "")} aria-pressed={!!r?.types?.includes(k)} onClick={() => change(id, (x) => ({ ...x, types: toggle(x?.types, k) }))}>{t(`ctx.dayType.${k}` as MessageKey)}</button>)}</div>}
+              {when !== "daily" && <small className="lay-note">{t(when === "types" ? (!r?.types?.length ? "lay.pickNone" : useOf(settings, "dayType") === "off" ? "lay.typesHidden" : "lay.typesNote") : r?.days?.length ? "lay.daysNote" : "lay.pickNone")}</small>}
             </div>
           )}
-          <div className="checks"><label><input type="checkbox" checked={google} onChange={() => patch(id, { kept: undefined, ...withGoogle(r, !google, iso(new Date())) })} /> {t("lay.google")}</label></div>
+          <div className="checks"><label><input type="checkbox" checked={google} onChange={() => change(id, (x) => withGoogle(x, !google, iso(new Date())))} /> {t("lay.google")}</label>{!google && <small className="lay-note">{t("lay.keptNote")}</small>}</div>
           {n > 1 && <div className="lay-foot"><span>{t("lay.place")}</span>{arrows(id, name, i === 0, i === n - 1)}</div>}
         </div>
       </details>
@@ -92,7 +93,7 @@ export function RecordLayout({ settings }: { settings: Settings }) {
           </section>
         );
       })}
-      {own && <div className="actions"><button type="button" onClick={() => void reset()}>{t("lay.reset")}</button></div>}
+      {changedLayout(settings) && <div className="actions"><button type="button" onClick={() => void reset()}>{t("lay.reset")}</button></div>}
     </>
   );
 }
