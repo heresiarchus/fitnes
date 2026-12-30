@@ -361,6 +361,7 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
     pain: <div className="checks"><label><input type="checkbox" checked={f.painOn} onChange={togglePain} /> {t("form.body")}</label></div>,
   };
   const manualSteps = !isWatch("steps") && vis("steps"), manualMoves = !isWatch("exercise") && vis("workouts");
+  const bpAsked = asked.includes("bpAm") || (evening && asked.includes("bpPm"));
   const bpSlots = BP_SLOTS.filter((sl) => vis(sl[0] === "m" ? "bpAm" : "bpPm"));
   const block: Record<BlockId, ReactNode> = {
     weight: !isWatch("weight") && vis("weight") && (
@@ -441,7 +442,7 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
         </Card>
       ),
     strength: vis("strength") && (
-        <Card icon="strength" title={t("form.strength")} fold open={strengthDone > 0} status={strengthDone ? okChip(String(strengthDone)) : undefined}>
+        <Card icon="strength" title={t("form.strength")} fold open={strengthDone > 0 || asked.includes("strength")} status={strengthDone ? okChip(String(strengthDone)) : missing.includes("strength") ? todoChip(t("form.required")) : undefined}>
         {lastWorkout && (
           <div className="pill-row"><button type="button" className="pill" onClick={repeatWorkout}>↻ {t("form.repeatWorkout", { d: ddmm(lastWorkout.date) })}</button></div>
         )}
@@ -482,7 +483,7 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
       </Card>
       ),
     bp: !isWatch("bp") && bpSlots.length > 0 && (
-        <Card icon="heart" title={t("form.bp")} fold open={bpOpen} status={bpCount ? okChip(String(bpCount)) : undefined}>
+        <Card icon="heart" title={t("form.bp")} fold open={bpOpen || bpAsked} status={missing.includes("bpAm") || missing.includes("bpPm") ? todoChip(t("form.required")) : bpCount ? okChip(String(bpCount)) : undefined}>
           <div className="bp-list">
             {bpSlots.map((slot) => {
               const label = t(`form.bp.${slot}` as MessageKey);
