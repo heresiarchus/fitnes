@@ -26,7 +26,7 @@ public class StepsJob extends JobService {
     static final String PERMISSION = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND", STEPS = "android.permission.health.READ_STEPS";
     private static final String PREFS = "fitnes_steps";
     private static final int HOURLY = 61, ONCE = 62;
-    private static final long HOUR = 60 * 60 * 1000L;
+    private static final long HOUR = 60 * 60 * 1000L, FRESH = HOUR / 3;
 
     static SharedPreferences prefs(Context ctx) { return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
 
@@ -72,6 +72,8 @@ public class StepsJob extends JobService {
     @Override
     public boolean onStartJob(JobParameters params) {
         if (Build.VERSION.SDK_INT < 34 || !on(this) || !allowed(this) || !FitnesWidget.placed(this)) return false;
+        // The app or a whole round (RefreshJob) has just read the watch: nothing to add.
+        if (System.currentTimeMillis() - FitnesWidget.readAt(this) < FRESH) return false;
         read(this, () -> jobFinished(params, false));
         return true;
     }

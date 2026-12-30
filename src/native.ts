@@ -66,9 +66,12 @@ export async function updateWidget(days: DaysMap, t: TFn, lang: Lang, settings?:
   if (!isNative || !settings) return;
   const now = new Date(), today = iso(now);
   const none = t("today.none");
-  // The time on the widget is when the watch was last read, not when the app last wrote.
-  const read = fromWatch(settings, "steps") ? (await getHealthState())?.lastReadAt : undefined;
-  const at = !read ? now.getTime() : iso(new Date(read)) === today ? Date.parse(read) : 0;
+  // The time on the widget is when the watch was last read here today, not when the app last wrote.
+  let at = now.getTime();
+  if (fromWatch(settings, "steps")) {
+    const read = (await getHealthState())?.lastReadAt;
+    at = read && iso(new Date(read)) === today ? Date.parse(read) : 0;
+  }
   const data: Record<string, string> = { json: JSON.stringify(widgetData(days, settings, t, lang, now, at)), date: today, title: t("goals.today"), empty: none, action: t("widget.action") };
   goalProgress(settings, days[today]).slice(0, 3).forEach((g, i) => {
     const def = GOAL_DEFS.find((d) => d.metric === g.metric)!;

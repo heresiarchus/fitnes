@@ -113,6 +113,9 @@ public class FitnesWidget extends AppWidgetProvider {
         return s;
     }
 
+    /** When the app's own code last read the watch today, 0 when it hasn't. */
+    static long readAt(Context ctx) { return WidgetState.read(prefs(ctx).getString(JSON, ""), null, today(new Date())).at; }
+
     static void refreshAll(Context ctx) {
         AppWidgetManager manager = AppWidgetManager.getInstance(ctx);
         Date now = new Date();
