@@ -2,6 +2,8 @@
 # Puts the app on the emulator, draws every widget, then uses the app as a person would.
 P=app.fitnes.journal
 adb logcat -c
+adb logcat > /tmp/logcat.txt 2>/dev/null &
+free -m | sed -n 2p
 npx vite preview --port 4173 >/tmp/preview.log 2>&1 &
 adb reverse tcp:4173 tcp:4173
 adb shell settings put system time_12_24 24
@@ -15,7 +17,9 @@ ls /tmp/out/widgets | wc -l
 echo "=== use"
 NODE_PATH=/tmp/pw/node_modules timeout 900 node .github/android-check/use.cjs
 # The emulator itself falls over now and then: say so and don't wait for it.
-timeout 60 adb shell true || echo "THE EMULATOR IS GONE"
+if ! timeout 60 adb shell true; then
+  echo "THE EMULATOR IS GONE"; free -m | sed -n 2p; sudo dmesg | grep -iE "oom|killed process|segfault|kvm" | tail -8; tail -60 /tmp/logcat.txt | cut -c1-260
+fi
 if [ -f /tmp/new.apk ] && timeout 60 adb shell true; then
   echo "=== the new app over the published one"
   adb uninstall $P.test; adb uninstall $P; adb install /tmp/old.apk
