@@ -326,6 +326,7 @@ async function run(span: number): Promise<number> {
   const errors: string[] = [];
   let quota = false;
   calls = 0;
+  const began = Date.now();
   const failed = (type: string, e: unknown) => {
     if (isQuotaError(e)) quota = true;
     else errors.push(`${type}: ${(e as Error).message || "error"}`);
@@ -390,7 +391,7 @@ async function run(span: number): Promise<number> {
     if (got.workouts?.length && !quota) quota = await saveWorkouts(got.workouts, granted.has("heartRate"), errors);
     const nowIso = new Date().toISOString();
     await setHealthState({
-      on: true, history: state.history, seen: raw && raw.length < WORKOUT_LIMIT ? seenWorkouts(state.seen, raw, from) : state.seen, lastPullAt: nowIso, lastCount: changes.length, lastDataAt, lastCalls: calls,
+      on: true, history: state.history, seen: raw && raw.length < WORKOUT_LIMIT ? seenWorkouts(state.seen, raw, from) : state.seen, lastPullAt: nowIso, lastReadAt: readAt >= began ? new Date(readAt).toISOString() : state.lastReadAt, lastCount: changes.length, lastDataAt, lastCalls: calls,
       lastFullAt: span >= FULL_DAYS && !quota ? nowIso : state.lastFullAt, lastRecentAt: span >= RECENT_DAYS && !quota ? nowIso : state.lastRecentAt,
       ...(quota ? { lastError: QUOTA, pausedUntil: new Date(Date.now() + QUOTA_PAUSE_MS).toISOString() } : errors.length ? { lastError: errors.join("; ") } : {}),
     });

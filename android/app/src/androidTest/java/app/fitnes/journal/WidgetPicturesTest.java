@@ -47,6 +47,7 @@ public class WidgetPicturesTest {
         Context ctx = app.createConfigurationContext(c);
         Date now = new GregorianCalendar(Integer.parseInt(today.substring(0, 4)), Integer.parseInt(today.substring(5, 7)) - 1, Integer.parseInt(today.substring(8)), hour, 20).getTime();
         WidgetState s = WidgetState.read(json, fresh, today);
+        s.touch = true;
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
             FrameLayout box = new FrameLayout(ctx);
             View v = WidgetViews.build(ctx, s, w, h, now).apply(ctx, box);
@@ -59,7 +60,9 @@ public class WidgetPicturesTest {
             WidgetState.Kind kind = WidgetState.kindOf(w, h);
             View words = box.findViewById(R.id.w_text);
             float sceneH = kind == WidgetState.Kind.STRIP ? h : kind == WidgetState.Kind.SQUARE ? h - 48 : kind == WidgetState.Kind.WIDE ? h - 58 : Math.max(126, h * 0.46f);
-            if (words.getBottom() / d > Scene.headTop(sceneH) + 3.5f) faults.add(name + ": words end at " + Math.round(words.getBottom() / d) + ", the person's head is at " + Math.round(Scene.headTop(sceneH)));
+            View time = box.findViewById(R.id.w_time);
+            float end = words.getBottom() - (time != null && time.getVisibility() == View.VISIBLE ? time.getPaddingBottom() : 0);
+            if (end / d > Scene.headTop(sceneH) + 3.5f) faults.add(name + ": words end at " + Math.round(end / d) + ", the person's head is at " + Math.round(Scene.headTop(sceneH)));
             Bitmap b = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888);
             box.draw(new Canvas(b));
             File dir = new File(app.getFilesDir(), "widgets");

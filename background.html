@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Fitnes</title>
+    <!--
+      Opened by the Android app itself, without a screen (BackgroundPage.java): reads the watch,
+      brings the account, the widget and the table up to date, and closes. The phone's side
+      answers a few calls through window.FitnesBackground; here they get Capacitor's own shape,
+      so the app's code works as it does on the screen.
+    -->
+    <script>
+      (function () {
+        var phone = window.FitnesBackground, last = 0, waiting = {};
+        if (!phone) { location.replace("./"); return; }
+        window.fitnesAnswer = function (id, ok, data) {
+          var w = waiting[id];
+          delete waiting[id];
+          if (w) ok ? w.ok(data) : w.no(new Error(String(data)));
+        };
+        window.androidBridge = phone;
+        window.Capacitor = {
+          PluginHeaders: JSON.parse(phone.plugins()),
+          nativePromise: function (plugin, method, options) {
+            return new Promise(function (ok, no) {
+              waiting[++last] = { ok: ok, no: no };
+              phone.call(last, plugin, method, JSON.stringify(options || {}));
+            });
+          },
+        };
+      })();
+    </script>
+  </head>
+  <body>
+    <script type="module" src="/src/background.ts"></script>
+  </body>
+</html>

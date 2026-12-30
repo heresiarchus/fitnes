@@ -57,6 +57,22 @@ public class MainActivity extends BridgeActivity {
         // After Capacitor's own start, which paints the bars in the phone's theme.
         getWindow().getDecorView().post(this::paint);
         StepsJob.ensure(this);
+        RefreshJob.ensure(this);
+    }
+
+    /** The app is on the screen: it keeps itself up to date (src/health.ts). */
+    static volatile boolean shown = false;
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        shown = true;
+    }
+
+    @Override
+    public void onStop() {
+        shown = false;
+        super.onStop();
     }
 
     /**

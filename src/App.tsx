@@ -8,7 +8,7 @@ import { PwaPrompt } from "./components/PwaPrompt";
 import { ScrollKeeper } from "./components/ScrollKeeper";
 import { DueScreen } from "./components/DueScreen";
 import { useToday } from "./clock";
-import { useDays, useItems, useSettings, useStoredSettings } from "./db";
+import { useDays, useHealthState, useItems, useSettings, useStoredSettings } from "./db";
 import { I18nProvider, type MessageKey, useI18n } from "./i18n";
 import { DayLog } from "./pages/DayLog";
 import { Overview } from "./pages/Overview";
@@ -80,13 +80,15 @@ function Shell({ ready }: { /** The settings are read. */ ready: boolean }) {
   const diaryItems = useItems("diary");
   const diaryKey = diaryItems ? [...new Set(diaryItems.map((d) => d.date))].sort().join(",") : null;
 
+  // Read again with nothing new: the widget still says how fresh its numbers are.
+  const readAt = useHealthState()?.lastReadAt;
   // Keep the widget and the reminder schedule in step with the data.
   useEffect(() => {
     if (!days || diaryKey == null) return;
     void updateWidget(days, t, lang, settings);
     void syncReminders(settings, days, t, new Set(diaryKey ? diaryKey.split(",") : []));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [days, diaryKey, settings.reminders, settings.habits, settings.goals, settings.theme, settings.sources, settings.healthLinked, lang, notifOk, snoozed, today]);
+  }, [days, diaryKey, readAt, settings.reminders, settings.habits, settings.goals, settings.theme, settings.sources, settings.healthLinked, lang, notifOk, snoozed, today]);
 
   return (
     <>

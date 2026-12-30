@@ -26,6 +26,8 @@ final class WidgetViews {
     private static final int PANEL_SQUARE = 48, PANEL_WIDE = 58;
     /** Space to the left of the words, dp; height of a line for each dp of its size. */
     private static final float LEFT = 14, LINE = 1.18f;
+    /** How far below the time a touch still brings newer numbers, dp. */
+    private static final int TOUCH = 22;
     private static final int[] CELLS = {R.id.w_c1, R.id.w_c2, R.id.w_c3}, LABELS = {R.id.w_c1_label, R.id.w_c2_label, R.id.w_c3_label}, VALUES = {R.id.w_c1_value, R.id.w_c2_value, R.id.w_c3_value};
     private static final int[] DAYS = {R.id.w_d1, R.id.w_d2, R.id.w_d3, R.id.w_d4, R.id.w_d5, R.id.w_d6, R.id.w_d7};
 
@@ -66,10 +68,15 @@ final class WidgetViews {
         StringBuilder say = new StringBuilder(s.known ? s.mainText() + " " + s.subText() : start);
 
         if (kind != Kind.STRIP) {
-            String time = s.at == 0 ? "" : s.asOfText(DateFormat.getTimeFormat(ctx).format(new Date(s.at)));
+            String time = s.asOfText(DateFormat.getTimeFormat(ctx).format(new Date(s.at)));
             boolean place = !time.isEmpty() && kind != Kind.SQUARE && used + line + 12 * zoom * LINE + 2 <= Scene.headTop(sceneH) + 2;
             v.setViewVisibility(R.id.w_time, place ? View.VISIBLE : View.GONE);
-            if (place) text(v, R.id.w_time, time, sky.text, fit(time, 12 * zoom, false, room));
+            if (place) {
+                text(v, R.id.w_time, time, sky.text, fit(time, 12 * zoom, false, room));
+                // A finger needs more than a line of small text: the empty sky below it counts too.
+                v.setViewPadding(R.id.w_time, 0, 0, 0, s.touch ? Math.round(TOUCH * density) : 0);
+                if (s.touch) v.setOnClickPendingIntent(R.id.w_time, FitnesWidget.refreshIntent(ctx));
+            }
 
             v.setInt(R.id.w_action_bg, "setColorFilter", sky.band);
             boolean narrow = kind != Kind.SQUARE && w < 290;
