@@ -140,6 +140,8 @@ export interface Settings {
   /** Monday summary already closed for this week (Monday's date). */
   summarySeen?: string;
   updatedAt: string;
+  /** When each setting was last changed, to join copies from two devices (see lib/merge.ts). */
+  stamps?: Stamps;
 }
 
 export type ReminderKind = "weigh" | "evening" | "bp" | "review";

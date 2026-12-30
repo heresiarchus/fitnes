@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { DEFAULT_GOALS } from "./lib/goals";
 import { DEFAULT_HABITS, migrateHabits } from "./lib/habits";
 import { shareAllDiary } from "./lib/diaryShare";
-import { flat, sameDay, stamped } from "./lib/merge";
+import { flat, mergeSettings, sameDay, stamped, stampedSettings } from "./lib/merge";
 import type { DayEntry, DaysMap, Item, Settings, SheetsConfig, SyncConfig } from "./lib/types";
 import { connectionRecords, type Secret, stampLegacy } from "./cloud/plan";
 
@@ -96,18 +96,19 @@ export async function getSettings(): Promise<Settings> {
 
 export async function updateSettings(patch: Partial<Settings>) {
   await db.transaction("rw", db.settings, async () => {
-    const cur = await db.settings.get("main");
-    await db.settings.put({ ...normalizeSettings(cur), ...patch, updatedAt: new Date().toISOString(), key: "main" });
+    const { key: _key, ...cur } = (await db.settings.get("main")) ?? ({} as Partial<SettingsRow>);
+    const was = normalizeSettings(cur);
+    await db.settings.put({ ...stampedSettings(was, { ...was, ...patch }, new Date().toISOString()), key: "main" });
   });
   changed();
 }
 
-/** Writes settings that came from sync (keeps their timestamp, no change event). */
+/** Writes settings that came from sync (keeps their timestamp, no change event); what was changed here meanwhile stays. */
 export async function putSyncedSettings(s: Settings) {
   await db.transaction("rw", db.settings, async () => {
-    // Changed on this device while the account was answering: that change is newer and stays.
-    const cur = await db.settings.get("main");
-    if (!cur?.updatedAt || cur.updatedAt < s.updatedAt) await db.settings.put({ ...normalizeSettings(s), key: "main" });
+    const { key: _key, ...cur } = (await db.settings.get("main")) ?? ({} as Partial<SettingsRow>);
+    const mine = cur.updatedAt ? normalizeSettings(cur) : null, next = mine ? mergeSettings(mine, normalizeSettings(s)) : normalizeSettings(s);
+    if (next !== mine) await db.settings.put({ ...next, key: "main" });
   });
 }
 
