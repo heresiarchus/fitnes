@@ -13,6 +13,7 @@ public class BootReceiver extends BroadcastReceiver {
             ReminderReceiver.rearm(ctx);
             FitnesWidget.refreshAll(ctx);
             StepsJob.ensure(ctx);
+            RefreshJob.ensure(ctx);
         }
     }
 }

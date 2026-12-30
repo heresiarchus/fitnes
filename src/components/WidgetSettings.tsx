@@ -1,11 +1,11 @@
 import { type CSSProperties, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { openHealthSettings } from "../health";
-import { type MessageKey, useI18n } from "../i18n";
+import { type MessageKey, type TFn, useI18n } from "../i18n";
 import { iso } from "../lib/date";
 import type { Settings } from "../lib/types";
 import { fromWatch } from "../lib/types";
-import { APK_URL, isNative, pinWidget, WIDGET_SIZES, widgetBackground, type WidgetInfo, widgetInfo, type WidgetSize } from "../native";
+import { APK_URL, backgroundNow, type BackgroundRun, isNative, pinWidget, WIDGET_SIZES, widgetBackground, type WidgetInfo, widgetInfo, type WidgetSize } from "../native";
 import { hasShell } from "../shell";
 import { DesktopWidget } from "./DesktopWidget";
 import { Head } from "./Head";
@@ -16,6 +16,7 @@ export function WidgetSettings({ settings }: { settings: Settings }) {
   const [info, setInfo] = useState<WidgetInfo | null>(null);
   const [hint, setHint] = useState<WidgetSize | null>(null);
   const [refused, setRefused] = useState(false);
+  const [busy, setBusy] = useState(false);
   const shell = hasShell();
   const look = useCallback(() => { if (shell) void widgetInfo().then(setInfo).catch(() => {}); }, [shell]);
   useEffect(() => {
@@ -38,11 +39,29 @@ export function WidgetSettings({ settings }: { settings: Settings }) {
     try { const r = await widgetBackground(on); setInfo(r); if (on && !r.background.on) setRefused(true); } catch { setRefused(on); }
   }
 
+  // A round takes the phone a few seconds; the list below shows it once it is through.
+  async function now() {
+    const before = info?.background.runs?.[0]?.at ?? 0;
+    setBusy(true);
+    try {
+      await backgroundNow();
+      for (let i = 0; i < 45; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const next = await widgetInfo();
+        setInfo(next);
+        if ((next.background.runs?.[0]?.at ?? 0) > before) break;
+      }
+    } catch { /* the list says what happened last */ } finally { setBusy(false); }
+  }
+
   const bg = info?.background, watch = fromWatch(settings, "steps");
   const on = !!bg?.on && bg.allowed;
   const placed = info ? WIDGET_SIZES.some((s) => info.placed[s] > 0) : false;
-  const last = bg?.at ? new Date(bg.at) : null;
-  const when = last ? (iso(last) === iso(new Date()) ? "" : last.toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", { day: "numeric", month: "long" }) + ", ") + last.toTimeString().slice(0, 5) : "";
+  const time = (ms: number) => { const d = new Date(ms); return (iso(d) === iso(new Date()) ? "" : d.toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", { day: "numeric", month: "long" }) + ", ") + d.toTimeString().slice(0, 5); };
+  const runs = bg?.runs ?? [], whole = runs.find((r) => r.page === "ok" && r.health === "ok");
+  // Older shells read only steps, and only for a widget.
+  const status = bg?.full ? (whole ? t("wdg.bgLastAll", { t: time(whole.at) }) : t("wdg.bgWait")) : !placed ? t("wdg.bgNoWidget") : bg?.at ? t("wdg.bgLast", { t: time(bg.at) }) : t("wdg.bgWait");
+  const good = bg?.full ? !!whole : placed && !!bg?.at;
 
   return (
     <>
@@ -71,7 +90,7 @@ export function WidgetSettings({ settings }: { settings: Settings }) {
       </section>
       {shell && (
         <section className="block">
-          <Head title={t("wdg.bg")} help={t("wdg.bgHelp")} />
+          <Head title={t("wdg.bg")} help={t(bg?.full ? "wdg.bgHelpAll" : "wdg.bgHelp")} />
           {!watch ? <p className="help-text">{t("wdg.bgLink")} <Link to={settings.healthLinked ? "/settings/sources" : "/settings/connect"}>{t(settings.healthLinked ? "cat.sources" : "cat.connect")}</Link></p>
             : bg && !bg.supported ? <p className="help-text">{t("wdg.bgNo")}</p>
               : (
@@ -79,7 +98,15 @@ export function WidgetSettings({ settings }: { settings: Settings }) {
                   <div className="seg full" role="radiogroup" aria-label={t("wdg.bg")}>
                     {[true, false].map((v) => <button key={String(v)} type="button" role="radio" disabled={!bg} aria-checked={on === v} className={on === v ? "on" : ""} onClick={() => void background(v)}>{t(v ? "remind.on" : "remind.off")}</button>)}
                   </div>
-                  {on && <p className={"status" + (placed && last ? " ok" : "")} style={{ margin: 0 }} role="status">{!placed ? t("wdg.bgNoWidget") : last ? t("wdg.bgLast", { t: when }) : t("wdg.bgWait")}</p>}
+                  {on && <p className={"status" + (good ? " ok" : "")} style={{ margin: 0 }} role="status">{status}</p>}
+                  {on && bg.full && <div className="actions"><button type="button" disabled={busy} onClick={() => void now()}>{t(busy ? "wdg.nowBusy" : "wdg.now")}</button></div>}
+                  {on && runs.length > 0 && (
+                    <details>
+                      <summary>{t("wdg.runs")}</summary>
+                      <ul className="plain wdg-runs">{runs.map((r) => <li key={r.at}><b>{time(r.at)}</b><span>{runText(r, t)}</span></li>)}</ul>
+                    </details>
+                  )}
+                  {bg && !bg.full && <p className="help-text">{t("wdg.bgOld")} <a href={APK_URL}>{t("remind.getApk")}</a></p>}
                   {(refused || (bg?.on && !bg.allowed)) && (
                     <>
                       <p className="status err" role="alert" style={{ margin: 0 }}>{t("wdg.bgRefused")}</p>
@@ -93,4 +120,13 @@ export function WidgetSettings({ settings }: { settings: Settings }) {
       {!isNative && <DesktopWidget />}
     </>
   );
+}
+
+const WHY: Record<string, MessageKey> = { later: "wdg.r.later", error: "wdg.r.error", quota: "wdg.r.quota" };
+/** One round in words: by whom it was started, and how each part went. What isn't set up is left out. */
+function runText(r: BackgroundRun, t: TFn): string {
+  const parts = r.page === "ok"
+    ? (["health", "account", "table"] as const).filter((k) => r[k] && r[k] !== "off").map((k) => t(`wdg.r.${k}`) + (r[k] === "ok" ? " ✓" : ": " + t(WHY[r[k]!])))
+    : [t(`wdg.r.${r.page}`)];
+  return [t(`wdg.how.${r.how}`), ...parts, r.error].filter(Boolean).join(" · ");
 }

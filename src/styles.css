@@ -276,6 +276,9 @@ details:not(.ex-card)[open] > summary { margin-bottom: 12px; }
 .wdg-list b, .wdg-list small { display: block; }
 .wdg-list small { color: var(--muted); font-size: var(--fs-2); }
 .wdg-list small.ok { color: var(--good); font-weight: 650; }
+.wdg-runs { display: grid; gap: 8px; }
+.wdg-runs li { display: grid; grid-template-columns: minmax(48px, auto) minmax(0, 1fr); gap: 10px; font-size: var(--fs-2); }
+.wdg-runs span { color: var(--muted); overflow-wrap: anywhere; }
 .wdg-list .help-text { grid-column: 1 / -1; margin: 0; }
 .cmd-steps { margin: 0; padding-left: 22px; display: grid; gap: 12px; }
 .cmd-steps p { margin: 0; }

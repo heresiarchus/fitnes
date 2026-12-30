@@ -7,7 +7,7 @@ import type { HealthState } from "./db";
  * a Samsung daily step total plus 135 minute records a day, the same for calories and distance.
  */
 const PAGE = 500;
-const h = vi.hoisted(() => ({ calls: 0, quota: false, pixel: false, saved: [] as { date: string; steps?: number; activeMin?: number }[], state: undefined as HealthState | undefined }));
+const h = vi.hoisted(() => ({ calls: 0, quota: false, pixel: false, unlisted: false, saved: [] as { date: string; steps?: number; activeMin?: number }[], state: undefined as HealthState | undefined }));
 
 const recordsFor = (dataType: string, start: Date, end: Date) => {
   const out: { startDate: string; endDate: string; value: number; sourceName: string; deviceType?: string }[] = [];
@@ -40,7 +40,7 @@ vi.mock("@capgo/capacitor-health", () => ({
     },
     queryAggregated: async ({ startDate, endDate }: { startDate: string; endDate: string }) => {
       h.calls++;
-      if (!h.pixel) return { samples: [] };
+      if (!h.pixel || h.unlisted) return { samples: [] };
       const samples = [];
       for (let t = Date.parse(startDate); t < Date.parse(endDate); t += 86_400_000) samples.push({ startDate: new Date(t).toISOString(), value: 2400 });
       return { samples };
@@ -74,6 +74,13 @@ describe("Health Connect calls per pull", () => {
     const days = h.saved.filter((d) => d.steps);
     expect(days.length).toBeGreaterThanOrEqual(2);
     expect(days.every((d) => d.steps === 2400 && d.activeMin === 60)).toBe(true);
+  });
+
+  it("and without a merged count, the records themselves, like the widget", async () => {
+    h.pixel = h.unlisted = true;
+    await pullHealth(1);
+    h.unlisted = false;
+    expect(h.saved.at(-1)).toMatchObject({ steps: 2400, activeMin: 60 });
   });
 
   it("a week costs a handful of calls", async () => {

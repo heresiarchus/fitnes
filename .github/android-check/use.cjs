@@ -3,7 +3,7 @@ const P = 'app.fitnes.journal', out = '/tmp/out/'; fs.mkdirSync(out, { recursive
 let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, x); };
 const sh = (c) => { try { return execSync(`adb shell ${JSON.stringify(c)}`, { encoding: 'utf8', timeout: 60000 }).trim(); } catch (e) { return 'ERR ' + (e.stdout || '') + (e.stderr || ''); } };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const shot = (n) => { execSync(`adb exec-out screencap -p > ${out}${n}.png`); try { execSync(`python3 -c "from PIL import Image; Image.open('${out}${n}.png').convert('RGB').resize((540,1200)).save('${out}${n}.jpg',quality=72)" && rm ${out}${n}.png`); } catch {} };
+const shot = (n) => { try { execSync(`adb exec-out screencap -p > ${out}${n}.png`, { timeout: 30000 }); execSync(`python3 -c "from PIL import Image; Image.open('${out}${n}.png').convert('RGB').resize((540,1200)).save('${out}${n}.jpg',quality=72)" && rm ${out}${n}.png`); } catch {} };
 const dump = () => { sh('uiautomator dump /sdcard/u.xml'); return sh('cat /sdcard/u.xml'); };
 const tapText = (re) => { const x = dump(); for (const m of x.matchAll(/<node [^>]*>/g)) { const t = /text="([^"]*)"/.exec(m[0])[1], d = /content-desc="([^"]*)"/.exec(m[0])[1]; if (re.test(t) || re.test(d)) { const b = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(m[0]); sh(`input tap ${(+b[1] + +b[3]) >> 1} ${(+b[2] + +b[4]) >> 1}`); return t || d; } } return null; };
 /** A slow emulator takes its time to open a window or to write a file. */
@@ -12,8 +12,10 @@ const save = async () => { const t = await until(() => tapText(/^(SAVE|Save|Зб
 const files = () => sh('ls -l /sdcard/Download/ /sdcard/Documents/');
 /** The emulator's own home screen sometimes hangs, and its message lies over everything. */
 const calm = () => { if (/isn.{1,6}t responding/.test(dump())) console.log('the emulator hung:', tapText(/^Wait$/)); };
-/** One part failing must not hide what the others show. */
-const part = async (name, f) => { console.log('--', name); try { calm(); await f(); } catch (e) { bad++; console.log('FAIL', name, e.message.split('\n')[0]); shot('99-' + name.replace(/\W+/g, '-')); } };
+/** One part failing, or waiting for something that never comes, must not hide what the others show. */
+const PART_MS = 200000;
+let gone = false;
+const part = async (name, f) => { if (gone) return; console.log('--', name, new Date().toISOString().slice(11, 19)); try { calm(); await Promise.race([f(), wait(PART_MS).then(() => { throw new Error('took too long'); })]); } catch (e) { bad++; console.log('FAIL', name, e.message.split('\n')[0]); gone = /^ERR|offline|not found/.test(sh('echo here')); if (gone) console.log('the emulator is gone'); else shot('99-' + name.replace(/\W+/g, '-')); } };
 const top = () => (/topResumedActivity=.*? u0 (\S+)/.exec(sh('dumpsys activity activities')) || [])[1];
 (async () => {
   const [device] = await _android.devices(); console.log(device.model(), 'API', sh('getprop ro.build.version.sdk'));
@@ -66,6 +68,29 @@ const top = () => (/topResumedActivity=.*? u0 (\S+)/.exec(sh('dumpsys activity a
   sh('input keyevent HOME'); await wait(6000); console.log('job', sh(`cmd jobscheduler run -f ${P} 61`)); await wait(9000); console.log(sh('logcat -d | grep -E "Fitnes *:|HealthConnect" | tail -12'));
   console.log('steps prefs', sh(`run-as ${P} cat shared_prefs/fitnes_steps.xml`).replace(/\s+/g, ' ')); ok('read without the app', /5555|5[\s ,]?555/.test(sh(`run-as ${P} cat shared_prefs/fitnes_steps.xml`)));
   shot('11-after-job'); console.log(sh(`dumpsys jobscheduler ${P} | grep -E "JOB #|Periodic|PERSISTED|PERIODIC" | head -8`)); console.log(sh(`dumpsys alarm | grep -A3 WIDGET_TICK | head -8`));
+  });
+  // Everything up to date with no app open: the watch, the widget and the table (its script is a stand-in on this computer).
+  await part('whole round', async () => {
+  const sent = []; const server = require('http').createServer((q, r) => { let b = ''; q.on('data', (x) => { b += x; }); q.on('end', () => { if (q.method === 'POST') sent.push(b); r.writeHead(200, { 'access-control-allow-origin': '*', 'content-type': 'application/json' }); r.end('{"ok":true}'); }); }).listen(4199);
+  execSync('adb reverse tcp:4199 tcp:4199');
+  for (const p of ['READ_RESTING_HEART_RATE', 'WRITE_RESTING_HEART_RATE']) console.log(p, sh(`pm grant ${P} android.permission.health.${p}`) || 'granted');
+  sh(`am start -n ${P}/.MainActivity`); await wait(3000); pg = await page();
+  const b0 = (await info()).background; if (!b0.supported) { console.log('this Android has no background reading'); return; }
+  console.log('pulse written', await pg.evaluate(async () => { const at = new Date(Date.now() - 60000).toISOString(); try { await window.Capacitor.nativePromise('Health', 'saveSample', { dataType: 'restingHeartRate', value: 57, startDate: at, endDate: at }); return 'yes'; } catch (x) { return 'ERR ' + x.message; } }));
+  await pg.evaluate(async () => { const db = await new Promise((r) => { const q = indexedDB.open('fitnes'); q.onsuccess = () => r(q.result); }); const tx = db.transaction('meta', 'readwrite'); tx.objectStore('meta').put({ key: 'health', value: { on: true } }); tx.objectStore('meta').put({ key: 'sheets', value: { url: 'http://localhost:4199/exec', updatedAt: new Date().toISOString() } }); await new Promise((r) => { tx.oncomplete = r; }); db.close(); });
+  const runs = () => { const m = /name="runs">([^<]*)</.exec(sh(`run-as ${P} cat shared_prefs/fitnes_refresh.xml`)); return m ? JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')) : []; };
+  const shown = () => { const m = /name="json">([^<]*)</.exec(sh(`run-as ${P} cat shared_prefs/fitnes_widget.xml`)); return m ? JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')) : {}; };
+  sh('input keyevent HOME'); await wait(4000); sh(`am kill ${P}`); await wait(1500); console.log('processes left', sh(`pidof ${P}`) || 'none');
+  const n0 = runs().length, before = shown(); console.log('runs so far', JSON.stringify(runs())); console.log('job', sh(`cmd jobscheduler run -f ${P} 63`));
+  const r = await until(() => runs().find((x) => x.how === 'auto'), 60000); console.log('the round', JSON.stringify(r)); ok('a whole round without the app', r && r.page === 'ok' && r.health === 'ok' && r.table === 'ok', JSON.stringify(r));
+  ok('nothing opened on the screen', !top()?.startsWith(P), top()); const after = shown(); console.log('widget', JSON.stringify([before.main?.v, before.at, after.main?.v, after.at])); ok('the widget is newer', after.at > (before.at || 0));
+  ok('the table got the pulse', sent.some((x) => /57/.test(x) && x.length > 500), `${sent.length} ${sent.map((x) => x.length)}`); shot('11-round');
+  // A touch on the widget's time.
+  let t = null; for (let i = 0; i < 4 && !t; i++) { if (i) { sh('input swipe 100 1200 900 1200 200'); await wait(1500); } t = tapText(/^(станом на|as of)/i); } if (!t) console.log('on the home screen', [...dump().matchAll(/text="([^"]+)"/g)].map((x) => x[1]).join(' | ')); await wait(700); shot('11-touched'); console.log('touched', t); const w = await until(() => runs().find((x) => x.how === 'widget'), 60000); ok('a touch on the time brings everything', w && w.page === 'ok', JSON.stringify(w)); await wait(1500); shot('11-after-touch'); console.log('now', dump().match(/text="(станом на|as of|оновлюю)[^"]*"/g)?.join());
+  // Back in the app: the day has it all, and the settings tell about it.
+  sh(`am start -n ${P}/.MainActivity`); await wait(5000); pg = await page(); const day = await pg.evaluate(async (d) => { const db = await new Promise((r) => { const q = indexedDB.open('fitnes'); q.onsuccess = () => r(q.result); }); return new Promise((r) => { const q = db.transaction('days').objectStore('days').get(d); q.onsuccess = () => { db.close(); r(q.result); }; }); }, today); ok('the day has the pulse and the steps, the same as on the widget', day.restingHr === 57 && day.steps === 5555 && after.main?.v === 5555, JSON.stringify(day).slice(0, 300));
+  await pg.evaluate(() => { location.hash = '#/settings/widget'; }); await wait(1500); await pg.evaluate(() => { const d = document.querySelector('.wdg-runs')?.closest('details'); if (d) { d.open = true; d.scrollIntoView({ block: 'center' }); } }); await wait(500); shot('11-runs'); console.log(await pg.evaluate(() => [...document.querySelectorAll('.wdg-runs li')].map((x) => x.innerText.replace(/\s+/g, ' ')).join(' / ')));
+  console.log(sh(`dumpsys jobscheduler ${P} | grep -E "JOB #|Periodic|Required constraints|Standby bucket" | head -12`)); console.log(sh('logcat -d | grep -E "Fitnes *:" | tail -12')); server.close();
   });
   await part('quick actions', async () => {
   console.log('shortcuts', sh(`cmd shortcut get-shortcuts --flags 2 ${P}`).split('\n').filter((l) => /id=|shortLabel/.test(l)).join(' ').slice(0, 600));

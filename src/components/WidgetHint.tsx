@@ -10,7 +10,7 @@ import { Icon } from "./Card";
 const HIDDEN = "fitnes.widgetHintHidden";
 const hidden = () => { try { return localStorage.getItem(HIDDEN) === "1"; } catch { return false; } };
 
-/** A widget stands on the home screen but gets new steps only when the app is opened: one tap changes that. */
+/** New numbers come only when the app is opened (older shells: that matters to a widget): one tap changes that. */
 export function WidgetHint({ settings }: { settings: Settings }) {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -26,17 +26,20 @@ export function WidgetHint({ settings }: { settings: Settings }) {
   }, [wanted]);
 
   const bg = info?.background;
-  if (!wanted || !info || !bg?.supported || (bg.on && bg.allowed) || !Object.values(info.placed).some((n) => n > 0)) return null;
+  if (!wanted || !info || !bg?.supported || (bg.on && bg.allowed)) return null;
+  const placed = Object.values(info.placed).some((n) => n > 0);
+  if (!placed && !bg.full) return null;
+  const title = t(placed ? "wdg.hint" : "wdg.hintApp");
   // Refused, or nothing asked: the settings page says what to do next.
   const turnOn = async () => {
     const r = await widgetBackground(true).catch(() => null);
     if (r?.background.on) setInfo(r); else navigate("/settings/widget");
   };
   return (
-    <section className="yd-card" aria-label={t("wdg.hint")}>
+    <section className="yd-card" aria-label={title}>
       <button type="button" className="yd-go" onClick={() => void turnOn()}>
         <span className="card-ic"><Icon name="watch" /></span>
-        <span><b>{t("wdg.hint")}</b><small>{t("wdg.hintSub")}</small></span>
+        <span><b>{title}</b><small>{t(bg.full ? "wdg.hintSubAll" : "wdg.hintSub")}</small></span>
         <span className="chev" aria-hidden="true">›</span>
       </button>
       <button type="button" className="yd-x" aria-label={t("wdg.hintHide")} onClick={() => { try { localStorage.setItem(HIDDEN, "1"); } catch { /* asked again next time */ } setOff(true); }}>✕</button>

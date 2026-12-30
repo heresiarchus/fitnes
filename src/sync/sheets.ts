@@ -55,6 +55,12 @@ async function run(force: boolean): Promise<SheetsResult> {
   return result;
 }
 
+/** Whether the last send is old enough for another one, or failed. */
+export async function sheetsDue(ms: number): Promise<boolean> {
+  const cfg = await getSheetsConfig();
+  return !cfg?.lastSentAt || !!cfg.lastError || Date.now() - Date.parse(cfg.lastSentAt) >= ms;
+}
+
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 /** Sends on start, a few seconds after each edit, and when the app comes back online. */

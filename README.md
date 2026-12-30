@@ -60,7 +60,9 @@ App for fitness tracking and reports — an offline-first PWA, Ukrainian/English
 
 - **Віджет** (`FitnesWidget`, `WidgetViews`, `Scene`) — той самий краєвид у розмірах 2×1, 2×2, 3×2, 4×2, 4×3;
   розтягнутий, перебудовується під новий розмір. Числа й тексти передає `src/lib/widget.ts`.
-- **Оновлення у фоні** (`StepsJob`, `HealthSteps`) — приблизно раз на годину, з дозволом Android 14+;
+- **Оновлення у фоні** — приблизно раз на пів години, з дозволом Android 14+: `RefreshJob` відкриває
+  `background.html` без екрана (`BackgroundPage`), і код самого додатка (`src/refresh.ts`) читає годинник, оновлює віджет,
+  акаунт, вечірні нагадування й таблицю; без мережі лишаються самі кроки (`StepsJob`, `HealthSteps`);
   кроки рахує `StepCount` так само, як `samsungDay` у вебчастині (спільні приклади в `android/app/src/test/resources`).
 - **Заставка** (`MainActivity`, `ShellPlugin`, `src/components/Launch.tsx`) — у кольорах вибраного стилю.
 - **Нагадування** (`ReminderPlugin`) — на весь екран або банером; час може бути своїм для днів тижня й чергувань.

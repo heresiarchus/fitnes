@@ -33,6 +33,10 @@ public class WidgetStateTest {
         assertEquals(7100, s.week[5], 0);
         assertNull(s.week[0]);
         assertEquals("станом на 14:20", s.asOfText("14:20"));
+        s.touch = true;
+        assertEquals("станом на 14:20  \u21bb", s.asOfText("14:20"));
+        s.updating = true;
+        assertEquals("оновлюю…", s.asOfText("14:20"));
     }
 
     @Test

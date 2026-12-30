@@ -2,6 +2,8 @@
 # Puts the app on the emulator, draws every widget, then uses the app as a person would.
 P=app.fitnes.journal
 adb logcat -c
+adb logcat > /tmp/logcat.txt 2>/dev/null &
+free -m | sed -n 2p
 npx vite preview --port 4173 >/tmp/preview.log 2>&1 &
 adb reverse tcp:4173 tcp:4173
 adb shell settings put system time_12_24 24
@@ -13,8 +15,12 @@ mkdir -p /tmp/out/widgets
 for f in $(adb shell run-as $P ls files/widgets 2>/dev/null | tr -d '\r'); do adb exec-out run-as $P cat files/widgets/$f > /tmp/out/widgets/$f; done
 ls /tmp/out/widgets | wc -l
 echo "=== use"
-NODE_PATH=/tmp/pw/node_modules timeout 600 node .github/android-check/use.cjs
-if [ -f /tmp/new.apk ]; then
+NODE_PATH=/tmp/pw/node_modules timeout 900 node .github/android-check/use.cjs
+# The emulator itself falls over now and then: say so and don't wait for it.
+if ! timeout 60 adb shell true; then
+  echo "THE EMULATOR IS GONE"; free -m | sed -n 2p; sudo dmesg | grep -iE "oom|killed process|segfault|kvm" | tail -8; tail -60 /tmp/logcat.txt | cut -c1-260
+fi
+if [ -f /tmp/new.apk ] && timeout 60 adb shell true; then
   echo "=== the new app over the published one"
   adb uninstall $P.test; adb uninstall $P; adb install /tmp/old.apk
   adb shell pm grant $P android.permission.POST_NOTIFICATIONS
@@ -30,7 +36,7 @@ from PIL import Image
 for n in ('u1','u2'): Image.open('/tmp/%s.png'%n).convert('RGB').resize((540,1200)).save('/tmp/out/%s.jpg'%n,quality=72)"
 fi
 echo "=== crashes"
-adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime|ANR in $P|Widget.*(rror|xception)" | head -40
+timeout 60 adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime|ANR in $P|Widget.*(rror|xception)" | head -40
 echo "=== pictures"
 cd /tmp/out && find . -type f | sort > /tmp/list
 tar czf /tmp/out.tgz -T /tmp/list && ls -l /tmp/out.tgz

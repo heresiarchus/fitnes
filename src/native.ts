@@ -1,5 +1,5 @@
 import { App as CapApp } from "@capacitor/app";
-import { getSettings, liveDays } from "./db";
+import { getHealthState, getSettings, liveDays } from "./db";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import type { MessageKey, TFn } from "./i18n";
@@ -12,6 +12,7 @@ import { getSnooze, setSnooze } from "./lib/snooze";
 import type { DaysMap, Lang, ReminderStyle, Settings } from "./lib/types";
 import { fromWatch } from "./lib/types";
 import { widgetData } from "./lib/widget";
+import type { RefreshResult } from "./refresh";
 
 /** True inside the Android app; false in a browser or installed web app. */
 export const isNative = Capacitor.isNativePlatform();
@@ -24,8 +25,18 @@ export interface WidgetInfo {
   /** The home screen lets an app put a widget there itself (the person confirms). */
   canPin: boolean;
   placed: Record<WidgetSize, number>;
-  /** Steps read by the phone without the app; `at` is the last time, in ms. */
-  background: { supported: boolean; allowed: boolean; on: boolean; at?: number };
+  /**
+   * What the phone does without the app: reads steps (`at` is the last time, in ms) and, in newer
+   * shells (`full`), brings everything up to date; `runs` are the latest rounds, newest first.
+   */
+  background: { supported: boolean; allowed: boolean; on: boolean; at?: number; full?: boolean; runs?: BackgroundRun[] };
+}
+export interface BackgroundRun extends RefreshResult {
+  at: number; ms: number;
+  /** By the clock, by a tap on the widget, or from the settings. */
+  how: "auto" | "widget" | "app";
+  /** The page did its round, was too slow, had no network, or the saved copy of the site is older than this. */
+  page: "ok" | "slow" | "offline" | "old" | "error";
 }
 interface WidgetPlugin {
   update(data: Record<string, string>): Promise<void>;
@@ -34,6 +45,8 @@ interface WidgetPlugin {
   info(): Promise<WidgetInfo>;
   pin(o: { size: WidgetSize }): Promise<{ asked: boolean }>;
   background(o: { on: boolean }): Promise<WidgetInfo>;
+  /** Only with background.full. */
+  refresh(): Promise<void>;
 }
 const Widget = registerPlugin<WidgetPlugin>("FitnesWidget");
 /** Opens Samsung Health (newer shells only); false when it can't. */
@@ -45,13 +58,21 @@ export async function openSamsungHealth(): Promise<boolean> {
 export const widgetInfo = () => Widget.info();
 export const pinWidget = (size: WidgetSize) => Widget.pin({ size }).then((r) => r.asked);
 export const widgetBackground = (on: boolean) => Widget.background({ on });
+/** One round without the page on the screen, right now. */
+export const backgroundNow = () => Widget.refresh();
 
 /** Pushes the day to the home-screen widget: `json` for its present form, the rest for older shells (three goals). */
 export async function updateWidget(days: DaysMap, t: TFn, lang: Lang, settings?: Settings) {
   if (!isNative || !settings) return;
-  const today = iso(new Date());
+  const now = new Date(), today = iso(now);
   const none = t("today.none");
-  const data: Record<string, string> = { json: JSON.stringify(widgetData(days, settings, t, lang, new Date())), date: today, title: t("goals.today"), empty: none, action: t("widget.action") };
+  // The time on the widget is when the watch was last read here today, not when the app last wrote.
+  let at = now.getTime();
+  if (fromWatch(settings, "steps")) {
+    const read = (await getHealthState())?.lastReadAt;
+    at = read && iso(new Date(read)) === today ? Date.parse(read) : 0;
+  }
+  const data: Record<string, string> = { json: JSON.stringify(widgetData(days, settings, t, lang, now, at)), date: today, title: t("goals.today"), empty: none, action: t("widget.action") };
   goalProgress(settings, days[today]).slice(0, 3).forEach((g, i) => {
     const def = GOAL_DEFS.find((d) => d.metric === g.metric)!;
     const f = (v: number) => (def.step < 1 ? fmt(v, lang) : fmtInt(v, lang));
@@ -118,10 +139,37 @@ export function syncReminders(settings: Settings, days: DaysMap, t: TFn, diary?:
 }
 let syncing: Promise<void> = Promise.resolve();
 
+/** The evening still to be asked about, and whether it has everything. */
+function eveningNow(settings: Settings, days: DaysMap, diary?: ReadonlySet<string>): boolean {
+  const evening = eveningDay(settings, days, new Date()) ?? iso(new Date());
+  return eveningMissing(settings, days[evening], evening, diary).length === 0;
+}
+
+/** The text names what the evening still lacks, as of planning time. */
+function eveningText(p: PlannedReminder, settings: Settings, days: DaysMap, t: TFn, diary?: ReadonlySet<string>) {
+  const names = eveningMissing(settings, days[p.date], p.date, diary).map((m) => (m.kind === "habit" ? m.habit.title : t(`day.left.${m.kind}`)));
+  return { title: t("remind.missing.title"), body: names.length ? t("remind.missing.body", { list: names.join(", ") }) : t("remind.missing.generic") };
+}
+
+/** Hands the evenings over to the phone's own reminder module. */
+function armEvenings(plan: PlannedReminder[], settings: Settings, days: DaysMap, t: TFn, diary?: ReadonlySet<string>): Promise<void> {
+  const { style, sound = DEFAULT_SOUND } = settings.reminders.evening, snooze = getSnooze();
+  return Reminders.schedule({
+    items: plan.filter((p) => p.kind === "evening" && p.at.getTime() >= snooze)
+      .map((p) => ({ id: p.id, at: p.at.getTime(), ...eveningText(p, settings, days, t, diary), style: styleOf(style, p.rep ?? 0), sound })),
+  });
+}
+
+/** Without the page on the screen: an evening filled in on another device asks for nothing here any more. */
+export async function syncEvening(settings: Settings, days: DaysMap, t: TFn, diary: ReadonlySet<string>): Promise<void> {
+  if (!nativeReminders()) return;
+  if (eveningNow(settings, days, diary)) await Reminders.clearShown();
+  await armEvenings(planReminders(settings, days, new Date(), EVENINGS_AHEAD, diary), settings, days, t, diary);
+}
+
 async function replan(settings: Settings, days: DaysMap, t: TFn, diary?: ReadonlySet<string>): Promise<void> {
   try {
-    const evening = eveningDay(settings, days, new Date()) ?? iso(new Date());
-    const done = eveningMissing(settings, days[evening], evening, diary).length === 0;
+    const done = eveningNow(settings, days, diary);
     const native = nativeReminders();
     // Clear delivered reminders that are no longer true (the data has been logged).
     const delivered = await LocalNotifications.getDeliveredNotifications();
@@ -131,29 +179,16 @@ async function replan(settings: Settings, days: DaysMap, t: TFn, diary?: Readonl
     if (stale.length) await LocalNotifications.removeDeliveredNotifications({ notifications: stale });
     if (native && done) await Reminders.clearShown();
     const plan: PlannedReminder[] = planReminders(settings, days, new Date(), EVENINGS_AHEAD, diary);
-    const text = (p: PlannedReminder) => {
-      // The text names what the evening still lacks, as of planning time.
-      const miss = eveningMissing(settings, days[p.date], p.date, diary);
-      const names = miss.map((m) => (m.kind === "habit" ? m.habit.title : t(`day.left.${m.kind}`)));
-      return { title: t("remind.missing.title"), body: names.length ? t("remind.missing.body", { list: names.join(", ") }) : t("remind.missing.generic") };
-    };
+    const text = (p: PlannedReminder) => eveningText(p, settings, days, t, diary);
     const allowed = await notificationsAllowed();
     // Asked for an exact time without the right to it, the plugin opens Android's settings by itself, at every start.
     const exact = !native || (await Reminders.permissions()).exact;
-    const snooze = getSnooze();
-    const key = JSON.stringify([allowed, exact, snooze, settings.reminders.evening.style, settings.reminders.evening.sound, plan.map((p) => [p.id, p.at.getTime(), text(p)])]);
+    const key = JSON.stringify([allowed, exact, getSnooze(), settings.reminders.evening.style, settings.reminders.evening.sound, plan.map((p) => [p.id, p.at.getTime(), text(p)])]);
     if (key === planned) return;
     planned = "";
     const pending = await LocalNotifications.getPending();
     if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
-    if (native) {
-      const style = settings.reminders.evening.style;
-      const sound = settings.reminders.evening.sound ?? DEFAULT_SOUND;
-      await Reminders.schedule({
-        items: plan.filter((p) => p.kind === "evening" && p.at.getTime() >= snooze)
-          .map((p) => ({ id: p.id, at: p.at.getTime(), ...text(p), style: styleOf(style, p.rep ?? 0), sound })),
-      });
-    }
+    if (native) await armEvenings(plan, settings, days, t, diary);
     const local = plan.filter((p) => p.kind === "review" || !native);
     if (!allowed || !local.length) { planned = key; return; }
     await LocalNotifications.schedule({

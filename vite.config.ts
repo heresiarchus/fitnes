@@ -4,6 +4,8 @@ import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
   base: "./",
+  // background.html is opened by the Android app without a screen; see src/background.ts.
+  build: { rolldownOptions: { input: ["index.html", "background.html"] } },
   define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   plugins: [
     react(),

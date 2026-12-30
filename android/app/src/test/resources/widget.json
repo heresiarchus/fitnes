@@ -14,6 +14,7 @@
  "of": "{unit} із {n}",
  "weekTitle": "Кроки за 7 днів",
  "asOf": "станом на {t}",
+ "busy": "оновлюю…",
  "auto": true,
  "goal": true,
  "main": {

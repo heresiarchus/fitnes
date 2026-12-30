@@ -45,7 +45,7 @@ final class WidgetState {
         Fresh(String date, long at, int steps, int activeMin) { this.date = date; this.at = at; this.steps = steps; this.activeMin = activeMin; }
     }
 
-    String lang = "uk", theme = "auto", none = "—", action, left, over, met, metShort, of, unit, asOf, weekTitle;
+    String lang = "uk", theme = "auto", none = "—", action, left, over, met, metShort, of, unit, asOf, busy, weekTitle;
     /** The app has written something at least once. */
     boolean known;
     /** The main measure: the goal the path stands for, or plain steps without one. */
@@ -58,6 +58,8 @@ final class WidgetState {
     final String[] weekDays = new String[7];
     /** When these numbers were taken; 0 when there are none for today. */
     long at;
+    /** A touch on the time brings newer numbers; and they are on their way right now. */
+    boolean touch, updating;
 
     /** @param today the phone's date now, YYYY-MM-DD */
     static WidgetState read(String json, Fresh fresh, String today) {
@@ -77,6 +79,7 @@ final class WidgetState {
         s.unit = o.optString("unit", "");
         s.weekTitle = o.optString("weekTitle", "");
         s.asOf = o.optString("asOf", "{t}");
+        s.busy = o.optString("busy", "…");
         s.hasGoal = o.optBoolean("goal", false);
         int gap = daysBetween(o.optString("date", today), today);
         boolean same = gap == 0;
@@ -145,7 +148,7 @@ final class WidgetState {
     /** For the smallest size: "steps of 6,000". */
     String shortText() { return !hasGoal ? unit : (main.done() ? metShort : of).replace("{unit}", unit).replace("{n}", number(main.target, main.dec)); }
 
-    String asOfText(String time) { return at == 0 ? "" : asOf.replace("{t}", time); }
+    String asOfText(String time) { return updating ? busy : at == 0 ? "" : asOf.replace("{t}", time) + (touch ? "  \u21bb" : ""); }
 
     String text(Goal g) {
         String v = g.value == null ? none : number(g.value, g.dec);

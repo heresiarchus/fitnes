@@ -2,6 +2,7 @@ package app.fitnes.journal;
 
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 
 import com.getcapacitor.JSObject;
@@ -12,18 +13,22 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
-/** Hands the app's numbers to the home-screen widget, places widgets, and switches the background step reading. */
+/** Hands the app's numbers to the home-screen widget, places widgets, and switches the reading in the background. */
 @CapacitorPlugin(name = "FitnesWidget", permissions = @Permission(alias = "background", strings = {StepsJob.PERMISSION}))
 public class WidgetPlugin extends Plugin {
 
     /** json: see src/lib/widget.ts. (The other fields are for shells older than the sizes.) */
     @PluginMethod
     public void update(PluginCall call) {
-        String json = call.getString("json");
-        if (json != null) FitnesWidget.prefs(getContext()).edit().clear().putString(FitnesWidget.JSON, json).apply();
-        FitnesWidget.refreshAll(getContext());
+        write(getContext(), call.getString("json"));
         StepsJob.ensure(getContext());
+        RefreshJob.ensure(getContext());
         call.resolve();
+    }
+
+    static void write(Context ctx, String json) {
+        if (json != null && !json.isEmpty()) FitnesWidget.prefs(ctx).edit().clear().putString(FitnesWidget.JSON, json).apply();
+        FitnesWidget.refreshAll(ctx);
     }
 
     /** Which sizes stand on the home screen, whether the app may add one itself, and the background reading. */
@@ -37,6 +42,8 @@ public class WidgetPlugin extends Plugin {
         bg.put("on", StepsJob.on(getContext()));
         WidgetState.Fresh last = StepsJob.last(getContext());
         if (last != null) bg.put("at", last.at);
+        bg.put("full", true);
+        bg.put("runs", RefreshJob.runs(getContext()));
         JSObject r = new JSObject();
         r.put("canPin", AppWidgetManager.getInstance(getContext()).isRequestPinAppWidgetSupported());
         r.put("placed", placed);
@@ -77,8 +84,17 @@ public class WidgetPlugin extends Plugin {
 
     private void apply(PluginCall call, boolean on) {
         StepsJob.set(getContext(), on && StepsJob.allowed(getContext()));
+        RefreshJob.ensure(getContext());
+        RefreshJob.now(getContext(), RefreshJob.APP);
         FitnesWidget.refreshAll(getContext());
         info(call);
+    }
+
+    /** Everything up to date now, the way the phone does it by itself; `info` tells how it went. */
+    @PluginMethod
+    public void refresh(PluginCall call) {
+        RefreshJob.now(getContext(), RefreshJob.APP);
+        call.resolve();
     }
 
     /** Opens another installed app (Samsung Health), which then syncs its latest data to Health Connect. */

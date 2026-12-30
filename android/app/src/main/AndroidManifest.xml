@@ -95,7 +95,13 @@
                 android:resource="@xml/widget_4x3" />
         </receiver>
 
-        <!-- Reads today's steps about once an hour for the widget. -->
+        <!-- Everything up to date without the app, about twice an hour: the watch, the account, the widget, the table. -->
+        <service
+            android:name=".RefreshJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- Reads today's steps about once an hour for the widget, also without a network. -->
         <service
             android:name=".StepsJob"
             android:exported="false"
@@ -127,6 +133,8 @@
     </queries>
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The round in the background waits for a network. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Evening reminder on the whole screen: over other apps, over the lock screen, at the exact time, after a restart. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -134,7 +142,7 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
-    <!-- The widget's steps without opening the app; asked for only when it is switched on in the settings. -->
+    <!-- Reading the watch without opening the app; asked for only when it is switched on in the settings. -->
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
     <!-- A short buzz when a goal is reached or a habit is ticked. -->
     <uses-permission android:name="android.permission.VIBRATE" />

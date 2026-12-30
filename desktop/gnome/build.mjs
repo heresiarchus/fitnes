@@ -9,7 +9,7 @@ const here = fileURLToPath(new URL(".", import.meta.url)), root = join(here, "..
 const dist = resolve(process.argv[2] ?? join(root, "dist")), out = join(dist, "gnome"), zip = join(dist, "fitnes-gnome.zip");
 const read = (f) => readFileSync(join(root, f), "utf8");
 
-const NEEDED = /^(hero\.(u\.|left|over|met)|widget\.action|wdg\.(g\.|met|of|week|asOf)|an\.u\.)/;
+const NEEDED = /^(hero\.(u\.|left|over|met)|widget\.action|wdg\.(g\.|met|of|week|asOf|busy)|an\.u\.)/;
 const texts = (lang) => Object.fromEntries([...read(`src/i18n/${lang}.ts`).matchAll(/^\s*"([^"]+)":\s*("(?:[^"\\]|\\.)*"),/gm)].filter((m) => NEEDED.test(m[1])).map((m) => [m[1], JSON.parse(m[2])]));
 
 /** rrggbb, or rrggbbaa for what can be seen through. */

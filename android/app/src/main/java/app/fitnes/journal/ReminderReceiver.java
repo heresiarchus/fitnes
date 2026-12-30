@@ -181,6 +181,11 @@ public class ReminderReceiver extends BroadcastReceiver {
         p.edit().putString(KEY_ITEMS, items.toString()).apply();
     }
 
+    /** The same, but a plan that hasn't changed is left alone: a round in the background comes twice an hour. */
+    static void replaceIfNew(Context ctx, JSONArray items) throws JSONException {
+        if (!items.toString().equals(prefs(ctx).getString(KEY_ITEMS, "[]"))) replaceAll(ctx, items);
+    }
+
     /** After a restart of the phone or an app update alarms are gone: arm the remembered plan again. */
     static void rearm(Context ctx) {
         try {

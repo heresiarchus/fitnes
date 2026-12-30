@@ -10,6 +10,7 @@ export interface CloudStatus { state: "off" | "signedOut" | "syncing" | "idle" |
 let status: CloudStatus = { state: "off" };
 const listeners = new Set<() => void>();
 const setStatus = (s: CloudStatus) => { status = s; listeners.forEach((l) => l()); };
+export const cloudState = () => status;
 export const useCloudStatus = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => status);
 
 const PAGE = 1000;

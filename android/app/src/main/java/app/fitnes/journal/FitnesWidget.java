@@ -10,6 +10,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.SizeF;
 import android.widget.RemoteViews;
 
@@ -28,7 +30,10 @@ import java.util.Map;
  */
 public class FitnesWidget extends AppWidgetProvider {
     static final String PREFS = "fitnes_widget", JSON = "json";
-    private static final String TICK = "app.fitnes.journal.WIDGET_TICK";
+    private static final String TICK = "app.fitnes.journal.WIDGET_TICK", REFRESH = "app.fitnes.journal.WIDGET_REFRESH";
+    /** The person has touched the time: until the steps are read, the widget says so. */
+    static volatile boolean busy = false;
+    private static final long BUSY_MS = 8000;
 
     /** Two cells by one. */
     public static class Strip extends FitnesWidget { }
@@ -52,6 +57,7 @@ public class FitnesWidget extends AppWidgetProvider {
     public void onUpdate(Context ctx, AppWidgetManager manager, int[] ids) {
         refreshAll(ctx);
         StepsJob.ensure(ctx);
+        RefreshJob.ensure(ctx);
     }
 
     @Override
@@ -63,6 +69,30 @@ public class FitnesWidget extends AppWidgetProvider {
     public void onReceive(Context ctx, Intent intent) {
         super.onReceive(ctx, intent);
         if (TICK.equals(intent.getAction())) refreshAll(ctx);
+        if (REFRESH.equals(intent.getAction())) touched(ctx.getApplicationContext());
+    }
+
+    /** The time on the widget was touched: the steps at once, everything else a moment later. */
+    private void touched(Context ctx) {
+        if (Build.VERSION.SDK_INT < 34 || !RefreshJob.wanted(ctx) || busy) return;
+        PendingResult wait = goAsync();
+        busy = true;
+        refreshAll(ctx);
+        RefreshJob.now(ctx, RefreshJob.WIDGET);
+        boolean[] over = { false };
+        Runnable end = () -> {
+            if (over[0]) return;
+            over[0] = true;
+            busy = false;
+            refreshAll(ctx);
+            wait.finish();
+        };
+        new Handler(Looper.getMainLooper()).postDelayed(end, BUSY_MS);
+        StepsJob.read(ctx, end);
+    }
+
+    static PendingIntent refreshIntent(Context ctx) {
+        return PendingIntent.getBroadcast(ctx, 8, new Intent(ctx, FitnesWidget.class).setAction(REFRESH), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     static SharedPreferences prefs(Context ctx) { return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
@@ -77,8 +107,14 @@ public class FitnesWidget extends AppWidgetProvider {
     }
 
     static WidgetState state(Context ctx, Date now) {
-        return WidgetState.read(prefs(ctx).getString(JSON, ""), StepsJob.last(ctx), today(now));
+        WidgetState s = WidgetState.read(prefs(ctx).getString(JSON, ""), StepsJob.last(ctx), today(now));
+        s.touch = Build.VERSION.SDK_INT >= 34 && RefreshJob.wanted(ctx);
+        s.updating = busy;
+        return s;
     }
+
+    /** When the app's own code last read the watch today, 0 when it hasn't. */
+    static long readAt(Context ctx) { return WidgetState.read(prefs(ctx).getString(JSON, ""), null, today(new Date())).at; }
 
     static void refreshAll(Context ctx) {
         AppWidgetManager manager = AppWidgetManager.getInstance(ctx);

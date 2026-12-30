@@ -10,21 +10,23 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 
+import androidx.annotation.RequiresApi;
+
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Date;
 
 /**
- * About once an hour the phone reads today's steps by itself, so the widget doesn't wait for the
- * app to be opened. Only while a widget is on the home screen, only when the person has switched
+ * About once an hour the phone reads today's steps by itself, also without a network, so the widget
+ * doesn't wait for the app to be opened; the rest comes with RefreshJob. Only while a widget is on the home screen, only when the person has switched
  * it on, and only with Android's permission to read health data in the background.
  */
 public class StepsJob extends JobService {
     static final String PERMISSION = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND", STEPS = "android.permission.health.READ_STEPS";
     private static final String PREFS = "fitnes_steps";
     private static final int HOURLY = 61, ONCE = 62;
-    private static final long HOUR = 60 * 60 * 1000L;
+    private static final long HOUR = 60 * 60 * 1000L, FRESH = HOUR / 3;
 
     static SharedPreferences prefs(Context ctx) { return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
 
@@ -70,17 +72,25 @@ public class StepsJob extends JobService {
     @Override
     public boolean onStartJob(JobParameters params) {
         if (Build.VERSION.SDK_INT < 34 || !on(this) || !allowed(this) || !FitnesWidget.placed(this)) return false;
+        // The app or a whole round (RefreshJob) has just read the watch: nothing to add.
+        if (System.currentTimeMillis() - FitnesWidget.readAt(this) < FRESH) return false;
+        read(this, () -> jobFinished(params, false));
+        return true;
+    }
+
+    /** Reads today's steps now and shows them on the widget; `then` runs in any case. */
+    @RequiresApi(34)
+    static void read(Context ctx, Runnable then) {
         LocalDate day = LocalDate.now();
         Instant from = day.atStartOfDay(ZoneId.systemDefault()).toInstant(), to = day.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant();
-        HealthSteps.today(this, from, to, getMainExecutor(), (count) -> {
+        HealthSteps.today(ctx, from, to, ctx.getMainExecutor(), (count) -> {
             // Nothing read (a refusal, or no records yet): the widget keeps what it has.
-            if (count != null && on(this)) {
-                prefs(this).edit().putString("date", FitnesWidget.today(Date.from(from))).putLong("at", System.currentTimeMillis()).putInt("steps", count.steps).putInt("activeMin", count.activeMin).apply();
-                FitnesWidget.refreshAll(this);
+            if (count != null && on(ctx)) {
+                prefs(ctx).edit().putString("date", FitnesWidget.today(Date.from(from))).putLong("at", System.currentTimeMillis()).putInt("steps", count.steps).putInt("activeMin", count.activeMin).apply();
+                FitnesWidget.refreshAll(ctx);
             }
-            jobFinished(params, false);
+            then.run();
         });
-        return true;
     }
 
     @Override
