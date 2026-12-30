@@ -5,7 +5,7 @@ import { PeriodNav } from "../components/PeriodNav";
 import { Stepper } from "../components/Stepper";
 import { YearGrid } from "../components/YearGrid";
 import { useToday } from "../clock";
-import { saveDay } from "../db";
+import { updateDay } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { addDays, ddmm, iso, monthDates, parseIso } from "../lib/date";
 import { fmt, fmtInt, fmtKg, monthName, num } from "../lib/format";
@@ -143,15 +143,10 @@ function BpQuickAdd({ date, today, days }: { date: string; today: string; days: 
     const s = num(sys), d = num(dia);
     if (s == null || d == null) { setMsg({ text: t("cal.bpNeed"), kind: "err" }); return; }
     if (!slot) return;
-    const cur: DayEntry = days[date] ?? { date, updatedAt: "" };
     const reading = { sys: s, dia: d, pulse: num(pulse) };
-    const stamp = new Date().toISOString();
-    if (slot === "ep") {
-      // Readings during a night episode stay out of the morning/evening averages.
-      await saveDay({ ...cur, bpEpisodes: [...(cur.bpEpisodes ?? []), { time: new Date().toTimeString().slice(0, 5), ...reading }], nightEpisode: true, updatedAt: stamp });
-    } else {
-      await saveDay({ ...cur, bp: { ...(cur.bp ?? {}), [slot]: reading }, updatedAt: stamp });
-    }
+    // Readings during a night episode stay out of the morning/evening averages.
+    if (slot === "ep") await updateDay(date, (cur) => ({ ...cur, bpEpisodes: [...(cur.bpEpisodes ?? []), { time: new Date().toTimeString().slice(0, 5), ...reading }], nightEpisode: true }));
+    else await updateDay(date, (cur) => ({ ...cur, bp: { ...(cur.bp ?? {}), [slot]: reading } }));
     setMsg({ text: t("cal.bpSaved", { v: `${s}/${d}` }), kind: "ok" });
     setSys(""); setDia(""); setPulse("");
   }

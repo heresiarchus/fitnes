@@ -48,16 +48,16 @@ vi.mock("@capgo/capacitor-health", () => ({
     queryWorkouts: async () => { h.calls++; return { workouts: [] }; },
   },
 }));
-vi.mock("./native", () => ({ isNative: true }));
+vi.mock("./native", () => ({ isNative: true, onAppActive: () => {} }));
 vi.mock("./i18n", () => ({ makeT: () => (k: string) => k, loadLang: async () => {} }));
 vi.mock("./db", () => ({
   getHealthState: async () => h.state,
   setHealthState: async (s: HealthState) => { h.state = s; },
   getSettings: async () => ({ lang: "uk", sources: { steps: true, exercise: true, weight: true, bp: true, sleep: true } }),
   updateSettings: async () => {},
-  saveDays: async (d: { date: string; steps?: number; activeMin?: number }[]) => { h.saved.push(...d); },
+  changeDays: async (make: (days: object) => { date: string; steps?: number; activeMin?: number }[]) => { const d = make({}); h.saved.push(...d); return d; },
   saveItems: async () => {},
-  db: { days: { each: async () => {} }, items: { where: () => ({ equals: () => ({ toArray: async () => [] }) }) } },
+  db: { items: { where: () => ({ equals: () => ({ toArray: async () => [] }) }) } },
 }));
 
 // Call counts depend on how much of today has passed; pin the clock to midday so the test doesn't flake after midnight.
@@ -80,6 +80,18 @@ describe("Health Connect calls per pull", () => {
     await pullHealth(7);
     expect(h.calls).toBeLessThanOrEqual(12);
     expect(h.state?.lastError).toBeUndefined();
+  });
+
+  it("coming back to the app within the hour reads only today and yesterday", async () => {
+    h.state = { ...h.state!, lastRecentAt: new Date().toISOString() };
+    await pullHealth();
+    expect(h.calls).toBeLessThanOrEqual(9);
+    h.calls = 0;
+    // An hour later the week is looked through too.
+    h.state = { ...h.state!, lastRecentAt: new Date(Date.now() - 2 * 3600_000).toISOString() };
+    await pullHealth();
+    expect(h.calls).toBeGreaterThan(9);
+    expect(h.calls).toBeLessThanOrEqual(21);
   });
 
   it("30 days stays far below the old ~200", async () => {

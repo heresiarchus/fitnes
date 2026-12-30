@@ -6,6 +6,7 @@ import { Hero } from "../components/Hero";
 import { QuestionsCard } from "../components/QuestionsCard";
 import { WeeklySummary } from "../components/WeeklySummary";
 import { WeekTiles } from "../components/WeekTiles";
+import { WidgetHint } from "../components/WidgetHint";
 import { YesterdayCard } from "../components/Yesterday";
 import { useToday } from "../clock";
 import { type MessageKey, useI18n } from "../i18n";
@@ -26,6 +27,7 @@ export function Overview({ days, settings }: { days: DaysMap; settings: Settings
       <AccountWarning />
       <YesterdayCard days={days} settings={settings} />
       <DutyMark days={days} settings={settings} />
+      <WidgetHint settings={settings} />
       {flags.length > 0 && (
         <div className="alert">
           <b>{t("overview.lastFlags")}:</b>{" "}

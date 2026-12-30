@@ -36,7 +36,7 @@ describe("backup import", () => {
   });
   it("brings back every field of a day, and no field that wasn't there", () => {
     // Required<…>: a field added to DayEntry and forgotten here or in the backup fails the check.
-    const full: Required<Omit<DayEntry, "deleted" | "noWeight" | "ok" | "temp" | "tempTime" | "sickBp">> = {
+    const full: Required<Omit<DayEntry, "stamps" | "deleted" | "noWeight" | "ok" | "temp" | "tempTime" | "sickBp">> = {
       date: "2026-11-11", updatedAt: "x", weight: 130.5, weightCond: "other", weightTime: "08:10", weightOrigin: "ваги", steps: 7000, walkMin: 30, walkIntensity: "moderate",
       cardioMin: 20, cardioWhat: "басейн", strength: [{ id: "chair", sets: 2, reps: 10, kg: 5 }], bp: { e1: { sys: 130, dia: 80, pulse: 60 } }, pain: { back: 3 }, flags: ["palp"], note: "n",
       bpEpisodes: [{ time: "03:00", sys: 150, dia: 90, pulse: 100 }], habitLog: [{ habitId: "h", status: "done", value: 3, at: "19:05" }], dayType: "duty", partnerHere: true, nightEpisode: true, episodeNote: "e",

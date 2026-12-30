@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { type CloudState, db, forgetSyncConfig, getSettings, getSyncConfig, putSyncedSettings } from "../db";
+import { mergeDays } from "../lib/merge";
 import type { DayEntry, Item, Settings, SyncConfig } from "../lib/types";
 
 /**
@@ -100,7 +101,7 @@ export async function retireOldCopy(sync: () => Promise<void>, retry = false): P
       const extra = onlyInOldCopy(file, { days: await db.days.toArray(), items: await db.items.toArray(), settings: await getSettings() });
       added = extra.days.filter((d) => !d.deleted).length + extra.items.filter((i) => !i.deleted).length;
       await db.transaction("rw", db.days, db.items, async () => {
-        for (const d of extra.days) { const cur = await db.days.get(d.date); if (!cur || cur.updatedAt < d.updatedAt) await db.days.put(d); }
+        for (const d of extra.days) { const cur = await db.days.get(d.date); await db.days.put(cur ? mergeDays(cur, d) : d); }
         for (const i of extra.items) { const cur = await db.items.get(i.id); if (!cur || cur.updatedAt < i.updatedAt) await db.items.put(i); }
       });
       if (extra.settings) await putSyncedSettings(extra.settings);

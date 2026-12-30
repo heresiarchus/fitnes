@@ -183,6 +183,11 @@ async function evening(): Promise<string> {
   return eveningDay(st, Object.fromEntries(list.map((d) => [d.date, d])), new Date()) ?? iso(new Date());
 }
 
+/** The app is in front again. Android says so itself; the page's own sign may come before the phone lets the app read. */
+export function onAppActive(f: () => void) {
+  if (isNative) void CapApp.addListener("appStateChange", (s) => { if (s.isActive) f(); });
+}
+
 /** Opens the right screen when the app is started from the widget, the icon's quick actions or a reminder. */
 export function listenNativeOpens(go: (route: string) => void) {
   if (!isNative) return;

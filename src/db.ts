@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { DEFAULT_GOALS } from "./lib/goals";
 import { DEFAULT_HABITS, migrateHabits } from "./lib/habits";
 import { shareAllDiary } from "./lib/diaryShare";
+import { flat, sameDay, stamped } from "./lib/merge";
 import type { DayEntry, DaysMap, Item, Settings, SheetsConfig, SyncConfig } from "./lib/types";
 import { connectionRecords, type Secret, stampLegacy } from "./cloud/plan";
 
@@ -12,7 +13,7 @@ type MetaRow = { key: "sync"; value: SyncConfig } | { key: "sheets"; value: Shee
 /** When the last of the old GitHub copy moved to the account, and how many records only it had. */
 export interface OldCopyResult { at: string; added: number }
 export interface CloudState { userId: string; lastServerAt: string | null; synced: Record<string, string>; lastAt?: string; /** 2 = pulled in full once since pulls overlap, so nothing missed before stays missed. */ v?: 2 }
-export interface HealthState { on: boolean; history?: boolean; lastPullAt?: string; lastFullAt?: string; lastError?: string; lastCount?: number; /** End of Samsung's latest step record today: how fresh its data in Health Connect is. */ lastDataAt?: string; /** Health Connect refused for quota: automatic pulls wait until then. */ pausedUntil?: string; /** Roughly how many Health Connect calls the last pull made. */ lastCalls?: number; /** Workouts this phone has read before (date|start|type), to notice when one is deleted on the watch. */ seen?: string[] }
+export interface HealthState { on: boolean; history?: boolean; lastPullAt?: string; lastFullAt?: string; /** The last look a week back. */ lastRecentAt?: string; lastError?: string; lastCount?: number; /** End of Samsung's latest step record today: how fresh its data in Health Connect is. */ lastDataAt?: string; /** Health Connect refused for quota: automatic pulls wait until then. */ pausedUntil?: string; /** Roughly how many Health Connect calls the last pull made. */ lastCalls?: number; /** Workouts this phone has read before (date|start|type), to notice when one is deleted on the watch. */ seen?: string[] }
 
 export const db = new Dexie("fitnes") as Dexie & {
   days: EntityTable<DayEntry, "date">;
@@ -123,27 +124,50 @@ export async function liveDays(): Promise<DayEntry[]> {
   return (await db.days.toArray()).filter((d) => !d.deleted);
 }
 
-export async function saveDay(d: DayEntry) {
-  await db.days.put(d);
-  changed();
-}
-
+/**
+ * Writes days as they were given, noting for each answer whether it changed. For whole days that
+ * come from a file; anything that changes a day it read earlier uses `updateDay` or `changeDays`.
+ */
 export async function saveDays(ds: DayEntry[]) {
   if (!ds.length) return;
-  await db.days.bulkPut(ds);
+  await db.transaction("rw", db.days, async () => {
+    const cur = await db.days.bulkGet(ds.map((d) => d.date));
+    await db.days.bulkPut(ds.map((d, i) => stamped(cur[i], d)));
+  });
   changed();
 }
 
 /**
  * Changes one day starting from what is stored at this moment. Taps can come faster than the
  * screen refreshes, and a change built on what the screen shows would drop the tap before it.
+ * `change` gives null when nothing is left in the day. Returns the day as it is stored now.
  */
-export async function updateDay(date: string, change: (d: DayEntry) => DayEntry) {
-  await db.transaction("rw", db.days, async () => {
-    const cur = await db.days.get(date);
-    await db.days.put({ ...change(cur && !cur.deleted ? cur : { date, updatedAt: "" }), updatedAt: new Date().toISOString() });
+export async function updateDay(date: string, change: (d: DayEntry) => DayEntry | null): Promise<DayEntry | undefined> {
+  let wrote = false;
+  const out = await db.transaction("rw", db.days, async () => {
+    const cur = await db.days.get(date), now = new Date().toISOString();
+    const next = change(cur && !cur.deleted ? cur : { date, updatedAt: "" });
+    if ((!next || !flat(next).size) && (!cur || cur.deleted)) return undefined;
+    const put: DayEntry = next ? stamped(cur, { ...next, date, updatedAt: now }) : { date, deleted: true, updatedAt: now };
+    if (cur && sameDay(cur, put)) return cur.deleted ? undefined : cur;
+    await db.days.put(put);
+    wrote = true;
+    return put.deleted ? undefined : put;
   });
-  changed();
+  if (wrote) changed();
+  return out;
+}
+
+/** Changes several days at once, computed from what is stored at this moment. Returns the days that were written. */
+export async function changeDays(make: (days: DaysMap) => DayEntry[]): Promise<DayEntry[]> {
+  const out = await db.transaction("rw", db.days, async () => {
+    const all = new Map((await db.days.toArray()).map((d) => [d.date, d]));
+    const next = make(Object.fromEntries([...all].filter(([, d]) => !d.deleted))).map((d) => stamped(all.get(d.date), d));
+    await db.days.bulkPut(next);
+    return next;
+  });
+  if (out.length) changed();
+  return out;
 }
 
 export async function deleteDay(date: string) {

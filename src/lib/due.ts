@@ -1,5 +1,5 @@
 import { addDays, iso, parseIso } from "./date";
-import { activeHabits, markOf } from "./habits";
+import { activeHabits, habitAnswered } from "./habits";
 import type { DayEntry, DaysMap, Habit, Settings } from "./types";
 
 export type DueItem =
@@ -59,7 +59,7 @@ export function eveningMissing(s: Settings, day: DayEntry | undefined, date: str
   if (contextMissing(day)) out.push({ kind: "context" });
   if (diary && !diary.has(date)) out.push({ kind: "diary" });
   if (s.reminders.bp.on && !(day?.bp?.e1 || day?.bp?.e2)) out.push({ kind: "bp" });
-  for (const h of activeHabits(s.habits, date)) if (!markOf(day, h.id)) out.push({ kind: "habit", habit: h });
+  for (const h of activeHabits(s.habits, date)) if (!habitAnswered(day, h)) out.push({ kind: "habit", habit: h });
   return out;
 }
 

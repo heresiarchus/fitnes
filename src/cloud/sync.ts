@@ -2,7 +2,9 @@ import { useSyncExternalStore } from "react";
 import { db, type CloudState, getSecrets, getSettings, localChanges, putSecret, putSyncedSettings } from "../db";
 import { cloud } from "./client";
 import { cloudConfigured } from "./config";
-import { notOlder, planSync, type Row } from "./plan";
+import { mergeDays } from "../lib/merge";
+import type { DayEntry } from "../lib/types";
+import { planSync, type Row, settle } from "./plan";
 
 export interface CloudStatus { state: "off" | "signedOut" | "syncing" | "idle" | "error"; lastAt?: string; error?: string }
 let status: CloudStatus = { state: "off" };
@@ -36,24 +38,34 @@ async function pull(last: string | null): Promise<Row[]> {
 const PUSH_CHUNK = 100;
 
 /**
- * Writes local changes, except where the account already holds something newer: another device
- * may have written it after this one pulled. Returns what was written; the rest arrives with
- * the next pull.
+ * Writes local changes. Another device may have written the same record after this one pulled:
+ * then the two are settled first (see `settle`). Returns what was written, and the days this
+ * device should hold now.
  */
-async function push(userId: string, rows: Row[]): Promise<Row[]> {
+async function push(userId: string, rows: Row[], seen: Record<string, string>): Promise<{ done: Row[]; days: DayEntry[] }> {
   const c = (await cloud())!;
-  const done: Row[] = [];
+  const done: Row[] = [], days: DayEntry[] = [];
   for (let i = 0; i < rows.length; i += PUSH_CHUNK) {
     const chunk = rows.slice(i, i + PUSH_CHUNK);
-    const { data, error: readError } = await c.from("records").select("kind,id,updated_at").in("id", chunk.map((r) => r.id));
+    const { data, error: readError } = await c.from("records").select("kind,id,data,updated_at").in("id", chunk.map((r) => r.id));
     if (readError) throw new Error(readError.message);
-    const ours = notOlder(chunk, (data ?? []) as Pick<Row, "kind" | "id" | "updated_at">[]);
-    if (!ours.length) continue;
-    const { error } = await c.from("records").upsert(ours.map((r) => ({ user_id: userId, kind: r.kind, id: r.id, data: r.data, updated_at: r.updated_at })), { onConflict: "user_id,kind,id" });
+    const ours = settle(chunk, (data ?? []) as Row[], seen);
+    days.push(...ours.days);
+    if (!ours.write.length) continue;
+    const { error } = await c.from("records").upsert(ours.write.map((r) => ({ user_id: userId, kind: r.kind, id: r.id, data: r.data, updated_at: r.updated_at })), { onConflict: "user_id,kind,id" });
     if (error) throw new Error(error.message);
-    done.push(...ours);
+    done.push(...ours.write);
   }
-  return done;
+  return { done, days };
+}
+
+/** Puts days from the account in place; one changed here since `from` was read is put together with it. */
+async function takeDays(list: DayEntry[], from: Map<string, string>) {
+  for (const d of list) {
+    const cur = await db.days.get(d.date);
+    const next = !cur || cur.updatedAt === from.get(d.date) ? d : mergeDays(cur, d);
+    if (next !== cur) await db.days.put(next);
+  }
 }
 
 let running: Promise<void> | null = null;
@@ -84,15 +96,21 @@ async function once() {
   setStatus({ state: "syncing", lastAt: st.lastAt });
   try {
     const remote = await pull(st.lastServerAt);
-    const plan = planSync({ days: await db.days.toArray(), items: await db.items.toArray(), settings: await getSettings(), secrets: await getSecrets() }, remote, st.synced);
+    const days = await db.days.toArray(), had = new Map(days.map((d) => [d.date, d.updatedAt]));
+    const plan = planSync({ days, items: await db.items.toArray(), settings: await getSettings(), secrets: await getSecrets() }, remote, st.synced);
     await db.transaction("rw", db.days, db.items, async () => {
-      for (const d of plan.days) { const cur = await db.days.get(d.date); if (!cur || cur.updatedAt < d.updatedAt) await db.days.put(d); }
+      await takeDays(plan.days, had);
       for (const i of plan.items) { const cur = await db.items.get(i.id); if (!cur || cur.updatedAt < i.updatedAt) await db.items.put(i); }
     });
     if (plan.settings) await putSyncedSettings(plan.settings);
     for (const [id, v] of Object.entries(plan.secrets)) await putSecret(id, v);
-    const pushed = plan.push.length ? await push(userId, plan.push) : [];
-    for (const r of pushed) plan.synced[`${r.kind}:${r.id}`] = r.data.updatedAt;
+    if (plan.push.length) {
+      const sent = await push(userId, plan.push, plan.synced);
+      const now = new Map([...had, ...plan.days.map((d) => [d.date, d.updatedAt] as const)]);
+      if (sent.days.length) await db.transaction("rw", db.days, () => takeDays(sent.days, now));
+      for (const r of sent.done) plan.synced[`${r.kind}:${r.id}`] = r.data.updatedAt;
+      for (const d of sent.days) plan.synced[`day:${d.date}`] = d.updatedAt;
+    }
     const lastServerAt = remote.reduce<string | null>((m, r) => (r.server_at && (!m || r.server_at > m) ? r.server_at : m), st.lastServerAt);
     const lastAt = new Date().toISOString();
     await db.meta.put({ key: "cloud", value: { userId, lastServerAt, synced: plan.synced, lastAt, v: 2 } });
@@ -114,8 +132,10 @@ export function startCloudSync(after?: () => void) {
     if (!c) return;
     c.auth.onAuthStateChange((event) => { if (event === "SIGNED_IN" || event === "SIGNED_OUT") setTimeout(() => void cloudSync(), 0); });
     void cloudSync();
-    localChanges.addEventListener("change", () => { clearTimeout(timer); timer = setTimeout(() => void cloudSync(), 2000); });
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void cloudSync(); });
+    const go = () => { clearTimeout(timer); timer = undefined; void cloudSync(); };
+    localChanges.addEventListener("change", () => { clearTimeout(timer); timer = setTimeout(go, 2000); });
+    // Leaving the app sends what is still waiting: the phone may not let a hidden page run on.
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" || timer) go(); });
     window.addEventListener("online", () => void cloudSync());
     setInterval(() => { if (document.visibilityState === "visible") void cloudSync(); }, 2 * 60 * 1000);
   };

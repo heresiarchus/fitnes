@@ -53,6 +53,12 @@ export function movementDetail(d: Pick<DayEntry, "walkMin" | "strength" | "cardi
   return parts.length ? parts.join(", ") : null;
 }
 
+/** The day has a walk, a workout or strength exercises. */
+export const hasMovement = (d: Pick<DayEntry, "walkMin" | "strength" | "cardioMin"> | undefined) => !!d && (!!d.strength?.length || (d.walkMin ?? 0) + (d.cardioMin ?? 0) > 0);
+
+/** The habit has its answer: a mark, or for a movement habit the movement itself. */
+export const habitAnswered = (d: DayEntry | undefined, h: Habit) => !!markOf(d, h.id) || (h.autoFrom === "movement" && hasMovement(d));
+
 /** How many days in a row before `date` have no mark for the habit (capped at `cap`). */
 export function daysWithoutMark(days: DaysMap, habitId: string, date: string, cap = 7): number {
   let n = 0;

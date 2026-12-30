@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { carriedOver, fromFormState, missingRequired, toFormState } from "./dayForm";
+import { applyForm, carriedOver, fromFormState, missingHabits, missingRequired, storedForm, takeStored, toFormState } from "./dayForm";
 import { DEFAULT_HABITS } from "./habits";
-import type { DayEntry } from "./types";
+import type { DayEntry, Habit } from "./types";
 
 const now = new Date("2026-11-10T08:00:00Z");
 
@@ -180,5 +180,46 @@ describe("saving the form keeps what it doesn't show", () => {
     f.note = "вечір";
     const out = fromFormState("2026-11-10", f, now, { keep, watch: ["steps", "exercise", "sleep"] });
     expect(out).toEqual({ ...keep, note: "вечір", updatedAt: now.toISOString() });
+  });
+});
+
+describe("an open form and other hands on the same day", () => {
+  const day = (extra: Partial<DayEntry> = {}): DayEntry => ({ date: "2026-12-28", updatedAt: "x", steps: 3000, ...extra });
+  const labels = { walk: "ходьба", strength: "силова", min: "хв", auto: "авто" };
+  const move: Habit = { id: "m", title: "Рух", minVersion: "", enabled: true, remind: null, autoFrom: "movement" };
+  it("writes only what was changed on it", () => {
+    const base = storedForm(day(), 90, []);
+    const stored = day({ steps: 6200, energyPm: 3, note: "with the watch" });
+    expect(applyForm(stored, base, { ...base, feel: "4" }, {})).toEqual({ ...stored, feel: 4 });
+    expect(applyForm(stored, base, base, {})).toBe(stored);
+    // Taking one's own answer back removes it, and only it.
+    const full = storedForm(day({ feel: 4 }), 90, []);
+    expect(applyForm(day({ feel: 4, note: "n" }), full, { ...full, feel: "" }, {})).toEqual(day({ note: "n" }));
+  });
+  it("an illness carried over from yesterday is written with the first answer", () => {
+    const base = storedForm(undefined, 90, []), form = toFormState(undefined, "light", 90, [], { ill: true, painOn: false });
+    expect(applyForm({ date: "2026-12-28", updatedAt: "" }, base, { ...form, feel: "2" }, {})).toMatchObject({ ill: true, feel: 2 });
+  });
+  it("movement marks its habit once and never over a mark from elsewhere", () => {
+    const stored = day({ walkMin: 20 }), base = storedForm(stored, 90, [move]), form = { ...base, feel: "3" };
+    expect(applyForm(stored, base, form, { habits: [move], labels })?.habitLog?.[0]).toMatchObject({ habitId: "m", status: "done" });
+    const rest = day({ walkMin: 20, habitLog: [{ habitId: "m", status: "rest" }] });
+    expect(applyForm(rest, base, form, { habits: [move], labels })?.habitLog).toEqual(rest.habitLog);
+  });
+  it("takes in what came meanwhile, except where the person has just answered", () => {
+    const was = storedForm(day(), 90, []), is = storedForm(day({ steps: 6200, feel: 5, energyAm: 2, pain: { foot: 3 } }), 90, []);
+    const form = { ...was, feel: "2" };
+    const got = takeStored(was, is, was, form, was, was);
+    expect(got.form).toMatchObject({ feel: "2", energyAm: "2", steps: "6200", pain: { foot: "3", back: "", shoulder: "" } });
+    expect(got.base).toMatchObject({ feel: "", energyAm: "2" });
+    // The form's own answer comes back from the storage tidied up: what is being typed stays.
+    const typed = { ...was, note: "Good " }, stored = storedForm(day({ note: "Good" }), 90, []);
+    expect(takeStored(was, stored, typed, typed, stored, was).form).toBe(typed);
+  });
+  it("counts a habit as answered by its value or by the movement", () => {
+    const glass: Habit = { id: "g", title: "Вода", minVersion: "", enabled: true, remind: null, measure: { type: "yesno" } };
+    const f = storedForm(day(), 90, [move, glass]);
+    expect(missingHabits(f, [move, glass]).map((h) => h.id)).toEqual(["m", "g"]);
+    expect(missingHabits({ ...f, walk: "15", habits: { ...f.habits, g: { ...f.habits.g, value: "no" } } }, [move, glass])).toEqual([]);
   });
 });

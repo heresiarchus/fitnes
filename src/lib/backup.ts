@@ -7,7 +7,7 @@ export const BACKUP_VERSION = 2;
 
 /** Everything the app holds, except the connection keys: a file that gets shared must not carry them. */
 export function makeBackup(days: DayEntry[], settings: Settings, items: Item[], now = new Date()) {
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: now.toISOString(), settings, days, items: items.filter((i) => !i.deleted) };
+  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: now.toISOString(), settings, days: days.map(({ stamps: _, ...d }) => d), items: items.filter((i) => !i.deleted) };
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

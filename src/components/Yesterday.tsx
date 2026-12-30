@@ -4,7 +4,10 @@ import { useHour, useToday } from "../clock";
 import { useItems } from "../db";
 import { type MessageKey, type TFn, useI18n } from "../i18n";
 import { parseIso } from "../lib/date";
+import { dayAnswers, toFormState } from "../lib/dayForm";
+import { getDraft } from "../lib/draft";
 import { type DueItem, eveningDay, yesterdayGaps, YESTERDAY_UNTIL } from "../lib/due";
+import { activeHabits } from "../lib/habits";
 import { getSnooze, setSnooze } from "../lib/snooze";
 import type { DaysMap, Lang, Settings } from "../lib/types";
 import { Icon } from "./Card";
@@ -26,13 +29,18 @@ const subscribe = (on: () => void) => {
 const useMark = (k: string) => useSyncExternalStore(subscribe, () => read(k));
 
 /** "вага, оцінка дня, щоденник": the unanswered things by name. */
-export const missingNames = (items: DueItem[], t: TFn) => items.map((m) => (m.kind === "habit" ? `«${m.habit.title}»` : t(`day.left.${m.kind}` as MessageKey))).join(", ");
+export const missingNames = (items: DueItem[], t: TFn, date?: string) => items.map((m) => (m.kind === "habit" ? `«${m.habit.title}»`
+  : m.kind === "diary" && date && getDraft(date) ? t("day.left.diaryDraft") : t(`day.left.${m.kind}` as MessageKey))).join(", ");
 export const longDay = (d: string, lang: Lang) => parseIso(d).toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", { day: "numeric", month: "long" });
 
 function useGaps(days: DaysMap, settings: Settings) {
   useToday(); // redraw at midnight
   const diary = useItems("diary");
-  return yesterdayGaps(settings, days, new Date(), diary && new Set(diary.map((d) => d.date)));
+  const gap = yesterdayGaps(settings, days, new Date(), diary && new Set(diary.map((d) => d.date)));
+  if (!gap) return null;
+  // How much is written down is said first: a missing answer must not look like a lost day.
+  const habits = activeHabits(settings.habits, gap.date);
+  return { ...gap, ...dayAnswers(toFormState(days[gap.date], "light", null, habits), habits, false, !!diary?.some((d) => d.date === gap.date)) };
 }
 
 /**
@@ -57,7 +65,7 @@ export function YesterdaySheet({ days, settings }: { days: DaysMap; settings: Se
   };
   return (
     <Sheet title={t("yd.title")} sub={longDay(gap.date, lang)} icon={<Icon name="moon" />} onClose={later}>
-      <p className="yd-left">{t("yd.left", { list: missingNames(gap.items, t) })}</p>
+      <p className="yd-left">{t("yd.left", { done: gap.done, total: gap.total, list: missingNames(gap.items, t, gap.date) })}</p>
       <button type="button" className="primary" onClick={() => { write(ASKED, gap.date); navigate(`/log?date=${gap.date}`, { replace: true }); }}>{t("yd.fill")}</button>
       <button type="button" onClick={later}>{t("yd.later")}</button>
       <p className="status" style={{ margin: 0 }}>{t("yd.hint")}</p>
@@ -76,7 +84,7 @@ export function YesterdayCard({ days, settings }: { days: DaysMap; settings: Set
     <section className="yd-card" aria-label={t("yd.title")}>
       <button type="button" className="yd-go" onClick={() => navigate(`/log?date=${gap.date}`)}>
         <span className="card-ic"><Icon name="moon" /></span>
-        <span><b>{t("yd.title")}</b><small>{missingNames(gap.items, t)}</small></span>
+        <span><b>{t("yd.title")}</b><small>{t("yd.left", { done: gap.done, total: gap.total, list: missingNames(gap.items, t, gap.date) })}</small></span>
         <span className="chev" aria-hidden="true">›</span>
       </button>
       <button type="button" className="yd-x" aria-label={t("yd.hide")} onClick={() => write(HIDDEN, gap.date)}>✕</button>
