@@ -1,0 +1,79 @@
+/* The way to the goal weight */
+.wtrail-pic { height: 150px; margin: 0 calc(-1 * var(--pad)); }
+.wtrail-pic svg { display: block; }
+.wtrail .hill { fill: color-mix(in srgb, var(--c1) 34%, transparent); }
+.wtrail .ahead { fill: none; stroke: var(--muted); stroke-width: 3; stroke-dasharray: 1 8; stroke-linecap: round; }
+.wtrail .done { fill: none; stroke: var(--c2); stroke-width: 6; stroke-linecap: round; }
+.wtrail .mark circle { fill: var(--panel); stroke: var(--muted); stroke-width: 2.5; }
+.wtrail .mark.done circle { fill: var(--c2); stroke: var(--c2); }
+.wtrail .mark.done { stroke: none; }
+.wtrail text { font-size: 13px; font-weight: 650; fill: var(--ink); }
+.wtrail .me { fill: var(--c2); stroke: var(--panel); stroke-width: 3; }
+.wtrail .me-t { font-size: 18px; font-weight: 800; }
+.wtrail .pole { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+.wtrail .cloth { fill: #f4502f; opacity: 0.55; } .wtrail .cloth.up { opacity: 1; }
+.wtrail-ends { display: flex; justify-content: space-between; gap: 10px; font-size: var(--fs-2); color: var(--muted); }
+.wtrail-ends b { color: var(--ink); font-weight: 750; }
+.wtrail-won { margin: 0; padding: 10px 14px; border-radius: var(--r-m); background: var(--good-soft); color: var(--good); font-weight: 700; }
+
+/* Nights as strips */
+.ribbon .night { fill: var(--c2); }
+.ribbon .night.short { opacity: 0.45; }
+.ribbon .night.on { stroke: var(--ink); stroke-width: 2; }
+.ribbon .usual { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 5; opacity: 0.7; }
+.ribbon .lg-night { width: 8px; height: 16px; border-radius: 4px; background: var(--c2); }
+.ribbon .lg-night.short { opacity: 0.45; }
+.ribbon .lg-usual { background: repeating-linear-gradient(90deg, var(--ink) 0 5px, transparent 5px 9px); height: 2px; }
+
+/* A year in cells: the darker, the more */
+.year-half { display: grid; justify-items: center; }
+.year-half svg { display: block; touch-action: manipulation; }
+.year-half text { font-size: 12px; fill: var(--muted); font-weight: 600; }
+.year { --y0: 24%; --y1: 42%; --y2: 60%; --y3: 80%; }
+.year .no { fill: transparent; stroke: var(--line); stroke-width: 1; }
+.year .l0 { --y: var(--y0); } .year .l1 { --y: var(--y1); } .year .l2 { --y: var(--y2); } .year .l3 { --y: var(--y3); } .year .l4 { --y: 100%; }
+.year [class^="l"] { fill: color-mix(in srgb, var(--c2) var(--y), var(--panel)); background: color-mix(in srgb, var(--c2) var(--y), var(--panel)); }
+.year .l-ok.l-ok, .year i.l-ok.l-ok { fill: #8ed3a8; background: #8ed3a8; } .year .l-elevated.l-elevated { fill: #f59e0b; background: #f59e0b; } .year .l-high.l-high { fill: #b91c1c; background: #b91c1c; }
+.year rect.on { stroke: var(--ink); stroke-width: 2; }
+.year-lg { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; font-size: var(--fs-2); color: var(--muted); }
+.year-lg span { display: inline-flex; align-items: center; gap: 6px; }
+.year-lg i { width: 13px; height: 13px; border-radius: 4px; }
+.year-day { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 8px; align-items: center; text-align: center; }
+.year-day button { min-height: 48px; padding: 0; font-size: var(--fs-5); }
+.year-day div { display: grid; }
+.year-day small { font-size: var(--fs-2); color: var(--muted); }
+.year-day b { font-size: var(--fs-5); font-weight: 800; } .year-day b.none { font-weight: 600; font-size: var(--fs-4); color: var(--muted); }
+
+/* A month as a flower */
+.bloom { display: block; width: 100%; max-width: 320px; margin: 0 auto; color: var(--ink); }
+.bloom-card .lg-dot { width: 11px; height: 11px; border-radius: 50%; }
+
+/* Report rows: the measure, its line over eight periods, the number, the change */
+.srows { margin-top: 4px; display: grid; grid-template-columns: minmax(0, 1fr) 72px auto auto; column-gap: 10px; }
+.srow { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 72px auto auto; grid-template-columns: subgrid; align-items: center; gap: 1px 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.srow:first-child { border-top: 0; padding-top: 0; }
+.srow > span { font-weight: 650; line-height: 1.25; }
+.srow > b { font-size: var(--fs-5); font-weight: 800; text-align: right; }
+.srow.met > b { color: var(--good); }
+.srow > em { font-style: normal; font-size: var(--fs-2); font-weight: 650; text-align: right; color: var(--muted); white-space: nowrap; }
+.srow > em.good { color: var(--good); }
+.srow > em.bad { color: var(--warn); }
+.srow > small { grid-column: 1 / -1; font-size: var(--fs-2); color: var(--muted); }
+.srows-note { grid-column: 1 / -1; margin: 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: var(--fs-2); color: var(--muted); }
+.spk { width: 72px; height: 26px; overflow: visible; }
+.spk path { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; opacity: 0.75; }
+.spk circle { fill: var(--c2); }
+.spk circle.lone { fill: var(--muted); }
+
+/* Charts */
+@keyframes fade { from { opacity: 0; } }
+@keyframes grow { from { transform: scaleY(0); } }
+
+.menu-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; margin: 0 -10px; padding: 12px 10px; color: var(--ink); text-decoration: none; transition: background-color 0.2s; border-radius: var(--r-l) !important; }
+.menu-row + .menu-row { border-radius: 0; border-top: 0; margin-top: 2px; }
+.menu-row:active, .menu-row:hover { background: var(--field); }
+.menu-go { color: var(--muted); font-size: var(--fs-6); line-height: 1; transition: transform 0.2s var(--ease); }
+.menu-row:hover .menu-go { transform: translateX(3px); }
+
+/* Account avatar */
+.acc-ava { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: var(--fs-5); flex: none; background: var(--nav); color: var(--nav-ink); }

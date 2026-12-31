@@ -1,0 +1,116 @@
+/* A page is a row of hills: each lies over the one above it, from edge to edge, with its own line of the
+   horizon. The last one goes down to the menu, which is the nearest hill. */
+main { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+main > * { --top: 20px; --pad: max(18px, env(safe-area-inset-left), env(safe-area-inset-right)); --land: var(--l1); animation: rise 0.55s var(--ease) both; }
+main > :nth-child(3n + 2) { --land: var(--l2); }
+main > :nth-child(3n) { --land: var(--l3); }
+main > :nth-child(2) { animation-delay: 0.04s; }
+main > :nth-child(3) { animation-delay: 0.08s; }
+main > :nth-child(4) { animation-delay: 0.12s; }
+main > :nth-child(5) { animation-delay: 0.16s; }
+main > :nth-child(6) { animation-delay: 0.2s; }
+main > :nth-child(n + 7) { animation-delay: 0.24s; }
+main > :first-child { --top: max(20px, env(safe-area-inset-top)); animation-name: none; }
+main > .warn-card, main > .alert { --land: var(--bad-soft); }
+@media (max-width: 899px) {
+  main > * { --pad: max(18px, env(safe-area-inset-left), env(safe-area-inset-right), 50vw - 302px); }
+  main > :not(.hero) { position: relative; margin: 0; padding: var(--top) var(--pad) 44px; border-radius: 0; background: var(--land);
+    /* Under the next hill while it rises: nothing shows between them. */
+    box-shadow: 0 30px 0 var(--land); }
+  main > .page-head { padding-bottom: 38px; }
+  main > :last-child { flex-grow: 1; align-content: start; padding-bottom: calc(var(--tabbar-space) + 28px); box-shadow: none; }
+  main > :not(:first-child)::before { content: ""; position: absolute; left: 0; right: 0; top: -22px; height: 23px; background: var(--land); pointer-events: none; mask: var(--ridge) 0 0 / 100% 100% no-repeat; -webkit-mask: var(--ridge) 0 0 / 100% 100% no-repeat;
+    --ridge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 23' preserveAspectRatio='none'%3E%3Cpath d='M0 17C52 4 96 1 150 10s98 12 210-5v18H0z'/%3E%3C/svg%3E"); }
+  main > :nth-child(even)::before { --ridge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 23' preserveAspectRatio='none'%3E%3Cpath d='M0 6c60 13 120 11 180 3s120-9 180 5v9H0z'/%3E%3C/svg%3E"); }
+  main > :nth-child(3n + 1)::before { transform: scaleX(-1); }
+  /* What unfolds is touched anywhere on its hill. */
+  main > section.block.fold { padding: 0; }
+  main > section.block.fold > details > summary { padding: var(--top) var(--pad) 44px; }
+  main > section.block.fold > details[open] > summary { padding-bottom: 14px; }
+  main > section.block.fold > details > .card-b { padding: 0 var(--pad) 44px; }
+  main > section.block.fold:last-child { padding-bottom: calc(var(--tabbar-space) - 16px); }
+}
+/* Computer: the menu on the left, the parts of a page as flat panels in two columns */
+@media (min-width: 900px) {
+  :root { --side: 236px; }
+  html { scroll-padding-bottom: 120px; }
+  body { background: var(--l2); }
+  main { display: block; column-count: 2; column-gap: 18px; max-width: 1160px; margin: 0 0 0 var(--side); padding: 32px 36px 48px; }
+  main > * { --pad: 20px; break-inside: avoid; margin-bottom: 18px; }
+  main > :not(.hero, .page-head, .view-link, .actions, .pill-row) { padding: var(--top) var(--pad); border-radius: var(--r-xl); background: var(--panel); }
+  main > .page-head { column-span: all; margin-bottom: 20px; }
+  main > .page-head .btn.block, main > .page-head .seg.full { max-width: 420px; }
+  main > :is(.warn-card, .alert) { background: var(--bad-soft); }
+  main > section.block.fold { padding: 0; }
+  main > section.block.fold > details > summary { padding: var(--top) var(--pad); }
+  main > section.block.fold > details > .card-b { padding: 0 var(--pad) var(--top); }
+  /* On a panel a tile is a field. */
+  .tile:not(.big), .mtile:not(.good, .bad) { background: var(--field); }
+  main > .hero { border-radius: var(--r-xl); padding-bottom: 16px; min-height: calc(var(--sky) + 118px); }
+  /* Pages that are a single part (the day entry) stay one comfortable column. */
+  main:has(> section.block:only-child) { column-count: 1; max-width: 800px; }
+  .day-top > .atrail { border-radius: var(--r-xl) var(--r-xl) 0 0; }
+  .toast { left: calc(50% + var(--side) / 2); bottom: 20px; }
+  button:hover:not(:disabled), .btn:hover { filter: brightness(1.04); }
+}
+/* A tile growing into its page and back */
+html.morph .tabbar { view-transition-name: fitnes-bar; }
+::view-transition-group(fitnes-card) { animation-duration: 0.34s; animation-timing-function: var(--ease); z-index: 1; }
+::view-transition-group(fitnes-bar) { z-index: 2; }
+::view-transition-old(fitnes-card), ::view-transition-new(fitnes-card) { height: 100%; object-fit: cover; object-position: 50% 0; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.22s; }
+@keyframes rise { from { transform: translateY(26px); } }
+
+/* Tab bar: the nearest hill */
+.side-brand, .nav-l { display: none; }
+.tabbar a { height: var(--tabbar-h); display: grid; place-items: center; align-content: center; gap: 3px; color: var(--nav-dim); text-decoration: none; font-weight: 600; min-width: 0; font-size: var(--fs-1); transition: color 0.2s; }
+.tabbar svg { width: 26px; height: 26px; padding: 2px 0; box-sizing: content-box; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s var(--spring); }
+.tabbar a:active svg { transform: scale(0.88); }
+.tabbar a.on svg { color: var(--lamp); animation: tab-pop 0.4s var(--spring); }
+@keyframes tab-pop { from { transform: scale(0.75); } }
+@media (max-width: 899px) {
+  html { scroll-padding-bottom: calc(var(--tabbar-space) + 82px); }
+  .tabbar { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .tabbar::before { content: ""; position: absolute; left: 0; right: 0; top: -13px; height: 14px; background: var(--nav); pointer-events: none; mask: var(--ridge) 0 0 / 100% 100% no-repeat; -webkit-mask: var(--ridge) 0 0 / 100% 100% no-repeat;
+    --ridge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 14' preserveAspectRatio='none'%3E%3Cpath d='M0 11C70 10 110 0 180 0s110 10 180 11v3H0z'/%3E%3C/svg%3E"); }
+  .toast { bottom: calc(var(--tabbar-space) + 18px); }
+  /* The day's record: a round button in the middle, on top of the hill. On its own page it sinks into it. */
+  .tabbar a.add > span { display: none; }
+  .tabbar a.add svg, .tabbar a.add.on svg {
+    width: 28px; height: 28px; padding: 14px; stroke-width: 2.6; animation: none;
+    border-radius: 50%; background: var(--lamp); color: var(--nav);
+    transform: translateY(-9px); transition: transform 0.3s var(--spring);
+  }
+  .tabbar a.add:active svg { transform: translateY(-7px) scale(0.94); }
+  .tabbar a.add.on svg { transform: scale(0.86); }
+}
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 20;
+  bottom: calc(var(--tabbar-h) + 12px + env(safe-area-inset-bottom));
+  background: var(--ink); color: var(--bg); padding: 10px 12px 10px 16px;
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap; width: min(520px, calc(100% - 28px)); border-radius: var(--r-l); box-shadow: 0 14px 34px -12px rgb(0 0 0 / 0.45); animation: sheet-up 0.4s var(--ease) both; }
+
+/* Computer */
+@media (min-width: 900px) {
+  .tabbar {
+    top: 0; bottom: 0; right: auto; width: var(--side);
+    display: flex; flex-direction: column; gap: 4px; padding: 28px 14px;
+  }
+  .tabbar a { height: 50px; display: flex; flex-direction: row; justify-content: flex-start; gap: 14px; padding: 0 14px; border-radius: var(--r-m); font-size: var(--fs-4); }
+  .nav-s { display: none; }
+  .nav-l { display: inline; }
+  .side-brand { color: var(--nav-ink); display: flex; align-items: center; gap: 10px; padding: 0 10px 22px; font-size: var(--fs-5); font-weight: 800; letter-spacing: -0.02em; }
+  .side-brand .logo { border-radius: var(--r-s); }
+  .tabbar a:hover { background: rgb(255 255 255 / 0.08); }
+  .tabbar a.on { background: rgb(255 255 255 / 0.14); }
+  .tabbar a.on svg { animation: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+@media print {
+  .land, main > ::before { display: none !important; }
+  main { display: block; padding: 0; max-width: none; }
+  main > * { padding: 0 0 16px !important; background: none !important; box-shadow: none !important; break-inside: avoid; }
+}

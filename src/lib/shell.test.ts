@@ -6,7 +6,8 @@ import { poseOf } from "./scene";
 import { type Palette, PALETTES } from "./types";
 
 const read = (f: string) => readFileSync(new URL("../../" + f, import.meta.url), "utf8");
-const css = read("src/styles.css");
+/** The stylesheet with its parts put in place. */
+const css = read("src/styles.css").replace(/@import "\.\/(.+?)";/g, (_, f: string) => read("src/" + f));
 const rule = (selector: string, has: string) => {
   let i = -1;
   while ((i = css.indexOf(selector + " {", i + 1)) >= 0) { const body = css.slice(i, css.indexOf("}", i)); if (body.includes(has)) return body; }

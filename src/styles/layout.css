@@ -1,0 +1,82 @@
+/* Settings: sub-headings and row labels that carry a "?" help */
+.sub-h-help { display: grid; gap: 6px; margin: 2px 0 -2px; }
+.sub-h-help .label-line, .src-lbl .label-line { color: var(--ink); }
+.sub-h-help .label-line { font-size: var(--fs-3); font-weight: 700; }
+.src-lbl { display: grid; gap: 6px; }
+.src-lbl .label-line { font-size: var(--fs-4); }
+.menu-t small.menu-st { color: var(--ink); opacity: 0.8; }
+/* Long labels wrap, the "?" stays at the end of the line */
+.label-line { flex-wrap: nowrap; }
+/* On a phone the on/off switch and its value don't fit side by side */
+@media (max-width: 440px) {
+  .remind-ctl, .goal-ctl { grid-template-columns: minmax(0, 1fr); }
+}
+/* Settings menu: the description may take two lines */
+.menu-t small:not(.menu-st) { white-space: normal; }
+
+/* What the record holds */
+.lay-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lay-move { display: inline-flex; gap: 6px; flex: none; }
+.lay-move button { width: 44px; min-height: 44px; padding: 0; border-radius: var(--r-s); }
+.lay-f.off > summary .ex-name b { color: var(--muted); font-weight: 500; }
+.lay-f > summary .ex-name small { white-space: normal; }
+.lay-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 0 12px 12px; }
+.lay-body .seg { background: var(--panel); }
+.lay-body .seg button { font-size: var(--fs-2); }
+.lay-body > .seg { grid-auto-columns: auto; }
+@media (max-width: 339px) { .lay-body > .seg { gap: 0; } .lay-body .seg button { font-size: var(--fs-1); padding: 0 2px; } }
+.lay-body .seg button.on { background: var(--accent); color: var(--on-accent); }
+.lay-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.lay-days .chip:not(.on), .lay-foot .lay-move button { background: var(--panel); }
+.lay-note { color: var(--muted); font-size: var(--fs-2); }
+.lay-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: var(--fs-3); font-weight: 600; color: var(--muted); }
+
+/* Own fields and blocks */
+.time-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.time-row label { display: grid; gap: 4px; font-size: var(--fs-2); font-weight: 600; color: var(--muted); }
+.time-row input { width: auto; min-width: 118px; }
+.time-row .status { padding-bottom: 12px; }
+.own-field { display: grid; min-width: 0; scroll-margin-top: 12px; }
+.own-field + .own-field, .field + .own-field, .own-field + .field { margin-top: 4px; }
+.lay-edit { justify-self: start; background: var(--panel); }
+.lay-new { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ex-card .habit-edit > .pill-row .compact:not(.primary, .danger) { background: var(--panel); }
+.lay-new > b { padding: 0; }
+.lay-new > .habit-edit { padding: 0; }
+.lay-acts { gap: 4px 18px; }
+.lay-acts button.link { min-height: 44px; }
+.lay-name { display: grid; gap: 10px; }
+.habit-edit .checks label { min-height: 44px; }
+.habit-edit select, .habit-edit textarea { background: var(--panel); }
+.habit-edit .preview input, .habit-edit .preview textarea, .habit-edit .preview .seg { background: var(--field); }
+.tile .clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tile { min-width: 0; }
+.opt-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.opt-bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; font-size: var(--fs-3); }
+.opt-bars span { overflow-wrap: anywhere; }
+.opt-bars i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--field); overflow: hidden; }
+.opt-bars u { display: block; height: 100%; border-radius: 4px; background: var(--c2); }
+.mrow.own-row { color: inherit; text-decoration: none; min-height: 44px; }
+.mrow.own-row > span { font-weight: 500; color: var(--muted); }
+.mrow.own-row > b { font-weight: 650; }
+
+/* What Overview and Analytics show */
+[id^="view-"] { scroll-margin-top: 12px; }
+.view-parts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.view-parts li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
+.view-parts li + li { border-top: 1px solid var(--line); }
+/* "Big" stands under the name, so that the name keeps its width. */
+.view-parts li:has(.big-tile) { flex-wrap: wrap; row-gap: 0; }
+.view-parts .big-tile { order: 1; min-height: 44px; margin: 0 100% 6px 36px; }
+.view-parts label { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 44px; font-weight: 600; cursor: pointer; }
+.view-parts label > span { min-width: 0; overflow-wrap: anywhere; }
+.view-parts small { display: block; font-size: var(--fs-2); font-weight: 500; color: var(--muted); }
+.view-parts li:has(input:not(:checked)) label > span { color: var(--muted); font-weight: 500; }
+a.view-link { display: flex; align-items: center; justify-content: center; min-height: 44px; }
+
+/* Sets for different days */
+.modes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.modes-t { font-weight: 700; }
+.modes small { font-size: var(--fs-2); color: var(--muted); }
+.modes .pill { min-height: 44px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lay-f small.changed { color: var(--accent-ink); font-weight: 650; }

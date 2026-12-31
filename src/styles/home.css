@@ -1,0 +1,158 @@
+/* Home, top: from edge to edge, under the phone's status bar too */
+.hero {
+  --sky: calc(300px + env(safe-area-inset-top));
+  position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; min-width: 0;
+  padding: calc(env(safe-area-inset-top) + 14px) var(--pad) 40px; min-height: calc(var(--sky) + 142px);
+  color: var(--hi);
+  background: linear-gradient(180deg, var(--k1), var(--g0)) top / 100% var(--sky) no-repeat, var(--g3);
+}
+.hero .land { position: absolute; z-index: -1; left: 0; right: 0; top: env(safe-area-inset-top); }
+.hero-h { display: flex; align-items: center; gap: 10px; }
+.hero-h > div { flex: 1; min-width: 0; display: grid; }
+.hero-h div > span { font-size: var(--fs-2); font-weight: 600; line-height: 1.2; }
+/* The date is the first thing read; the weekday stands beside it where there is room (the row of days has it too). */
+.hero-h h1 { height: 1.2em; font-size: var(--fs-6); line-height: 1.2; overflow: hidden; }
+.hero-date { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; cursor: pointer; }
+.hero-date b { font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
+.hero-date i { font-style: normal; font-size: var(--fs-3); font-weight: 650; }
+.hero-date input[type="date"] { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; cursor: pointer; }
+.hero-back { flex: none; min-height: 44px; padding: 0 14px; border-radius: 999px; background: var(--band); color: #1c1326; font-size: var(--fs-2); font-weight: 750; }
+/* Between the number and the sun, wherever either is. */
+.hero > .stamp { --w: min(72px, 20vw); left: calc(64% - var(--w) / 2); top: calc(env(safe-area-inset-top) + 63px); width: var(--w); height: var(--w); }
+.hero { touch-action: pan-y pinch-zoom; }
+.hero-mark { position: relative; flex: none; display: grid; transform-origin: 100% 0; transition: transform 0.35s var(--spring); }
+.hero-mark.pull { transition: none; }
+.hero-mark.pull .logo-ring { transition: none; }
+.hero-h .logo { border-radius: var(--r-s); box-shadow: 0 0 0 2px rgb(255 255 255 / 0.55); }
+/* Pulling the home screen refreshes the data; the browser's own pull would only get in the way. */
+html.pulls { overscroll-behavior-y: none; }
+.logo-ring { transition: stroke-dasharray 0.8s var(--ease); }
+.hero-n { display: grid; justify-self: start; align-self: flex-start; margin-top: 10px; max-width: 100%; color: inherit; text-decoration: none; }
+.hero-n b { font-size: var(--fs-8); font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
+.hero-n span { font-size: var(--fs-3); font-weight: 600; max-width: 15rem; line-height: 1.3; }
+.hero-n:active { opacity: 0.75; }
+.hero-goal { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; max-width: 17rem; font-size: var(--fs-3); font-weight: 650; line-height: 1.25; color: inherit; text-underline-offset: 3px; }
+.hero-day { margin-top: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 6px 8px 8px 16px; border-radius: var(--r-l); background: var(--band); color: #1c1326; }
+/* As high as the button beside it: the days stay under the finger on a day without one. */
+.hero-day > span { display: grid; align-content: center; min-width: 0; min-height: 46px; line-height: 1.25; }
+.hero-day small { font-size: var(--fs-2); font-weight: 600; }
+.hero-day .btn { min-height: 46px; background: var(--h3); color: #fff; }
+.hero-day .btn.invite { animation: invite 2.6s ease-out 4; }
+@keyframes invite { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--h3) 60%, transparent); } 70%, 100% { box-shadow: 0 0 0 12px transparent; } }
+
+/* The days in a row; a closed one is stamped */
+.dstrip { grid-column: 1 / -1; display: grid; grid-template-columns: 30px repeat(7, minmax(0, 1fr)) 30px; margin: 0 -2px 0 -10px; }
+.dstrip button { min-height: 54px; padding: 0; background: none; color: inherit; border-radius: var(--r-s); box-shadow: none; }
+.ds-go { font-size: var(--fs-6); line-height: 1; }
+.ds-day { display: grid; justify-items: center; align-content: center; gap: 3px; }
+.ds-day small { font-size: var(--fs-1); font-weight: 650; }
+.ds-day b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: var(--fs-3); font-weight: 750; line-height: 1; }
+.ds-day.now b { text-decoration: underline 2px; text-underline-offset: 3px; }
+.ds-day.closed b { border: 2px solid var(--h3); outline: 1px solid var(--h3); outline-offset: -5px; font-size: var(--fs-1); font-weight: 800; transform: rotate(-13deg); text-decoration: none; }
+.ds-day.on b { background: var(--h3); color: #fff; }
+.ds-day.on.closed b { outline-color: #fff; }
+.ds-day.ahead:not(.on) b { font-weight: 500; }
+.day-ahead > p { margin: 0 0 16px; }
+
+/* The day's questions as a path: on top of the day form and of the evening check */
+.atrail { position: relative; overflow: hidden; border-radius: var(--r-l); color: var(--hi); background: linear-gradient(180deg, var(--k1), var(--g0)); }
+.atrail p { position: absolute; left: 14px; top: 10px; margin: 0; font-size: var(--fs-3); }
+.stamp { position: absolute; left: 114px; top: 22px; width: 72px; height: 72px; transform: rotate(-13deg); pointer-events: none; }
+.stamp.fresh { animation: stamp 0.32s cubic-bezier(0.3, 0, 0.7, 1) 0.9s both; }
+@keyframes stamp { from { transform: rotate(-4deg) scale(2.1); opacity: 0; } 70% { transform: rotate(-13deg) scale(0.94); opacity: 1; } }
+.day-top > .atrail { margin: calc(-1 * var(--top)) calc(-1 * var(--pad)) 0; padding-top: calc(var(--top) - 20px); border-radius: 0; }
+.day-top > .atrail p { left: var(--pad); top: calc(var(--top) - 10px); }
+.day-top > .atrail .stamp { top: calc(var(--top) + 2px); }
+/* The day's own hill begins where the path ends. */
+.day-top > .atrail::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 13px; background: var(--land); mask: var(--ridge) 0 0 / 100% 100% no-repeat; -webkit-mask: var(--ridge) 0 0 / 100% 100% no-repeat;
+  --ridge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 13' preserveAspectRatio='none'%3E%3Cpath d='M0 9C60 1 120 0 180 5s110 7 180 1v8H0z'/%3E%3C/svg%3E"); }
+
+/* Home tiles: today beside the six days before it */
+.tiles { display: grid; gap: 10px; min-width: 0; }
+.tile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tile {
+  display: grid; gap: 2px; align-content: start; min-width: 0; padding: 12px 14px; color: var(--ink); text-decoration: none;
+  border-radius: var(--r-l); background: var(--panel); transition: transform 0.15s var(--ease); position: relative;
+}
+.tile:active { transform: scale(0.98); }
+.tile.wide, .tile.big { grid-column: 1 / -1; }
+/* The main one is a piece of the night: its own ink, the lamp for today. */
+.tile.big { padding: 16px 18px; background: var(--nav); --ink: var(--nav-ink); --muted: var(--nav-dim); --c2: var(--lamp); --panel: var(--nav); --line: rgb(255 255 255 / 0.25); --good: #7fe3a4; }
+.tile.big > span { font-size: var(--fs-3); }
+.tile.big b { font-size: var(--fs-7); line-height: 1.1; }
+.tile.big b.words { font-size: var(--fs-6); }
+.tile.big b i { font-size: var(--fs-4); }
+.tile.big .tile-w { height: 84px; margin: 10px 0 8px; }
+.tile > span { font-size: var(--fs-2); font-weight: 650; color: var(--muted); }
+.tile b { font-size: var(--fs-6); font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; white-space: nowrap; }
+.tile b i { font-style: normal; font-size: var(--fs-2); font-weight: 650; letter-spacing: 0; color: var(--muted); }
+.tile small { font-size: var(--fs-2); color: var(--muted); min-height: 1.45em; }
+.tile.done small { color: var(--good); font-weight: 650; }
+.tile-w { height: 44px; margin: 6px 0 4px; }
+.tile-w svg { display: block; overflow: visible; }
+.tile-w rect { fill: var(--c2); opacity: 0.32; }
+.tile-w rect.on { opacity: 1; }
+.tile-w rect.no { fill: var(--muted); opacity: 0.4; }
+.tile-w polyline { fill: none; stroke: var(--c2); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; opacity: 0.45; }
+.tile-w circle { fill: var(--c2); opacity: 0.6; }
+.tile-w circle.on { opacity: 1; stroke: var(--panel); stroke-width: 2; }
+.tile-w .none { stroke: var(--line); stroke-width: 2; stroke-linecap: round; }
+
+.tile.big .tile-w rect:not(.on, .no) { fill: var(--nav-dim); }
+
+/* A reached goal: strokes flying out, once a day */
+.burst { position: absolute; left: 50%; top: 50%; width: 150px; height: 150px; translate: -50% -50%; pointer-events: none; overflow: visible; z-index: 2; }
+.burst-g line { stroke: var(--c2, #ffb800); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; animation: burst 0.9s var(--ease) 0.1s both; }
+.hero-mark .burst-g line { stroke: #ffce2e; }
+.hero-mark .burst { width: 120px; height: 120px; }
+@keyframes burst { 0% { stroke-dashoffset: 1; opacity: 1; } 45% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: -1; opacity: 0; } }
+
+/* The week as weather */
+.wx {
+  display: grid; gap: 4px; min-width: 0;
+}
+.wx-h { display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-2); font-weight: 650; color: var(--muted); }
+.wx-h .link { min-height: 44px; display: inline-flex; align-items: center; }
+.wx-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.wx-row a { display: grid; justify-items: center; gap: 1px; min-width: 0; padding: 6px 0; border-radius: var(--r-m); color: var(--ink); text-decoration: none; }
+.wx-row a.on { background: var(--field); }
+.wx-row a:active { background: var(--field-2); }
+.wx-row small { font-size: var(--fs-1); font-weight: 650; color: var(--muted); }
+.wx-row svg { width: 36px; height: 36px; }
+.wx-row b { font-size: var(--fs-3); font-weight: 750; }
+.wx-sun { fill: #ffb800; }
+.wx-ray { fill: none; stroke: #ffb800; stroke-width: 3; stroke-linecap: round; }
+.wx-cloud { fill: #9db4c0; } .wx-cloud.dark { fill: #6b7f8c; }
+.wx-rain { fill: none; stroke: #3d93e8; stroke-width: 3; stroke-linecap: round; }
+.wx-bolt { fill: #ffb800; stroke: var(--panel); stroke-width: 1.5; stroke-linejoin: round; paint-order: stroke; }
+.wx-none { fill: none; stroke: var(--muted); stroke-width: 2.5; stroke-dasharray: 3 5; stroke-linecap: round; opacity: 0.7; }
+
+/* The day on a 24-hour dial */
+.dial-card { --d-sleep: var(--t1); --d-move: var(--t2); --d-mark: var(--t3); }
+.dial { display: block; width: 100%; max-width: 320px; margin: 0 auto; color: var(--ink); }
+.dial .ring { fill: none; stroke: var(--field); stroke-width: 24; }
+.dial .hour { stroke: var(--muted); stroke-width: 2; stroke-linecap: round; opacity: 0.45; }
+.dial .hour.big { opacity: 1; }
+.dial .num { font-size: 14px; font-weight: 650; fill: var(--muted); }
+.dial .arc { fill: none; stroke-width: 18; }
+.dial .arc.sleep { stroke: var(--d-sleep); } .dial .arc.move { stroke: var(--d-move); }
+.dial .dot { fill: var(--d-mark); stroke: var(--panel); stroke-width: 3; }
+.dial .dot-n { font-size: 14px; font-weight: 800; fill: #fff; }
+:root[data-theme="dark"] .dial .dot-n { fill: #1d111b; }
+.dial .hand { stroke: currentColor; stroke-width: 4; stroke-linecap: round; }
+.dial .mid { font-size: 40px; font-weight: 800; letter-spacing: -0.02em; fill: currentColor; }
+.dial .sub { font-size: 14px; fill: var(--muted); }
+.dial-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.dial-list li { display: grid; grid-template-columns: 100px 10px minmax(0, 1fr) auto; gap: 0 10px; align-items: center; min-height: 44px; padding: 3px 0; border-top: 1px solid var(--line); font-size: var(--fs-3); }
+.dial-list li:first-child { border-top: 0; }
+.dial-list time { font-weight: 650; white-space: nowrap; font-feature-settings: "tnum" 1; letter-spacing: -0.02em; }
+.dial-list span::first-letter { text-transform: uppercase; }
+.dial-list input { min-height: 44px; padding: 0 8px; font-size: var(--fs-3); font-weight: 650; }
+.dial-list i { width: 10px; height: 10px; border-radius: 50%; background: var(--d-mark); }
+.dial-list .sleep i { border-radius: 3px; background: var(--d-sleep); } .dial-list .move i { border-radius: 3px; background: var(--d-move); }
+.dial-list input::-webkit-calendar-picker-indicator { display: none; }
+.dial-list b { font-weight: 750; text-align: right; }
+/* A habit's name can be long: its answer goes under it. */
+.dial-list .two > :is(input, time, i) { grid-row: 1 / 3; }
+.dial-list .two > :is(span, b) { grid-column: 3 / -1; line-height: 1.3; }
+.dial-list .two > b { text-align: left; font-size: var(--fs-2); font-weight: 650; color: var(--muted); }

@@ -1,0 +1,98 @@
+/* The hand that writes captions on charts: Shantell Sans (SIL OFL, see fonts/), only the letters it needs. */
+@font-face { font-family: "Hand"; src: url("../fonts/note-cyr.woff2") format("woff2"); font-display: swap; unicode-range: U+0400-04FF; }
+@font-face { font-family: "Hand"; src: url("../fonts/note-lat.woff2") format("woff2"); font-display: swap; unicode-range: U+0020-00FF, U+2010-2026; }
+:root {
+  --fs-1: 0.75rem; --fs-2: 0.85rem; --fs-3: 0.92rem; --fs-4: 1rem; --fs-5: 1.15rem; --fs-6: 1.6rem; --fs-7: 2.4rem; --fs-8: 3.4rem; --fs-h: 1.35rem;
+  --r-s: 10px; --r-m: 14px; --r-l: 18px; --r-xl: 26px;
+  --ctl: 50px;
+  --tabbar-h: 66px;
+  color-scheme: light;
+  --font: "Onest Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* What the hills leave free at the bottom: the menu with its ridge. */
+  --tabbar-space: calc(var(--tabbar-h) + 14px + env(safe-area-inset-bottom));
+  --goal: var(--warn);
+  /* Three things on one picture (sleep, motion, marks; walking, cycling, running): told apart by every eye. */
+  --t1: #2c5f96; --t2: #2f7440; --t3: #bf3413;
+}
+:root[data-theme="dark"] { color-scheme: dark; --t1: #7088e8; --t2: #1f9d72; --t3: #e0762f; }
+/* The four parts of the day, light and dark. --l1..3 are the hills, --panel is what lies on them, --nav the
+   nearest hill with the menu, --lamp the brightest colour. Text of every colour has at least 4.5:1 on all of
+   them and on the fields; the app's start screen on Android repeats --bg (checked by lib/shell.test.ts). */
+:root[data-scene="morning"] {
+  --bg: #fff3ea; --l1: #fff3ea; --l2: #ffe0d2; --l3: #f9c9bd; --panel: #fffaf5;
+  --ink: #3a2030; --muted: #694854; --line: rgb(58 32 48 / 0.17); --field: rgb(58 32 48 / 0.08); --field-2: rgb(58 32 48 / 0.16);
+  --accent: #4a3552; --accent-ink: #8a2f4e; --accent-soft: #ffe5c8; --on-accent: #ffeadb;
+  --good: #005f21; --good-soft: #d2e7d5; --warn: #883900; --bad: #a7000c; --bad-soft: #fadcd5;
+  --nav: #4a3552; --nav-ink: #ffeadb; --nav-dim: #d9bfcb; --lamp: #ffb45e; --c1: #e59aa0; --c2: #a8415f;
+}
+:root[data-theme="dark"][data-scene="morning"] {
+  --bg: #2c1c28; --l1: #2c1c28; --l2: #3b2633; --l3: #4c323f; --panel: #5a3f4c;
+  --ink: #ffeee4; --muted: #e7c8cc; --line: rgb(255 238 228 / 0.18); --field: rgb(255 238 228 / 0.1); --field-2: rgb(255 238 228 / 0.18);
+  --accent: #ffb873; --accent-ink: #ffc39e; --accent-soft: #5a3e43; --on-accent: #1d111b;
+  --good: #6ee89e; --good-soft: #1f4d3b; --warn: #ffc838; --bad: #ffc1b6; --bad-soft: #5e2a34;
+  --nav: #1d111b; --nav-ink: #ffeadb; --nav-dim: #c6a7ae; --lamp: #ffb873; --c1: #ffb59c; --c2: #ff9f86;
+}
+:root,
+:root[data-scene="day"] {
+  --bg: #eef8f0; --l1: #eef8f0; --l2: #d6eddf; --l3: #b4dec9; --panel: #f8fdf8;
+  --ink: #0c3a34; --muted: #345850; --line: rgb(12 58 52 / 0.17); --field: rgb(12 58 52 / 0.08); --field-2: rgb(12 58 52 / 0.16);
+  --accent: #0f4a41; --accent-ink: #0b5a4e; --accent-soft: #faefbb; --on-accent: #eaf7ee;
+  --good: #006022; --good-soft: #cdead8; --warn: #8a3a00; --bad: #a8020d; --bad-soft: #f4dfd8;
+  --nav: #0f4a41; --nav-ink: #eaf7ee; --nav-dim: #b1d6c9; --lamp: #ffce2e; --c1: #7cc3a6; --c2: #1a7a68;
+}
+:root[data-theme="dark"][data-scene="day"] {
+  --bg: #0d2522; --l1: #0d2522; --l2: #143430; --l3: #1c4540; --panel: #28564f;
+  --ink: #eaf8f1; --muted: #bfe3d7; --line: rgb(234 248 241 / 0.18); --field: rgb(234 248 241 / 0.1); --field-2: rgb(234 248 241 / 0.18);
+  --accent: #ffd45a; --accent-ink: #96ebd0; --accent-soft: #285048; --on-accent: #071816;
+  --good: #7bf2a9; --good-soft: #1f4d3b; --warn: #ffd750; --bad: #ffd0c5; --bad-soft: #5e2a34;
+  --nav: #071816; --nav-ink: #eaf7ee; --nav-dim: #9cc4b7; --lamp: #ffd45a; --c1: #7fdcbf; --c2: #5fcfae;
+}
+:root[data-scene="evening"] {
+  --bg: #ffeedd; --l1: #ffeedd; --l2: #ffd9b8; --l3: #f9bfa3; --panel: #fff6ec;
+  --ink: #2a1a3b; --muted: #59445d; --line: rgb(42 26 59 / 0.17); --field: rgb(42 26 59 / 0.08); --field-2: rgb(42 26 59 / 0.16);
+  --accent: #2a1a3b; --accent-ink: #6b2450; --accent-soft: #ffd6c1; --on-accent: #ffe9d2;
+  --good: #00581a; --good-soft: #d2e4ce; --warn: #823400; --bad: #9c0001; --bad-soft: #fad9ce;
+  --nav: #2a1a3b; --nav-ink: #ffe9d2; --nav-dim: #d9bccb; --lamp: #ff8a5e; --c1: #d99aa8; --c2: #8d3b63;
+}
+:root[data-theme="dark"][data-scene="evening"] {
+  --bg: #271936; --l1: #271936; --l2: #372344; --l3: #4a2d52; --panel: #593b62;
+  --ink: #ffeedd; --muted: #e1c7d6; --line: rgb(255 238 221 / 0.18); --field: rgb(255 238 221 / 0.1); --field-2: rgb(255 238 221 / 0.18);
+  --accent: #ff9a70; --accent-ink: #ffc79f; --accent-soft: #573d53; --on-accent: #170d22;
+  --good: #6ce69d; --good-soft: #1f4d3b; --warn: #ffc633; --bad: #ffbeb3; --bad-soft: #5e2a34;
+  --nav: #170d22; --nav-ink: #ffe9d2; --nav-dim: #c3a4b8; --lamp: #ff9a70; --c1: #ffb27d; --c2: #ffa36b;
+}
+:root[data-scene="night"] {
+  --bg: #eaf2fb; --l1: #eaf2fb; --l2: #d2e2f4; --l3: #b2cce6; --panel: #f7fbff;
+  --ink: #0b2239; --muted: #354c63; --line: rgb(11 34 57 / 0.17); --field: rgb(11 34 57 / 0.08); --field-2: rgb(11 34 57 / 0.16);
+  --accent: #12304a; --accent-ink: #174a80; --accent-soft: #f9f1dc; --on-accent: #e8f2ff;
+  --good: #005719; --good-soft: #cce8dd; --warn: #7f3200; --bad: #990000; --bad-soft: #f3ddde;
+  --nav: #12304a; --nav-ink: #e8f2ff; --nav-dim: #a9c6e3; --lamp: #ffd98a; --c1: #8bb2d9; --c2: #2a639c;
+}
+:root[data-theme="dark"][data-scene="night"] {
+  --bg: #0a1826; --l1: #0a1826; --l2: #112538; --l3: #19344c; --panel: #24455f;
+  --ink: #eaf3fd; --muted: #b4cde5; --line: rgb(234 243 253 / 0.18); --field: rgb(234 243 253 / 0.1); --field-2: rgb(234 243 253 / 0.18);
+  --accent: #f3dfa0; --accent-ink: #a9d0fb; --accent-soft: #294057; --on-accent: #050f1a;
+  --good: #64e096; --good-soft: #1f4d3b; --warn: #fcc027; --bad: #ffb8ad; --bad-soft: #5e2a34;
+  --nav: #050f1a; --nav-ink: #e8f2ff; --nav-dim: #93b0cc; --lamp: #f3dfa0; --c1: #9cc7f2; --c2: #86b8ec;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+html { scroll-padding-bottom: calc(var(--tabbar-space) + 82px); }
+body { background: var(--bg); color: var(--ink); font-size: var(--fs-4); line-height: 1.45; -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; font-family: var(--font); }
+h1 { font-size: var(--fs-6); line-height: 1.15; margin: 0; font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: var(--fs-h); line-height: 1.2; margin: 0; font-weight: 800; letter-spacing: -0.02em; }
+.num, .num-h, .cv, input { font-variant-numeric: tabular-nums; }
+.page-head { display: grid; gap: 12px; }
+section.block { display: grid; gap: 14px; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.between { justify-content: space-between; }
+.status { font-size: var(--fs-3); color: var(--muted); }
+.status.err { color: var(--bad); font-weight: 600; }
+.status.ok { color: var(--good); font-weight: 600; }
+.empty { color: var(--muted); padding: 14px 0; text-align: center; margin: 0; }
+.high { color: var(--bad); font-weight: 700; }
+
+a { color: var(--accent-ink); }

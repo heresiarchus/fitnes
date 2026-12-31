@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { outline, widgetArt } from "./widgetArt";
 
 const read = (f: string) => readFileSync(new URL("../../" + f, import.meta.url), "utf8");
-const art = widgetArt(read("src/styles.css"));
+const art = widgetArt(read("src/styles.css").replace(/@import "\.\/(.+?)";/g, (_, f: string) => read("src/" + f)));
 /** One drawing or one set of colours a line, so that a change can be read. */
 const text = JSON.stringify(art, null, 1).replace(/\[\s+([^[\]{}]*?)\s+\]/g, (_m, x: string) => `[${x.replace(/\s*\n\s*/g, "")}]`).replace(/\{\s+([^[\]{}]*?)\s+\}/g, (_m, x: string) => `{${x.replace(/\s*\n\s*/g, "")}}`) + "\n";
 
