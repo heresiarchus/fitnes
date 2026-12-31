@@ -80,7 +80,7 @@ describe("exports", () => {
     const prev = dates.map((x) => x.replace("2026-11-1", "2026-11-0"));
     const ukR = buildReport(map, dates, prev, "1", makeT("uk"), "uk");
     expect(ukR).toContain("Журнал руху й ваги, 09.11–15.11 (фаза 1)");
-    expect(ukR).toContain("Вага ранкова, середня: 136,2 кг (1 замірів)");
+    expect(ukR).toContain("Вага ранкова, середня: 136,2 кг (1 замір)");
     expect(ukR).toContain("Сигнали: 10.11 стопа гірше");
     const enR = buildReport(map, dates, prev, "1", makeT("en"), "en");
     expect(enR).toContain("Morning weight, average: 136.2 kg");

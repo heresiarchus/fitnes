@@ -3,6 +3,7 @@ import { getHealthState, getSettings, liveDays } from "./db";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import type { MessageKey, TFn } from "./i18n";
+import { andList } from "./i18n/plural";
 import { GOAL_DEFS, goalProgress } from "./lib/goals";
 import { iso } from "./lib/date";
 import { fmt, fmtInt } from "./lib/format";
@@ -149,7 +150,7 @@ function eveningNow(settings: Settings, days: DaysMap, diary?: ReadonlySet<strin
 /** The text names what the evening still lacks, as of planning time. */
 function eveningText(p: PlannedReminder, settings: Settings, days: DaysMap, t: TFn, diary?: ReadonlySet<string>) {
   const names = eveningMissing(settings, days[p.date], p.date, diary).map((m) => dueName(m, t));
-  return { title: t("remind.missing.title"), body: names.length ? t("remind.missing.body", { list: names.join(", ") }) : t("remind.missing.generic") };
+  return { title: t("remind.missing.title"), body: names.length ? t("remind.missing.body", { list: andList(names, settings.lang) }) : t("remind.missing.generic") };
 }
 
 /** Hands the evenings over to the phone's own reminder module. */

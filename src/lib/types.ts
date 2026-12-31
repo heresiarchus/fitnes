@@ -135,6 +135,8 @@ export interface Settings {
   heightCm?: number | null;
   /** The one-time height question was answered or put off. */
   heightAsked?: boolean;
+  /** The weekly letter only tells ("calm") or also pushes (unset). */
+  letterTone?: "calm";
   /** Weekly active-minutes goal (WHO: 150–300). */
   activeWeekGoal?: number;
   /** What the day's record asks for, by field (see lib/layout.ts); a field not listed is as it always was. */

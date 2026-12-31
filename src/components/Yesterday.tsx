@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useHour, useToday } from "../clock";
 import { useItems } from "../db";
 import { type TFn, useI18n } from "../i18n";
+import { andList, countWord } from "../i18n/plural";
 import { parseIso } from "../lib/date";
 import { dayAnswers } from "../lib/layout";
 import { getDraft } from "../lib/draft";
@@ -27,9 +28,12 @@ const subscribe = (on: () => void) => {
 };
 const useMark = (k: string) => useSyncExternalStore(subscribe, () => read(k));
 
-/** "вага, оцінка дня, щоденник": the unanswered things by name. */
-export const missingNames = (items: DueItem[], t: TFn, date?: string) => items.map((m) => (m.kind === "habit" ? `«${m.habit.title}»`
-  : m.id === "diary" && date && getDraft(date) ? t("day.left.diaryDraft") : dueName(m, t))).join(", ");
+/** "вага", "оцінка дня", "щоденник": the unanswered things by name. */
+const missingNames = (items: DueItem[], t: TFn, date?: string) => items.map((m) => (m.kind === "habit" ? `«${m.habit.title}»`
+  : m.id === "diary" && date && getDraft(date) ? t("day.left.diaryDraft") : dueName(m, t)));
+/** "Два питання без відповіді: вага і щоденник." */
+export const leftText = (items: DueItem[], t: TFn, lang: Lang, date?: string) =>
+  t("yd.left", { count: countWord(items.length, lang), n: items.length, list: andList(missingNames(items, t, date), lang) });
 export const longDay = (d: string, lang: Lang) => parseIso(d).toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", { day: "numeric", month: "long" });
 
 function useGaps(days: DaysMap, settings: Settings) {
@@ -63,7 +67,7 @@ export function YesterdaySheet({ days, settings }: { days: DaysMap; settings: Se
   };
   return (
     <Sheet title={t("yd.title")} sub={longDay(gap.date, lang)} icon={<Icon name="moon" />} onClose={later}>
-      <p className="yd-left">{t("yd.left", { done: gap.done, total: gap.total, list: missingNames(gap.items, t, gap.date) })}</p>
+      <p className="yd-left">{leftText(gap.items, t, lang, gap.date)}</p>
       <button type="button" className="primary" onClick={() => { write(ASKED, gap.date); navigate(`/log?date=${gap.date}`, { replace: true }); }}>{t("yd.fill")}</button>
       <button type="button" onClick={later}>{t("yd.later")}</button>
       <p className="status" style={{ margin: 0 }}>{t("yd.hint")}</p>
@@ -73,7 +77,7 @@ export function YesterdaySheet({ days, settings }: { days: DaysMap; settings: Se
 
 /** One line about the unfinished yesterday; gone once it is complete or waved away for that day. */
 export function YesterdayCard({ days, settings }: { days: DaysMap; settings: Settings }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const navigate = useNavigate();
   const hidden = useMark(HIDDEN);
   const gap = useGaps(days, settings);
@@ -82,7 +86,7 @@ export function YesterdayCard({ days, settings }: { days: DaysMap; settings: Set
     <section className="yd-card" aria-label={t("yd.title")}>
       <button type="button" className="yd-go" onClick={() => navigate(`/log?date=${gap.date}`)}>
         <span className="card-ic"><Icon name="moon" /></span>
-        <span><b>{t("yd.title")}</b><small>{t("yd.left", { done: gap.done, total: gap.total, list: missingNames(gap.items, t, gap.date) })}</small></span>
+        <span><b>{t("yd.title")}</b><small>{leftText(gap.items, t, lang, gap.date)}</small></span>
         <span className="chev" aria-hidden="true">›</span>
       </button>
       <button type="button" className="yd-x" aria-label={t("yd.hide")} onClick={() => write(HIDDEN, gap.date)}>✕</button>

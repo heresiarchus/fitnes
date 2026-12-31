@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { useMinutes } from "../clock";
 import { useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
+import { unitFor } from "../i18n/plural";
 import { type DialEvent, dialEvents } from "../lib/dial";
 import { fmt, fmtInt, fmtKg, hmin } from "../lib/format";
 import { isPlain, markOf } from "../lib/habits";
@@ -49,7 +50,7 @@ export function DayDial({ day, date, today, settings, canEdit, onTime }: {
   const goal = settings.goals.find((g) => g.metric === "steps" && g.on && g.target > 0)?.target;
   const title = (id: string) => settings.habits.find((h) => h.id === id)?.title ?? id;
   const answer = (id: string) => {
-    const m = markOf(day, id), unit = settings.habits.find((h) => h.id === id)?.measure?.unit;
+    const m = markOf(day, id), own = settings.habits.find((h) => h.id === id)?.measure?.unit, unit = own && m ? unitFor(Number(m.value), own) : own;
     if (!m) return "";
     return m.value != null && m.value !== "yes" ? `${m.value}${unit ? ` ${unit}` : ""}` : t(`habit.status.${m.status}` as MessageKey);
   };

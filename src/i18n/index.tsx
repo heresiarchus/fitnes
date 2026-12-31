@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Lang } from "../lib/types";
+import { withForms } from "./plural";
 import { uk, type MessageKey } from "./uk";
 
 export type { MessageKey };
@@ -18,7 +19,12 @@ export function loadLang(lang: Lang): Promise<void> {
 }
 
 export function translate(lang: Lang, key: MessageKey, vars?: Vars): string {
-  let s = dicts[lang]?.[key] ?? uk[key] ?? key;
+  return fill(dicts[lang]?.[key] ?? uk[key] ?? key, vars, lang);
+}
+
+/** Puts the values into a text: `{n}` is the value, `{n|день|дні|днів}` the word that goes with it. */
+export function fill(text: string, vars: Vars | undefined, lang: Lang): string {
+  let s = vars ? withForms(text, vars, lang) : text;
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.split("{" + k + "}").join(String(v));
   return s;
 }

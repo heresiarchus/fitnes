@@ -505,9 +505,9 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .yd-go small { color: var(--muted); font-size: var(--fs-2); font-weight: 500; }
 .yd-go .chev { font-size: var(--fs-6); line-height: 1; width: auto; height: auto; }
 .duty .yd-go { grid-column: 1 / -1; padding-right: 14px; }
-.tick { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--muted); display: grid; place-items: center; }
-.tick.on { background: var(--accent); border-color: var(--accent); }
-.tick.on::after { content: ""; width: 6px; height: 11px; margin-top: -3px; border: solid var(--on-accent); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.duty-tick { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--muted); display: grid; place-items: center; }
+.duty-tick.on { background: var(--accent); border-color: var(--accent); }
+.duty-tick.on::after { content: ""; width: 6px; height: 11px; margin-top: -3px; border: solid var(--on-accent); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
 .yd-card .yd-x { min-width: 48px; min-height: 48px; padding: 0; background: none; color: var(--muted); }
 .rolled { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: var(--r-m); background: var(--accent-soft); font-size: var(--fs-3); font-weight: 600; }
 
@@ -1076,8 +1076,10 @@ html.morph .tabbar { view-transition-name: fitnes-bar; }
 .zbar .z0 { background: #94a3b8; } .zbar .z1 { background: #86efac; } .zbar .z2 { background: #22c55e; } .zbar .z3 { background: #15803d; }
 .tap { cursor: pointer; }
 /* Home links into analytics; Monday summary; doctor report */
-.wk-story { margin: 0; line-height: 1.6; }
-.wk-story b { font-weight: 750; }
+.wk-letter { display: grid; gap: 10px; line-height: 1.6; }
+.wk-letter p { margin: 0; }
+.wk-letter b { font-weight: 750; }
+.wk-care { margin: 0; font-size: var(--fs-3); }
 .wk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .wk-list li { padding: 8px 12px 8px 14px; border-radius: var(--r-m); background: var(--bad-soft); font-size: var(--fs-3); position: relative; }
 .wk-list li::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 2px; background: var(--bad); }

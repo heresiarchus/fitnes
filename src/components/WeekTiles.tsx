@@ -37,7 +37,7 @@ export function WeekTiles({ days, settings }: { days: DaysMap; settings: Setting
   const note = (x: Tile) => {
     if (x.goal != null) {
       const g = x.id === "sleepH" ? `${fmt(x.goal, lang, x.goal % 1 ? 1 : 0)} ${t("an.u.h")}` : fmt(x.goal, lang, x.goal % 1 ? 1 : 0).replace(/\B(?=(\d{3})+$)/g, " ");
-      return x.done ? t("tile.met", { g }) : t("tile.of", { g, p: x.pct! });
+      return x.done ? t("tile.met", { g }) : t("tile.of", { left: show(x.id, x.goal - (x.today ?? 0)) });
     }
     if (x.id === "weight") {
       if (!x.last) return t("tile.noWeek");
@@ -80,7 +80,7 @@ function OwnTile({ h, days, today }: { h: Habit; days: DaysMap; today: string })
   const week = ownSeries(h, days, dates), mark = markOf(days[today], h.id), kind = kindOf(h), goal = kind === "number" ? h.measure?.target : undefined, atMost = !!h.measure?.atMost;
   const now = week[6], before = present(week.slice(0, 6)), done = !!goal && !atMost && now != null && meets(h, now);
   const g = goal ? fmt(goal, lang, goal % 1 ? 1 : 0) : "";
-  const note = goal ? (now == null ? t(atMost ? "own.limit" : "habit.target", { n: g, unit: "" }) : atMost ? t(meets(h, now) ? "own.within" : "own.over", { g }) : done ? t("tile.met", { g }) : t("tile.of", { g, p: Math.round((now / goal) * 100) }))
+  const note = goal ? (now == null ? t(atMost ? "own.limit" : "habit.target", { n: g, unit: "" }) : atMost ? t(meets(h, now) ? "own.within" : "own.over", { g }) : done ? t("tile.met", { g }) : t("tile.of", { left: fmt(goal - now, lang, (goal - now) % 1 ? 1 : 0) }))
     : kind === "number" || kind === "time" || kind === "span" ? (before.length ? t("tile.avg", { v: ownNumber(h, mean(before)!, t, lang, kind === "time") }) : "")
     : t("own.weekDays", { n: sum(present(week)) });
   return (
