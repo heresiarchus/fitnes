@@ -22,7 +22,7 @@ export function HabitsToday({ days, settings }: { days: DaysMap; settings: Setti
   }
 
   return (
-    <section className="block habits-compact" data-c="habits">
+    <section className="block habits-compact">
       <Head icon="habits" title={t("habit.title")} />
       {habits.map((h) => {
         const row: HabitRow = rowFromMark(markOf(day, h.id));

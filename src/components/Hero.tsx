@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useHour, useToday } from "../clock";
 import { useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
-import { addDays, dayTitle, iso, parseIso } from "../lib/date";
+import { addDays, dayPhase, dayTitle, iso, parseIso } from "../lib/date";
 import { isClosed, nearDay } from "../lib/dayTurn";
 import { carriedOver } from "../lib/dayForm";
 import { dayAnswers } from "../lib/layout";
@@ -72,7 +72,7 @@ export function Hero({ days, settings, date, back, onDate }: { days: DaysMap; se
           <Logo size={40} progress={pull ?? share ?? undefined} />{cheer && <Burst />}
         </span>
         <div>
-          <span role={pull != null ? "status" : undefined}>{pull != null ? t(pull >= 1 ? "hf.letGo" : "hf.pull") : refresh?.state === "busy" ? t("hf.busy") : now ? t(`greet.${phase}` as MessageKey) : nearDay(t, date, today)}</span>
+          <span role={pull != null ? "status" : undefined}>{pull != null ? t(pull >= 1 ? "hf.letGo" : "hf.pull") : refresh?.state === "busy" ? t("hf.busy") : now ? t(`greet.${dayPhase()}` as MessageKey) : nearDay(t, date, today)}</span>
           <h1><DatePick className="hero-date" date={date} onDate={onDate}><b>{on.toLocaleDateString(loc, { day: "numeric", month: "long" })}</b> <i>{on.toLocaleDateString(loc, { weekday: "long" })}</i></DatePick></h1>
         </div>
         {now ? refresh && <HealthRefresh r={refresh} /> : <button type="button" className="hero-back" onClick={() => onDate(today)}>{t("day.back")}</button>}

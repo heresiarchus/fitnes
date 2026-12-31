@@ -50,10 +50,10 @@ public class ShellPlugin extends Plugin {
         a.runOnUiThread(() -> a.pageDrawn(call::resolve));
     }
 
-    /** theme: auto, light or dark; palette: as in the app's settings. The next start opens in these colours. */
+    /** theme: auto, light or dark; palette: the part of the day the app is in. The next start opens in these colours. */
     @PluginMethod
     public void look(PluginCall call) {
-        String theme = call.getString("theme", "auto"), palette = call.getString("palette", "mint");
+        String theme = call.getString("theme", "auto"), palette = call.getString("palette", "day");
         SharedPreferences p = getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         p.edit().putString("theme", theme).putString("palette", palette).apply();
         Activity a = getActivity();
@@ -77,8 +77,8 @@ public class ShellPlugin extends Plugin {
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String theme = p.getString("theme", "auto");
         boolean night = (ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        int color = id(ctx, "bg_" + p.getString("palette", "mint") + ("auto".equals(theme) ? night ? "_dark" : "_light" : "_" + theme), "color");
-        return ctx.getColor(color != 0 ? color : night ? R.color.bg_mint_dark : R.color.bg_mint_light);
+        int color = id(ctx, "bg_" + p.getString("palette", "day") + ("auto".equals(theme) ? night ? "_dark" : "_light" : "_" + theme), "color");
+        return ctx.getColor(color != 0 ? color : night ? R.color.bg_day_dark : R.color.bg_day_light);
     }
 
     @SuppressLint("DiscouragedApi")

@@ -14,8 +14,6 @@ export function Icon({ name }: { name: keyof typeof ICONS }) {
 
 interface Props {
   icon: ArtName;
-  /** Whose colour it has, when the drawing is chosen by the person. */
-  c?: string;
   title: ReactNode;
   /** One short line under the title. */
   sub?: ReactNode;
@@ -29,7 +27,7 @@ interface Props {
 }
 
 /** A section of the screen: drawing, title, status chip, then its content. */
-export function Card({ icon, c = icon, title, sub, status, fold, open, children, id }: Props) {
+export function Card({ icon, title, sub, status, fold, open, children, id }: Props) {
   const head = (
     <div className="card-h">
       <span className="card-ic"><Art name={icon} /></span>
@@ -40,7 +38,7 @@ export function Card({ icon, c = icon, title, sub, status, fold, open, children,
   );
   if (fold) {
     return (
-      <section className="block fold" id={id} data-c={c}>
+      <section className="block fold" id={id}>
         <details open={open}>
           <summary>{head}</summary>
           <div className="card-b">{children}</div>
@@ -48,7 +46,7 @@ export function Card({ icon, c = icon, title, sub, status, fold, open, children,
       </section>
     );
   }
-  return <section className="block" id={id} data-c={c}>{head}{children}</section>;
+  return <section className="block" id={id}>{head}{children}</section>;
 }
 
 /** Marks what unfolds; turns over when it is open. */

@@ -95,7 +95,7 @@ export function Reports({ days, settings }: { days: DaysMap; settings: Settings 
       <section className="block">
         <Head title={t("chart.weightPeriod")} help={t("chart.weightLegend")} />
         {wPts.length < 2 ? <p className="empty">{t("chart.weightEmpty")}</p> : (
-          <MetricChart buckets={wBuckets} smooth={wAvg} kind="line" hue={["#a78bfa", "#7c3aed"]} zeroBase={false} minSpan={3} picked={picked?.c === "w" ? picked.i : null} onPick={pick("w")}
+          <MetricChart buckets={wBuckets} smooth={wAvg} kind="line" zeroBase={false} minSpan={3} picked={picked?.c === "w" ? picked.i : null} onPick={pick("w")}
             label={(b) => (b.v == null ? "" : `${ddmm(b.start)}: ${fmtKg(b.v, lang)}`)} tick={dayTick}
             pop={(b, i) => dayPop(b, `${fmtKg(b.v, lang)} ${t("common.kg")}`, wAvg[i] != null ? t("chart.avg7", { v: fmtKg(wAvg[i], lang) }) : undefined)} />
         )}
@@ -104,7 +104,7 @@ export function Reports({ days, settings }: { days: DaysMap; settings: Settings 
       <section className="block">
         <Head title={t("chart.steps")} help={settings.stepGoal != null ? t("chart.stepsLegend") : undefined} />
         {!sBuckets.some((b) => b.v != null) ? <p className="empty">{t("chart.stepsEmpty")}</p> : (
-          <MetricChart buckets={sBuckets} kind="bar" goal={settings.stepGoal} hue={["#4ade80", "#16a34a"]} zeroBase picked={picked?.c === "s" ? picked.i : null} onPick={pick("s")}
+          <MetricChart buckets={sBuckets} kind="bar" goal={settings.stepGoal} zeroBase picked={picked?.c === "s" ? picked.i : null} onPick={pick("s")}
             label={(b) => (b.v == null ? "" : `${ddmm(b.start)}: ${fmtInt(b.v, lang)}`)} tick={dayTick} pop={(b) => dayPop(b, fmtInt(b.v, lang))} />
         )}
       </section>

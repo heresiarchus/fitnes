@@ -12,7 +12,7 @@ export function HeightPrompt() {
   const v = Number(cm);
   const ok = Number.isFinite(v) && v >= 120 && v <= 230;
   return (
-    <section className="block" data-c="weight">
+    <section className="block">
       <div className="head-row"><h2>{t("ht.title")}</h2></div>
       <p className="status" style={{ margin: 0 }}>{t("ht.why")}</p>
       <label className="field"><span>{t("ht.label")}</span>

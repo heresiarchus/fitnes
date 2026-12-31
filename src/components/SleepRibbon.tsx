@@ -24,7 +24,7 @@ export function SleepRibbon({ days, dates }: { days: DaysMap; dates: string[] })
   const scale = { lo: -lines[lines.length - 1], hi: -lines[0], ticks: lines.map((v) => -v) };
   const dayName = (d: string) => parseIso(d).toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", { weekday: "short", day: "numeric", month: "short" });
   return (
-    <section className="block ribbon" data-c="moon">
+    <section className="block ribbon">
       <Head title={t("rib.title")} help={t("rib.help")} sub={t("rib.sub", { from: ddmm(r.from), to: ddmm(r.to), n: r.list.length })} />
       <div className="mchart">
         <Plot n={r.n} scale={scale} axisText={(v) => clockOf(-v)} top={8} name={r.list.map((x) => `${ddmm(x.date)}: ${clockOf(x.bed)}–${clockOf(x.up)}`).join("; ")} onBlank={() => setPicked(null)}

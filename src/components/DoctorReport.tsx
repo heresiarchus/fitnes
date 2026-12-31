@@ -42,7 +42,7 @@ export function DoctorReport({ days, settings }: { days: DaysMap; settings: Sett
   lines.push(t("doc.episodes", { bp: ep, flags: [...new Set(flags)].map((f) => `${t(`flag.${f}` as MessageKey)} ×${flags.filter((x) => x === f).length}`).join(", ") || "—", pain }));
   const text = lines.join("\n");
   return (
-    <section className="block" data-c="heart">
+    <section className="block">
       <div className="head-row"><h2>{t("doc.title")}</h2></div>
       <p className="status" style={{ margin: 0 }}>{t("doc.why")}</p>
       <pre className="doc-text">{text}</pre>

@@ -7,7 +7,7 @@ import { AskHost } from "./components/Ask";
 import { PwaPrompt } from "./components/PwaPrompt";
 import { ScrollKeeper } from "./components/ScrollKeeper";
 import { DueScreen } from "./components/DueScreen";
-import { useToday } from "./clock";
+import { useDayPhase, useToday } from "./clock";
 import { useDays, useHealthState, useItems, useSettings, useStoredSettings } from "./db";
 import { I18nProvider, type MessageKey, useI18n } from "./i18n";
 import { DayLog } from "./pages/DayLog";
@@ -138,6 +138,7 @@ function Shell({ ready }: { /** The settings are read. */ ready: boolean }) {
 
 export function App() {
   const { settings, ready } = useStoredSettings();
+  const phase = useDayPhase();
 
   useEffect(() => {
     // Until the settings are read, the look remembered by index.html stays.
@@ -149,7 +150,7 @@ export function App() {
     apply();
     mq.addEventListener("change", apply);
     return () => mq.removeEventListener("change", apply);
-  }, [ready, settings.lang, settings.theme, settings.palette]);
+  }, [ready, settings.lang, settings.theme, settings.palette, phase]);
 
   return (
     <I18nProvider lang={settings.lang}>

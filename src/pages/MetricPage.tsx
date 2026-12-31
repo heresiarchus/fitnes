@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
-import { HUES } from "../components/Brand";
 import { Icon } from "../components/Card";
 import { MetricChart } from "../components/MetricChart";
 import { MonthGrid } from "../components/MonthGrid";
@@ -32,15 +31,15 @@ export interface PeriodState { span: Span; offset: number; custom: { from: strin
 // Three months by default: enough days for the links below the chart (they need 21+).
 export const initialPeriod = (): PeriodState => ({ span: "quarter", offset: 0, custom: { from: iso(new Date(Date.now() - 29 * 864e5)), to: iso(new Date()) } });
 
-interface Cfg { metric: MetricId; second?: MetricId; hue: [string, string]; kind: "bar" | "line"; agg: "sum" | "mean"; up: boolean; area: Area; unit: MessageKey; zero: boolean }
+interface Cfg { metric: MetricId; second?: MetricId; kind: "bar" | "line"; agg: "sum" | "mean"; up: boolean; area: Area; unit: MessageKey; zero: boolean }
 export const CFG: Record<PageId, Cfg> = {
-  steps: { metric: "steps", hue: HUES.steps, kind: "bar", agg: "sum", up: true, area: "move", unit: "an.u.steps", zero: true },
-  active: { metric: "active", hue: HUES.move, kind: "bar", agg: "sum", up: true, area: "move", unit: "an.u.min", zero: true },
-  weight: { metric: "weight", hue: HUES.weight, kind: "line", agg: "mean", up: false, area: "weight", unit: "an.u.kg", zero: false },
-  sleep: { metric: "sleep", hue: HUES.sleepH, kind: "bar", agg: "mean", up: true, area: "sleep", unit: "an.u.h", zero: true },
-  pulse: { metric: "pulse", hue: ["#fda4af", "#e11d48"], kind: "line", agg: "mean", up: false, area: "health", unit: "an.u.bpm", zero: false },
-  bp: { metric: "bpSys", second: "bpDia", hue: ["#fb7185", "#be123c"], kind: "line", agg: "mean", up: false, area: "health", unit: "an.u.mmhg", zero: false },
-  feel: { metric: "feel", hue: ["#fcd34d", "#d97706"], kind: "line", agg: "mean", up: true, area: "health", unit: "an.u.of5", zero: false },
+  steps: { metric: "steps", kind: "bar", agg: "sum", up: true, area: "move", unit: "an.u.steps", zero: true },
+  active: { metric: "active", kind: "bar", agg: "sum", up: true, area: "move", unit: "an.u.min", zero: true },
+  weight: { metric: "weight", kind: "line", agg: "mean", up: false, area: "weight", unit: "an.u.kg", zero: false },
+  sleep: { metric: "sleep", kind: "bar", agg: "mean", up: true, area: "sleep", unit: "an.u.h", zero: true },
+  pulse: { metric: "pulse", kind: "line", agg: "mean", up: false, area: "health", unit: "an.u.bpm", zero: false },
+  bp: { metric: "bpSys", second: "bpDia", kind: "line", agg: "mean", up: false, area: "health", unit: "an.u.mmhg", zero: false },
+  feel: { metric: "feel", kind: "line", agg: "mean", up: true, area: "health", unit: "an.u.of5", zero: false },
 };
 
 /** Days with something worth a star on the chart: illness, pain, warning signs, pressure episodes, a bad night. */
@@ -279,7 +278,7 @@ export function MetricView({ days, settings, pid, p, st, onChange, view, setView
 
   return (
     <>
-      <section className="block mmain" data-c={pid === "weight" ? "weight" : pid === "steps" ? "steps" : pid === "active" ? "move" : pid === "sleep" ? "moon" : "heart"}>
+      <section className="block mmain">
         {!xs.length ? <p className="empty">{t("an.noData")}</p> : (
           <>
             <div className="mbig-row">
@@ -304,7 +303,7 @@ export function MetricView({ days, settings, pid, p, st, onChange, view, setView
                     const cls = pid === "bp" ? "bp-" + bpClass(x, VALUE.bpDia(days[d]) ?? 0) : heat != null && goal && x >= goal ? "met" : "";
                     return {
                       className: `has ${cls} ${today ? "today" : ""} ${day === d ? "sel" : ""}`,
-                      style: heat != null ? { ["--heat" as string]: String(0.18 + heat * 0.62), ["--hue" as string]: c.hue[1] } : undefined,
+                      style: heat != null ? { ["--heat" as string]: String(0.18 + heat * 0.62) } : undefined,
                       body: <><span className="mday-v">{short(x, d)}</span>{ev}</>,
                       label: `${d}: ${num(x)}`,
                     };
@@ -313,7 +312,7 @@ export function MetricView({ days, settings, pid, p, st, onChange, view, setView
                 {day && <DayCard date={day} entry={days[day]} lang={lang} onOpen={() => nav(`/log?date=${day}`)} />}
               </>
             ) : (<>
-            <MetricChart buckets={buckets} kind={c.kind} second={second} smooth={smooth ?? undefined} goal={goalOnChart} events={events} notes={notes} hue={c.hue}
+            <MetricChart buckets={buckets} kind={c.kind} second={second} smooth={smooth ?? undefined} goal={goalOnChart} events={events} notes={notes}
                 label={(b) => `${bucketName(b)}: ${b.v == null ? "—" : num(b.v)}`} tick={tick} picked={picked} onPick={setPicked} zeroBase={c.zero} minSpan={pid === "weight" ? 3 : undefined}
               pop={(b, i) => (
                 <>
@@ -329,7 +328,7 @@ export function MetricView({ days, settings, pid, p, st, onChange, view, setView
                   }}>{t(g === "day" ? "an.open.day" : g === "month" ? "an.open.month" : "an.open.week")}</button>
                 </>
               )} />
-            <p className="mlegend">{smooth && <span><i className="lg-smooth" style={{ background: c.hue[1] }} />{t(pid === "weight" ? "an.lg.trend" : "an.lg.avg7")}</span>}{goalOnChart != null && <span><i className="lg-goal" />{t("an.lg.goal")}</span>}{toGoal != null && <span>{toGoal > 0 ? t("an.lg.toGoal", { kg: fmtKg(toGoal, lang), goal: fmtKg(goal!, lang) }) : t("an.lg.goalMet")}</span>}{events.some((x) => x > 0) && <span>{t("an.lg.stars")}</span>}</p>
+            <p className="mlegend">{smooth && <span><i className="lg-smooth" />{t(pid === "weight" ? "an.lg.trend" : "an.lg.avg7")}</span>}{goalOnChart != null && <span><i className="lg-goal" />{t("an.lg.goal")}</span>}{toGoal != null && <span>{toGoal > 0 ? t("an.lg.toGoal", { kg: fmtKg(toGoal, lang), goal: fmtKg(goal!, lang) }) : t("an.lg.goalMet")}</span>}{events.some((x) => x > 0) && <span>{t("an.lg.stars")}</span>}</p>
             </>)}
           </>
         )}
@@ -346,13 +345,13 @@ export function MetricView({ days, settings, pid, p, st, onChange, view, setView
         </section>
       )}
 
-      <WeekdayBars dates={p.dates} v={v} say={num} up={c.up} zero={c.zero} hue={c.hue} />
+      <WeekdayBars dates={p.dates} v={v} say={num} up={c.up} zero={c.zero} />
     </>
   );
 }
 
 /** The mean of each weekday, Monday first, with the best and the worst told apart. */
-export function WeekdayBars({ dates, v, say, up, zero, hue }: { dates: string[]; v: Vals; say: (x: number) => string; /** More is better; null when neither is. */ up: boolean | null; zero: boolean; hue: [string, string] }) {
+export function WeekdayBars({ dates, v, say, up, zero }: { dates: string[]; v: Vals; say: (x: number) => string; /** More is better; null when neither is. */ up: boolean | null; zero: boolean }) {
   const { t, lang } = useI18n();
   const wd = byWeekday(dates, v), real = present(wd);
   if (!real.length) return null;
@@ -367,7 +366,7 @@ export function WeekdayBars({ dates, v, say, up, zero, hue }: { dates: string[];
           return (
             <div key={i} className={"wd" + (x != null && x === best ? " best" : x != null && x === worst ? " worst" : "")}>
               <small>{x == null ? "—" : say(x)}</small>
-              <i style={{ height: `${Math.round(h * 100)}%`, background: `linear-gradient(${hue[0]}, ${hue[1]})` }} />
+              <i style={{ height: `${Math.round(h * 100)}%` }} />
               <span>{name(i)}</span>
             </div>
           );

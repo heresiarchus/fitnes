@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useAwake, useDayPhase, useToday } from "../clock";
+import { useAwake, useToday } from "../clock";
+import { useScene } from "../look";
 import { whenSeen } from "../launch";
 import type { DayPhase } from "../lib/date";
 import { holidays, type Pose, type Season, seasonOf } from "../lib/scene";
@@ -59,9 +60,9 @@ const SUN: Record<DayPhase, number> = { morning: 0.44, day: 0.32, evening: 0.46,
 
 /** The classes that give a sky its colours: the time of day and, over it, the season. */
 export const skyClass = (phase: DayPhase, season: Season) => `sky sky-${phase} in-${season}`;
-/** Now, or the season of another date. */
+/** The colours the app is in, and the season of today or of another date. */
 export function useSky(date?: string): { phase: DayPhase; sky: string } {
-  const phase = useDayPhase(), today = useToday(), season = seasonOf(date ?? today);
+  const phase = useScene(), today = useToday(), season = seasonOf(date ?? today);
   return { phase, sky: skyClass(phase, season) };
 }
 
@@ -159,7 +160,7 @@ export const Landscape = memo(function Landscape({ id, progress, height, flag = 
   bare?: boolean;
 }) {
   const [box, w] = useWidth<HTMLDivElement>();
-  const phase = useDayPhase(), today = useToday(), on = date ?? today;
+  const phase = useScene(), today = useToday(), on = date ?? today;
   const awake = useAwake();
   const { p, walking } = useWalk(id, progress ?? 0, from, day);
   const goal = progress != null && flag, glad = useArrival(walking, goal && p >= 1) && !CALM.has(pose);

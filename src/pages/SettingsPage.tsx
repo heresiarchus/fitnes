@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ReminderStylePicker } from "../components/ReminderStylePicker";
+import { ScenePicker } from "../components/ScenePicker";
 import { applyLook } from "../look";
 import { Head } from "../components/Head";
 import { AccountCard } from "../components/AccountCard";
@@ -31,21 +32,8 @@ import { downloadFile } from "../lib/download";
 import { num } from "../lib/format";
 import { applySamsung, emptySamsung, parseSamsungFile } from "../lib/samsung";
 import type { DaysMap, Lang, Phase, ReminderCfg, Settings, Theme } from "../lib/types";
-import { fromWatch, PALETTES, type Palette, type ReminderKind, SOURCE_KEYS } from "../lib/types";
+import { fromWatch, type ReminderKind, SOURCE_KEYS } from "../lib/types";
 
-/** Light accent, light tint, dark accent, dark surface — shown on each style card. */
-const PAL_SWATCH: Record<Palette, string[]> = {"mint": ["#0f766e", "#d6f1ea", "#5eead4", "#171b1b"],
-   "steel": ["#1d4ed8", "#dde7fd", "#93b4ff", "#161a21"],
-   "sand": ["#b4532a", "#f6e1d5", "#f0a27c", "#1d1915"],
-   "graphite": ["#111111", "#e2e2e2", "#ffffff", "#121212"],
-   "gold": ["#9a6a00", "#faf1db", "#e9c46a", "#1f1c14"],
-   "lavender": ["#6d28d9", "#e7dbfa", "#c4b5fd", "#18161d"],
-   "forest": ["#047857", "#dbfaef", "#6ee7b7", "#161d1a"],
-   "ocean": ["#0e7490", "#dbf4fa", "#67e8f9", "#161c1d"],
-   "rose": ["#be185d", "#fadbeb", "#f9a8d4", "#1d161a"],
-   "coral": ["#c2410c", "#fae4db", "#fdba74", "#1e1815"],
-   "olive": ["#4d7c0f", "#edfadb", "#bef264", "#1a1d16"],
-   "indigo": ["#4338ca", "#dbdffa", "#a5b4fc", "#16171d"]};
 import { APK_URL, askNotifications, isNative, newerShell, notificationsAllowed, openSamsungHealth } from "../native";
 import { checkForUpdate } from "../components/PwaPrompt";
 
@@ -450,17 +438,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
           ))}
         </div>
         <SubH title={t("pal.title")} help={t("h.look.pal")} />
-        <div className="pal-grid">
-          {PALETTES.map((p) => (
-            <button key={p} type="button" className={"pal" + (settings.palette === p ? " on" : "")} aria-pressed={settings.palette === p} onClick={() => { applyLook(settings.theme, p); void updateSettings({ palette: p }); }}>
-              <i className="pal-prev">
-                <em className="lt"><b style={{ background: PAL_SWATCH[p][0] }} /><b style={{ background: PAL_SWATCH[p][1] }} /></em>
-                <em className="dk" style={{ background: PAL_SWATCH[p][3] }}><b style={{ background: PAL_SWATCH[p][2] }} /></em>
-              </i>
-              <span>{t(`pal.${p}` as MessageKey)}</span>
-            </button>
-          ))}
-        </div>
+        <ScenePicker value={settings.palette} onPick={(p) => { applyLook(settings.theme, p); void updateSettings({ palette: p }); }} />
         <div className="fields one">
           <div className="field"><Head as="label" title={t("settings.lang")} help={t("h.look.lang")} />
             <select aria-label={t("settings.lang")} value={settings.lang} onChange={(e) => updateSettings({ lang: e.target.value as Lang })}>

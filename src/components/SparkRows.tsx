@@ -4,8 +4,6 @@ import { periodDates, type PeriodRow, periodRows, type RowId } from "../lib/rows
 import { periodStats } from "../lib/stats";
 import type { DaysMap, Settings } from "../lib/types";
 
-const HUE: Record<RowId, string> = { weight: "weight", steps: "steps", sleep: "moon", walk: "move", strength: "strength", pulse: "heart", pain: "pain", logged: "table" };
-
 /** A period in rows: the measure, its line over the last eight weeks or months, the number and the change. */
 export function SparkRows({ days, settings, kind, offset }: { days: DaysMap; settings: Settings; kind: "week" | "month"; offset: number }) {
   const { t, lang } = useI18n();
@@ -42,7 +40,7 @@ export function SparkRows({ days, settings, kind, offset }: { days: DaysMap; set
       {rows.map((r) => {
         const sub = note(r);
         return (
-          <div className={"srow" + (r.target && r.value != null && r.value >= r.target[0] ? " met" : "")} key={r.id} data-c={HUE[r.id]}>
+          <div className={"srow" + (r.target && r.value != null && r.value >= r.target[0] ? " met" : "")} key={r.id}>
             <span>{t(`rows.${r.id}` as MessageKey)}</span>
             <Spark v={r.past} />
             <b>{r.value == null ? "—" : show(r.id, r.value)}</b>

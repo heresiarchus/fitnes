@@ -36,13 +36,13 @@ describe("account sync plan", () => {
     expect(computer.push).toEqual([]);
   });
   it("carries settings, items, tombstones and connections", () => {
-    const settings = { ...DEFAULT_SETTINGS, palette: "gold" as const, updatedAt: "t2" };
+    const settings = { ...DEFAULT_SETTINGS, palette: "night" as const, updatedAt: "t2" };
     const p = planSync(
       { days: [day("2026-11-01", "t3", { deleted: true })], items: [{ id: "task-1", kind: "task", title: "ЕКГ", updatedAt: "t1" }], settings: { ...DEFAULT_SETTINGS, updatedAt: "t1" }, secrets: {} },
       [row("settings", "main", settings), row("secret", "sheets", { url: "https://script.google.com/macros/s/x/exec", updatedAt: "t1" })],
       {},
     );
-    expect(p.settings?.palette).toBe("gold");
+    expect(p.settings?.palette).toBe("night");
     expect(p.secrets.sheets.url).toContain("script.google.com");
     expect(p.push.map((r) => `${r.kind}:${r.id}`)).toEqual(["day:2026-11-01", "item:task-1"]);
   });

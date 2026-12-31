@@ -1,3 +1,5 @@
+import type { DayPhase } from "./date";
+
 export type WeightCond = "morning" | "other";
 export type WalkIntensity = "light" | "moderate";
 export type PainArea = "foot" | "back" | "shoulder";
@@ -6,8 +8,9 @@ export type BpSlot = "m1" | "m2" | "e1" | "e2";
 export type Phase = "1" | "2" | "3";
 export type Lang = "uk" | "en";
 export type Theme = "auto" | "light" | "dark";
-export type Palette = "mint" | "steel" | "sand" | "graphite" | "gold" | "lavender" | "forest" | "ocean" | "rose" | "coral" | "olive" | "indigo";
-export const PALETTES: Palette[] = ["mint", "gold", "steel", "sand", "lavender", "forest", "ocean", "rose", "coral", "olive", "indigo", "graphite"];
+/** The app's colours: as the time of day goes, or always one part of it. */
+export type Palette = "auto" | DayPhase;
+export const PALETTES: Palette[] = ["auto", "morning", "day", "evening", "night"];
 
 export interface StrengthItem {
   /** Preset exercise id; absent for custom exercises. */

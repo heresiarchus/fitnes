@@ -13,7 +13,7 @@ export function DayAhead({ days, settings, date }: { days: DaysMap; settings: Se
   const list = dayAsks(settings, date, days[date], false).asked.map((id) => (id.startsWith("habit:") ? `«${settings.habits.find((h) => habitField(h) === id)?.title}»` : dueName({ kind: "field", id: id as BuiltInField }, t)));
   const evening = eveningOf(settings, date, days[date]);
   return (
-    <section className="block day-ahead" data-c="goal">
+    <section className="block day-ahead">
       <Head icon="bell" title={t("day.ahead")} />
       <p>{list.length ? t("day.aheadAsk", { list: andList(list, lang) }) : t("day.aheadNone")}{evening && ` ${t("day.aheadAt", { t: clock(evening.from) })}`}</p>
       <ModePicker settings={settings} date={date} day={days[date]} />

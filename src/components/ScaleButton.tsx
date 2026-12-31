@@ -1,3 +1,4 @@
+import { SheetBars } from "../look";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n";
 import { fmtKg } from "../lib/format";
@@ -47,6 +48,7 @@ function WeighSheet({ onWeight, onClose }: { onWeight: (kg: number) => void; onC
 
   return (
     <div className="due-screen" role="dialog" aria-modal="true" aria-labelledby="weigh-title">
+      <SheetBars />
       <div className="due-sheet weigh">
         <div className="due-top">
           <span className="card-ic"><Art name="weight" /></span>

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { PALETTES } from "./types";
+import { type Palette, PALETTES } from "./types";
 
 const read = (f: string) => readFileSync(new URL("../../" + f, import.meta.url), "utf8");
 const css = read("src/styles.css");
@@ -13,11 +13,11 @@ const rule = (selector: string, has: string) => {
 const value = (body: string, name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(body)?.[1].trim() ?? "";
 
 describe("colours the Android app repeats", () => {
-  it("start screen: the background of every style", () => {
+  it("start screen: the background at every time of day", () => {
     const xml = read("android/app/src/main/res/values/colors.xml"), themes = read("android/app/src/main/res/values/splash.xml"), night = read("android/app/src/main/res/values-night/colors.xml");
-    for (const p of PALETTES) {
-      const light = value(rule(p === "mint" ? ":root" : `:root[data-palette="${p}"]`, "--bg:"), "--bg");
-      const dark = value(rule(p === "mint" ? ':root[data-theme="dark"]' : `:root[data-theme="dark"][data-palette="${p}"]`, "--bg:"), "--bg");
+    for (const p of PALETTES.filter((x: Palette) => x !== "auto")) {
+      const light = value(rule(`:root[data-scene="${p}"]`, "--bg:"), "--bg");
+      const dark = value(rule(`:root[data-theme="dark"][data-scene="${p}"]`, "--bg:"), "--bg");
       expect(xml).toContain(`<color name="bg_${p}_light">${light.toUpperCase()}</color>`);
       expect(xml).toContain(`<color name="bg_${p}_dark">${dark.toUpperCase()}</color>`);
       expect(night).toContain(`name="bg_${p}"`);

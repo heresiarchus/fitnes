@@ -15,9 +15,12 @@
         var l = JSON.parse(localStorage.getItem("fitnes.look") || "{}"), e = document.documentElement;
         var r = l.t === "dark" || l.t === "light" ? l.t : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         e.dataset.theme = r;
-        e.dataset.palette = l.p || "mint";
+        var h = new Date().getHours();
+        // As dayPhase in src/lib/date.ts.
+        e.dataset.scene = /^(morning|day|evening|night)$/.test(l.p) ? l.p : h < 5 || h > 21 ? "night" : h < 11 ? "morning" : h < 17 ? "day" : "evening";
         if (l.b && l.r === r) {
           e.style.background = l.b;
+          e.style.setProperty("--start", l.b);
           document.querySelector('meta[name="theme-color"]').content = l.b;
         }
       } catch (x) { /* defaults */ }

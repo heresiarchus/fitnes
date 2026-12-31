@@ -13,7 +13,7 @@ const goal = (s: Settings, metric: string, target: number) => s.goals.map((g) =>
 describe("settings changed on two devices", () => {
   it("both changes stay, and every device comes to the same settings", () => {
     const phone = write(write(base, 9, { goals: goal(base, "steps", 9000) }), 10, { reminders: { ...base.reminders, evening: { ...base.reminders.evening, time: "22:00" } } });
-    const computer = write(base, 11, { palette: "gold", goals: goal(base, "sleepH", 8), habits: base.habits.map((h) => (h.id === "bed_2330" ? { ...h, enabled: true } : h)) });
+    const computer = write(base, 11, { palette: "night", goals: goal(base, "sleepH", 8), habits: base.habits.map((h) => (h.id === "bed_2330" ? { ...h, enabled: true } : h)) });
     const both = mergeSettings(phone, computer);
     expect(plain(both)).toEqual({ ...plain(computer), goals: goal({ ...base, goals: goal(base, "steps", 9000) }, "sleepH", 8), reminders: phone.reminders });
     expect(mergeSettings(computer, phone)).toEqual(both);
@@ -29,20 +29,20 @@ describe("settings changed on two devices", () => {
     expect(mergeSettings(computer, phone).habits.map((h) => h.id)).toEqual(ids);
   });
   it("something chosen on a new device before signing in doesn't take the account's settings back to the defaults", () => {
-    const account = write(base, 8, { palette: "gold", heightCm: 180 }), fresh = write(DEFAULT_SETTINGS, 20, { theme: "dark" });
+    const account = write(base, 8, { palette: "night", heightCm: 180 }), fresh = write(DEFAULT_SETTINGS, 20, { theme: "dark" });
     expect(plain(mergeSettings(fresh, account))).toEqual({ ...plain(account), theme: "dark" });
   });
   it("a copy from before the times were noted, or written by an older version, counts as a whole", () => {
-    const old: Settings = { ...DEFAULT_SETTINGS, palette: "gold", updatedAt: at(12) };
-    expect(mergeSettings(old, write(base, 10, { theme: "dark" })).palette).toBe("gold");
-    expect(mergeSettings(old, write({ ...old }, 13, { theme: "dark" }))).toMatchObject({ palette: "gold", theme: "dark" });
+    const old: Settings = { ...DEFAULT_SETTINGS, palette: "night", updatedAt: at(12) };
+    expect(mergeSettings(old, write(base, 10, { theme: "dark" })).palette).toBe("night");
+    expect(mergeSettings(old, write({ ...old }, 13, { theme: "dark" }))).toMatchObject({ palette: "night", theme: "dark" });
     expect(mergeSettings({ ...base, theme: "light", updatedAt: at(14) }, write(base, 13, { theme: "dark" })).theme).toBe("light");
   });
   it("a sync round takes theirs and sends ours, also when theirs came a moment ago", () => {
-    const phone = write(base, 9, { theme: "dark" }), computer = write(base, 11, { palette: "gold" });
+    const phone = write(base, 9, { theme: "dark" }), computer = write(base, 11, { palette: "night" });
     const row: Row = { kind: "settings", id: "main", data: computer as unknown as Row["data"], updated_at: computer.updatedAt };
     const p = planSync({ days: [], items: [], settings: phone, secrets: {} }, [row], { "settings:main": base.updatedAt });
-    expect(p.settings).toMatchObject({ theme: "dark", palette: "gold" });
+    expect(p.settings).toMatchObject({ theme: "dark", palette: "night" });
     expect(p.push.map((r) => r.data)).toEqual([p.settings]);
     // The computer then takes it as it is, and has nothing to add.
     const q = planSync({ days: [], items: [], settings: computer, secrets: {} }, p.push, { "settings:main": computer.updatedAt });
