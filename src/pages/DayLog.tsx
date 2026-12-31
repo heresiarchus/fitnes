@@ -19,7 +19,7 @@ import { useHour, useOpenedDay, useToday } from "../clock";
 import { deleteDay, deleteItem, saveItem, updateDay, useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { andList } from "../i18n/plural";
-import { addDays, ddmm, iso, parseIso } from "../lib/date";
+import { addDays, daysBetween, ddmm, iso, parseIso } from "../lib/date";
 import { applyForm, carriedOver, type DayFormState, emptySickBp, emptyTemp, fromFormState, markFromRow, rowFromMark, storedForm, takeStored, type SetRow, sickBpOf, stampRow, tempOf, toFormState } from "../lib/dayForm";
 import { byTime } from "../lib/illness";
 import { sameDay } from "../lib/merge";
@@ -317,7 +317,9 @@ function DayForm({ date, today, entry, days, settings: usual, rolled, goTo, onDa
   const shift = (n: number) => onDate(iso(addDays(parseIso(date), n)));
   const dateLabel = (() => {
     const d = parseIso(date);
-    const text = d.toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", { weekday: "short", day: "numeric", month: "long", ...(date.slice(0, 4) !== today.slice(0, 4) ? { year: "numeric" } : {}) });
+    // The year only where the day alone could be taken for another one; there the weekday gives it room.
+    const far = date.slice(0, 4) !== today.slice(0, 4) && daysBetween(date, today) > 180;
+    const text = d.toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", far ? { day: "numeric", month: "short", year: "numeric" } : { weekday: "short", day: "numeric", month: lang === "uk" ? "long" : "short" });
     const rel = date === today ? t("form.todayLabel") : date === iso(addDays(parseIso(today), -1)) ? t("form.yesterday") : null;
     return { rel, text };
   })();
@@ -325,7 +327,8 @@ function DayForm({ date, today, entry, days, settings: usual, rolled, goTo, onDa
   const todayDiary = (diary ?? []).filter((x) => x.date === date);
   const ownIn = (b: Block | undefined) => (b?.fields ?? []).map((id) => own.get(id)).filter((h) => h != null);
   const habitList = ownIn(blocks.find((b) => b.id === "habits")), habitsDone = habitList.filter((h) => habitAnswered(draft, h)).length;
-  const answers = { done: asked.length - missing.length, total: asked.length };
+  const answers = { done: asked.length - missing.length, total: asked.length }, closed = asked.length > 0 && !missing.length;
+  const saved = saveErr || (savedAt && t("day.saved", { t: savedAt }));
   const strengthDone = EXERCISES.filter((id) => f.ex[id].reps).length + f.custom.filter((c) => c.reps).length;
   const bpCount = BP_SLOTS.filter((sl) => f.bp[sl].sys && f.bp[sl].dia).length;
   const okChip = (text: string) => ({ text, tone: "ok" as const });
@@ -530,7 +533,7 @@ function DayForm({ date, today, entry, days, settings: usual, rolled, goTo, onDa
     <>
       {date === today && <YesterdayCard days={days} settings={usual} />}
       <section className="block day-top">
-        <AnswersTrail date={date} {...answers} />
+        <AnswersTrail date={date} {...answers} ill={f.ill} type={f.dayType || undefined} pair={f.partnerHere === "yes"} />
         {rolled && (
           <div className="rolled" role="status">
             <span>{t("day.rolled")}</span>
@@ -550,10 +553,13 @@ function DayForm({ date, today, entry, days, settings: usual, rolled, goTo, onDa
           </div>
           <button type="button" aria-label={t("form.nextDay")} onClick={() => shift(1)} disabled={date >= today}>›</button>
         </div>
-        <p className={"day-left" + (left.length ? "" : " done")}>
-          {left.length ? t("day.left", { list: andList(left, lang) }) : !missing.length ? t("day.allDone") : t("day.morningDone")}
-          {(saveErr || savedAt) && <small className={saveErr ? "err" : ""}>{saveErr || t("day.saved", { t: savedAt! })}</small>}
-        </p>
+        {/* A closed day has its stamp above; here only whether the last change was saved. */}
+        {closed ? saved && <p className={"day-left" + (saveErr ? " err" : " done")}>{saved}</p> : (
+          <p className={"day-left" + (left.length ? "" : " done")}>
+            {left.length ? t("day.left", { list: andList(left, lang) }) : missing.length ? t("day.morningDone") : t("day.allDone")}
+            {saved && <small className={saveErr ? "err" : ""}>{saved}</small>}
+          </p>
+        )}
         <SamsungLine entry={entry} settings={settings} onNoWeight={() => set("weightChoice", "no")} />
       </section>
       <AccountWarning />

@@ -15,7 +15,7 @@ import { AnswersTrail } from "./AnswersTrail";
 import { DiaryAdd, DiaryList } from "./Diary";
 import { Card, Icon } from "./Card";
 import { HabitMarker } from "./HabitMarker";
-import { type HabitRow, markFromRow, rowFromMark, stampRow } from "../lib/dayForm";
+import { carriedOver, type HabitRow, markFromRow, rowFromMark, stampRow } from "../lib/dayForm";
 import { habitAnswered } from "../lib/habits";
 import { answered, dayAnswers } from "../lib/layout";
 import { ChipScale } from "./ChipScale";
@@ -172,7 +172,7 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
   return (
     <div className="due-screen" role="dialog" aria-modal="true" aria-labelledby="due-title">
       <div className="due-sheet" onPointerDown={() => finished && setTouched(true)} onKeyDown={() => finished && setTouched(true)}>
-        <AnswersTrail date={today} {...answers} />
+        <AnswersTrail date={today} {...answers} ill={day.ill ?? carriedOver(days, today).ill} type={day.dayType} pair={day.partnerHere} />
         <div className="due-top">
           <span className="card-ic"><Icon name="bell" /></span>
           <div><h2 id="due-title">{t("due.title")}</h2>{today !== iso(now) && <p>{t("due.forDay", { d: ddmm(today) })}</p>}</div>

@@ -12,6 +12,9 @@ export interface Trail {
   walked: (p: number) => string;
   ground: string;
   hills: [string, string];
+  /** Height of the ground and of the nearer hill at `x`, for what grows there. */
+  groundY: (x: number) => number;
+  hillY: (x: number) => number;
 }
 
 const STEPS = 40;
@@ -27,7 +30,9 @@ export function trail(w: number, h: number, top = 0.42): Trail {
     return `${d}L${w} ${round(f(w))}L${w} ${h}Z`;
   };
   const hill = (base: number, amp: number, len: number, ph: number) =>
-    edge((x) => h * base - amp * Math.sin(x / len + ph) - amp * 0.4 * Math.sin((x / len) * 2.3 + ph * 2));
+    (x: number) => h * base - amp * Math.sin(x / len + ph) - amp * 0.4 * Math.sin((x / len) * 2.3 + ph * 2);
+  // Hills keep their proportions on a wide screen: the waves get longer, not more numerous.
+  const far = hill(top + 0.2, h * 0.09, Math.max(w, 320) * 0.13, 1), near = hill(top + 0.3, h * 0.07, Math.max(w, 320) * 0.17, 3.4);
   return {
     at,
     flag: at(1),
@@ -36,7 +41,8 @@ export function trail(w: number, h: number, top = 0.42): Trail {
       return Array.from({ length: n + 1 }, (_, i) => { const q = at((end * i) / n); return `${i ? "L" : "M"}${q.x} ${q.y}`; }).join("");
     },
     ground: edge(y),
-    // Hills keep their proportions on a wide screen: the waves get longer, not more numerous.
-    hills: [hill(top + 0.2, h * 0.09, Math.max(w, 320) * 0.13, 1), hill(top + 0.3, h * 0.07, Math.max(w, 320) * 0.17, 3.4)],
+    hills: [edge(far), edge(near)],
+    groundY: (x) => round(y(x)),
+    hillY: (x) => round(near(x)),
   };
 }

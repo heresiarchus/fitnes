@@ -38,7 +38,7 @@ export function Overview({ days, settings }: { days: DaysMap; settings: Settings
 
   return (
     <>
-      <Hero day={days[today]} settings={settings} />
+      <Hero days={days} settings={settings} />
       <AccountWarning />
       <YesterdayCard days={days} settings={settings} />
       <WidgetHint settings={settings} />
