@@ -10,6 +10,7 @@ import { isOwn, RecordLayout } from "../components/RecordLayout";
 import { ViewLayout } from "../components/ViewLayout";
 import { useOf } from "../lib/layout";
 import { Stepper } from "../components/Stepper";
+import { UsageBlock } from "../components/Usage";
 import { WidgetSettings } from "../components/WidgetSettings";
 import { OldCopyCard } from "../components/OldCopyCard";
 import { Link, useParams } from "react-router-dom";
@@ -520,6 +521,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
         </div>
         {status.text && <p className={"status " + (status.kind ?? "")} role="status">{status.text}</p>}
       </section>
+      <UsageBlock settings={settings} />
       <section className="block danger-zone">
         <h2>{t("danger.title")}</h2>
         <p className="status" style={{ margin: 0 }}>{t("danger.sub")}</p>

@@ -5,9 +5,9 @@ export const BACKUP_FORMAT = "fitnes-backup";
 /** 2: also the diary, workouts and monthly history, and every setting. Version 1 files still open. */
 export const BACKUP_VERSION = 2;
 
-/** Everything the app holds, except the connection keys: a file that gets shared must not carry them. */
+/** Everything the app holds, except the connection keys: a file that gets shared must not carry them. How the app is used isn't a record. */
 export function makeBackup(days: DayEntry[], settings: Settings, items: Item[], now = new Date()) {
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: now.toISOString(), settings: { ...settings, stamps: undefined }, days: days.map(({ stamps: _, ...d }) => d), items: items.filter((i) => !i.deleted) };
+  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: now.toISOString(), settings: { ...settings, stamps: undefined }, days: days.map(({ stamps: _, ...d }) => d), items: items.filter((i) => !i.deleted && i.kind !== "usage") };
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
