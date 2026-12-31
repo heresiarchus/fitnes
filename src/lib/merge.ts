@@ -161,7 +161,7 @@ export const stamped = (prev: DayEntry | undefined, next: DayEntry, now = next.u
 export const mergeDays = (a: DayEntry, b: DayEntry): DayEntry => mergeBy(DAY, a, b);
 
 /** Settings that are lists or groups of things changed one at a time, and what each is known by. */
-const LISTS = { habits: "id", goals: "metric", blocks: "id" } as const, GROUPS = new Set(["reminders", "sources", "layout"]);
+const LISTS = { habits: "id", goals: "metric", blocks: "id" } as const, GROUPS = new Set(["reminders", "sources", "layout", "view"]);
 const SETTINGS: Parts<Settings> = {
   split: (s) => {
     const out: Flat = new Map();

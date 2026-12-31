@@ -9,14 +9,14 @@ import { mean, present, sum } from "../lib/analytics";
 import { answerText, kindOf, meets, ownNumber, ownSeries } from "../lib/own";
 import type { DaysMap, Habit, Settings } from "../lib/types";
 import { mainGoal, type Tile, type TileId, weekTiles } from "../lib/week";
+import { habitOfTile, viewOf } from "../lib/view";
 import { morph } from "../morph";
 import { Burst, useCheer } from "./Cheer";
 import { METRIC_PAGE } from "./Hero";
 import { useWidth } from "./useWidth";
-import { WeekWeather } from "./WeekWeather";
 
 const PAGE: Record<TileId, string> = { ...METRIC_PAGE, weight: "/more/weight?m=weight" };
-const NAME: Record<TileId, MessageKey> = {
+export const TILE_NAME: Record<TileId, MessageKey> = {
   steps: "goal.steps", sleepH: "goal.sleepH", weight: "cal.day.weight", activeMin: "goal.activeMin", activeKcal: "goal.activeKcal", distanceKm: "goal.distanceKm",
 };
 
@@ -50,21 +50,25 @@ export function WeekTiles({ days, settings }: { days: DaysMap; settings: Setting
     return t("tile.avg", { v: show(x.id, x.before) });
   };
 
+  // Built-in tiles without data have no place; with all of them put away there is no heading either.
+  const seen = viewOf(settings, "tile").map((id) => ({ id, own: habitOfTile(settings, id), x: tiles.find((y) => `tile.${y.id}` === id) })).filter((v) => v.own || v.x);
+  if (!seen.length) return null;
   return (
     <section className="tiles" aria-label={t("tile.title")}>
       <div className="head-row"><h2>{t("tile.title")}</h2><Link className="link" to="/settings/goals">{t("tile.goals")}</Link></div>
       <div className="tile-grid">
-        {tiles.map((x) => (
-          <TileLink key={x.id} id={x.id} hue={x.id} to={PAGE[x.id]} done={x.done} cheers={x.done && x.id !== main} today={today}>
-            <span>{t(NAME[x.id])}</span>
-            {value(x)}
-            {x.id === "weight" ? <Dots week={x.week} /> : <Bars week={x.week} top={x.goal ?? 0} />}
-            <small>{note(x)}</small>
-          </TileLink>
-        ))}
-        {settings.habits.filter((h) => h.tile && h.enabled).map((h) => <OwnTile key={h.id} h={h} days={days} today={today} />)}
+        {seen.map(({ id, own, x }) => {
+          if (own) return <OwnTile key={id} h={own} days={days} today={today} />;
+          return x && (
+            <TileLink key={x.id} id={x.id} hue={x.id} to={PAGE[x.id]} done={x.done} cheers={x.done && x.id !== main} today={today}>
+              <span>{t(TILE_NAME[x.id])}</span>
+              {value(x)}
+              {x.id === "weight" ? <Dots week={x.week} /> : <Bars week={x.week} top={x.goal ?? 0} />}
+              <small>{note(x)}</small>
+            </TileLink>
+          );
+        })}
       </div>
-      <WeekWeather days={days} />
     </section>
   );
 }

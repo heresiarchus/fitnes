@@ -27,7 +27,7 @@ export const NEVER_ASKED = new Set<FieldId>(["steps", "workouts", "sleep", "rest
 export const habitField = (h: Pick<Habit, "id">): FieldId => `habit:${h.id}`;
 
 /** The list with what the person has put in order first; the rest stays where it was, after the one before it. */
-function inOrder<T>(list: T[], key: (x: T) => string, order: string[] | undefined): T[] {
+export function inOrder<T>(list: T[], key: (x: T) => string, order: string[] | undefined): T[] {
   if (!order?.length) return list;
   let last = -1;
   return list.map((x) => { const i = order.indexOf(key(x)); if (i >= 0) last = i; return { x, at: i >= 0 ? i : last + 0.5 }; }).sort((a, b) => a.at - b.at).map(({ x }) => x);

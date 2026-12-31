@@ -1,5 +1,6 @@
 import { addDays, iso, parseIso } from "./date";
 import { activeMinutes, goalValue } from "./goals";
+import { askedFor, inView } from "./view";
 import type { DayEntry, DaysMap, GoalMetric, Settings } from "./types";
 
 export type TileId = "steps" | "sleepH" | "weight" | "activeMin" | "activeKcal" | "distanceKm";
@@ -30,18 +31,18 @@ const ORDER: TileId[] = ["steps", "sleepH", "weight", "activeMin", "activeKcal",
 const ALWAYS: TileId[] = ["steps", "weight"];
 
 /**
- * The home tiles. A measure with a goal is always there; one without a goal needs some data in
- * the week, and calories and distance appear only as goals (they mirror the steps).
+ * The home tiles that come with the app. A measure with a goal, or turned on by hand, is always
+ * there; another one needs some data in the week. The order is the page's matter.
  */
 export function weekTiles(days: DaysMap, s: Settings, today: string): Tile[] {
   const dates = Array.from({ length: 7 }, (_, i) => iso(addDays(parseIso(today), i - 6)));
   const out: Tile[] = [];
   for (const id of ORDER) {
-    if (id === "weight" && s.hideWeight) continue;
+    if (!inView(s, `tile.${id}`)) continue;
     const g = s.goals.find((x) => x.metric === (id as GoalMetric) && x.on && x.target > 0);
     const week = dates.map((d) => VALUE[id](days[d]));
     const any = week.some((v) => v != null);
-    if (!g && !ALWAYS.includes(id) && (!any || id === "activeKcal" || id === "distanceKm")) continue;
+    if (!g && !any && !ALWAYS.includes(id) && !askedFor(s, `tile.${id}`)) continue;
     const today_ = week[6], prev = week.slice(0, 6).filter((v): v is number => v != null);
     const at = week.reduce<number>((a, v, i) => (v != null ? i : a), -1);
     // The same rounding as everywhere goals are counted, so "done" never disagrees with the reports.
