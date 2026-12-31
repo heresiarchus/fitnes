@@ -112,7 +112,9 @@ class FitnesWidget extends St.Widget {
     _paint(area) {
         const cr = area.get_context(), [w, h] = area.get_surface_size(), scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         cr.scale(scale, scale);
-        draw(cr, cairo, w / scale, h / scale, SCENE, this._sky, this._share, this._man, 20);
+        // The number and the words under it, as they lie over the sky.
+        const lines = this._box.get_children().slice(0, 2).map(l => { const [tw, th] = l.clutter_text.get_layout().get_pixel_size(); return [(this._box.x + l.x + tw) / scale, (this._box.y + l.y + th) / scale]; });
+        draw(cr, cairo, w / scale, h / scale, SCENE, this._sky, this._share, this._man, 20, lines);
         cr.$dispose();
     }
 

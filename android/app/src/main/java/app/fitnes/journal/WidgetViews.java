@@ -15,8 +15,10 @@ import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.List;
 
 /**
  * The widget drawn for one size: whatever it is stretched to gets the layout that fits.
@@ -65,7 +67,12 @@ final class WidgetViews {
         boolean words = sceneH >= 72;
         v.setViewVisibility(R.id.w_sub, words ? View.VISIBLE : View.GONE);
         if (words) text(v, R.id.w_sub, sub, sky.text, fit(sub, small, false, two ? 999 : room));
-        float end = LEFT + (!words ? width(main, big, true) : two ? lastLine(sub, small, room) : Math.min(room, width(sub, small, false)));
+        // Where each line over the sky ends, from the left and from the top.
+        List<float[]> lines = new ArrayList<>();
+        lines.add(new float[]{LEFT + width(main, big, true), used});
+        float whole = Math.min(room, width(sub, small, false));
+        if (two && width(sub, small, false) > room) { lines.add(new float[]{LEFT + room, used + line}); lines.add(new float[]{LEFT + lastLine(sub, small, room), used + 2 * line}); }
+        else if (words) lines.add(new float[]{LEFT + whole, used + line});
 
         Intent open = new Intent(ctx, MainActivity.class).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         v.setOnClickPendingIntent(R.id.w_root, PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
@@ -77,7 +84,7 @@ final class WidgetViews {
             v.setViewVisibility(R.id.w_time, place ? View.VISIBLE : View.GONE);
             if (place) {
                 text(v, R.id.w_time, time, sky.text, fit(time, 12 * zoom, false, room));
-                end = LEFT + Math.min(room, width(time, 12 * zoom, false));
+                lines.add(new float[]{LEFT + Math.min(room, width(time, 12 * zoom, false)), used + line + 12 * zoom * LINE + 2});
                 // A finger needs more than a line of small text: the empty sky below it counts too.
                 v.setViewPadding(R.id.w_time, 0, 0, 0, s.touch ? Math.round(TOUCH * density) : 0);
                 if (s.touch) v.setOnClickPendingIntent(R.id.w_time, FitnesWidget.refreshIntent(ctx));
@@ -112,7 +119,7 @@ final class WidgetViews {
             v.setImageViewBitmap(R.id.w_week, Scene.week(w - 28, Math.max(24, chartH), density, sky, s.week, s.hasGoal ? s.main.target : 0));
             for (int i = 0; i < DAYS.length; i++) text(v, DAYS[i], s.weekDays[i], i == 6 ? sky.navInk : sky.navDim, 12);
         }
-        v.setImageViewBitmap(R.id.w_scene, Scene.draw(w, h, sceneH, density, sky, s.progress(), s.man(hour), end, radius(ctx)));
+        v.setImageViewBitmap(R.id.w_scene, Scene.draw(w, h, sceneH, density, sky, s.progress(), s.man(hour), lines.toArray(new float[0][]), radius(ctx)));
         v.setContentDescription(R.id.w_root, say);
         return v;
     }

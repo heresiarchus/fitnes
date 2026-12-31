@@ -21,6 +21,7 @@ final class Scene {
     private static final float[] STAR_X = {0.72f, 0.78f, 0.95f, 0.9f, 0.67f, 0.74f, 0.93f, 0.97f}, STAR_Y = {0.05f, 0.14f, 0.27f, 0.06f, 0.27f, 0.42f, 0.44f, 0.13f};
 
     private final float w, h, words;
+    private final float[][] lines;
     private final Sky sky;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -44,8 +45,8 @@ final class Scene {
     /** The top of the person's head in the left half of the path, dp: words end above it. */
     static float headTop(float h) { return h * 0.85f - TALL * figure(h); }
 
-    private Scene(float w, float h, Sky sky, float words) {
-        this.w = w; this.h = h; this.sky = sky; this.words = words;
+    private Scene(float w, float h, Sky sky, float[][] lines) {
+        this.w = w; this.h = h; this.sky = sky; this.lines = lines; this.words = lines[lines.length - 1][0];
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeCap(Paint.Cap.ROUND);
         line.setStrokeJoin(Paint.Join.ROUND);
@@ -57,10 +58,10 @@ final class Scene {
      * @param sceneH   height of the sky with the hills; below it is the nearest hill with the goals
      * @param progress 0–1, or a negative number when there is no goal: then only the view
      * @param man      who walks there
-     * @param words    where the lowest line over the sky ends, dp from the left
+     * @param lines    the lines of text over the sky from the top down: where each ends, dp from the left and from the top
      * @param radius   of the corners, dp
      */
-    static Bitmap draw(float w, float h, float sceneH, float density, Sky sky, float progress, WidgetState.Man man, float words, float radius) {
+    static Bitmap draw(float w, float h, float sceneH, float density, Sky sky, float progress, WidgetState.Man man, float[][] lines, float radius) {
         float scale = Math.min(density, (float) Math.sqrt(MAX_PIXELS / (w * h)));
         Bitmap b = Bitmap.createBitmap(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)), Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
@@ -68,7 +69,7 @@ final class Scene {
         // Rounded by painting: older launchers don't clip a widget.
         Path round = new Path();
         round.addRoundRect(new RectF(0, 0, w, h), radius, radius, Path.Direction.CW);
-        new Scene(w, sceneH, sky, words).paint(c, progress, man, round, h);
+        new Scene(w, sceneH, sky, lines).paint(c, progress, man, round, h);
         return b;
     }
 
@@ -85,7 +86,7 @@ final class Scene {
         float sx = sunX(w, h), sr = sunR(w, h), sy = small ? 12 + sr : h * (night || sky.phase == Sky.Phase.DAY ? 0.32f : 0.45f);
         if (night) {
             fill.setColor(0xffffffff);
-            for (int i = 0; i < STARS; i++) c.drawCircle(STAR_X[i] * w, STAR_Y[i] * h, 1.1f, fill);
+            for (int i = 0; i < STARS; i++) if (free(STAR_X[i] * w, STAR_Y[i] * h)) c.drawCircle(STAR_X[i] * w, STAR_Y[i] * h, 1.1f, fill);
         }
         fill.setColor(sky.sun);
         fill.setAlpha(56);
@@ -145,11 +146,17 @@ final class Scene {
         for (Art.Place a : sky.art.air(sky.season, low, night)) {
             // On a narrow widget the number is where the cranes would fly.
             if (small && a.name.equals("crane")) continue;
-            put(c, a, a.x * w, a.y * h, k);
+            if (free(a.x * w, a.y * h)) put(c, a, a.x * w, a.y * h, k);
         }
         c.restore();
 
         if (full > h) { fill.setColor(sky.nav); c.drawPath(cut(round, ridge(full)), fill); }
+    }
+
+    /** No word is here or right beside: a star or a snowflake there looks like a full stop. */
+    private boolean free(float x, float y) {
+        for (float[] l : lines) if (y < l[1] + 2) return x > l[0] + 14;
+        return true;
     }
 
     /** The same places as in the app (Picture in Landscape.tsx). `flag` is -1 when there is none. */

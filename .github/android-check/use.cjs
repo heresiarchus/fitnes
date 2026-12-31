@@ -108,12 +108,12 @@ const top = () => (/topResumedActivity=.*? u0 (\S+)/.exec(sh('dumpsys activity a
   });
   await part('another look', async () => {
   sh(`am start -n ${P}/.MainActivity`); await wait(1500); pg = await page(); await pg.evaluate(() => { location.hash = '#/settings/look'; }); await wait(1000);
-  await pg.evaluate(() => { [...document.querySelectorAll('.pal')][4].click(); [...document.querySelectorAll('.seg [role=radio]')][1].click(); }); await wait(5000); shot('17-look'); await pg.evaluate(() => { location.hash = '#/'; }); await wait(500);
+  await pg.evaluate(() => { document.querySelectorAll('.scene-opt')[3].click(); [...document.querySelectorAll('.seg [role=radio]')][1].click(); }); await wait(5000); shot('17-look'); await pg.evaluate(() => { location.hash = '#/'; }); await wait(500);
   await film('18-start-dark', `am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${P}/.MainActivity`); shot('19-home-dark');
   });
   await part('no page', async () => {
   execSync('adb reverse --remove-all'); sh(`pm clear ${P}`); sh(`pm grant ${P} android.permission.POST_NOTIFICATIONS`); await film('20-no-net', `am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${P}/.MainActivity`); shot('21-no-net');
   sh('input keyevent HOME'); await wait(800); sh('input swipe 540 1900 540 600 300'); await wait(2000); shot('22-drawer');
   });
-  console.log(bad ? bad + ' FAILED' : 'all good'); process.exit(0);
-})().catch((e) => { console.log('SCRIPT ERROR', e.stack); try { shot('99-error'); } catch {} process.exit(0); });
+  console.log(bad ? bad + ' FAILED' : 'all good'); process.exit(bad ? 1 : 0);
+})().catch((e) => { console.log('SCRIPT ERROR', e.stack); try { shot('99-error'); } catch {} process.exit(1); });

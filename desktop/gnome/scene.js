@@ -46,8 +46,10 @@ function paint(cr, sky, shapes) {
     }
 }
 
-/** progress: 0–1, or null without a goal (then only the view). `sceneH`: the sky and hills; below is the nearest hill with the goals. `man`: {pose, pair}. */
-export function draw(cr, cairo, w, h, sceneH, sky, progress, man, radius) {
+/** progress: 0–1, or null without a goal (then only the view). `sceneH`: the sky and hills; below is the nearest hill with the goals. `man`: {pose, pair}.
+ *  `lines`: where each line of text over the sky ends, [from the left, from the top]: a star or a snowflake right beside a word looks like a full stop. */
+export function draw(cr, cairo, w, h, sceneH, sky, progress, man, radius, lines = []) {
+    const free = (x, y) => { const l = lines.find(q => y < q[1] + 2); return !l || x > l[0] + 14; };
     const all = drawings(), H = sceneH, fig = Math.max(0.6, Math.min(1.1, H / 156)), night = sky.phase === 'night', lit = night || sky.phase === 'evening', low = H < 150, k = low ? 1 : Math.max(0.6, Math.min(1, H / 260));
     const X = p => w * 0.07 + w * 0.79 * p;
     const Y = x => H * (0.945 - 0.25 * x / w) - H * 0.035 * Math.sin(x / w * 9);
@@ -70,7 +72,7 @@ export function draw(cr, cairo, w, h, sceneH, sky, progress, man, radius) {
     const sr = Math.min(24, H * 0.1), sx = w * 0.85, sy = H * 0.24;
     if (night) {
         color(cr, sky, '#ffffff');
-        for (const [x, y] of STARS) { cr.arc(x * w, y * H, 1.1, 0, 7); cr.fill(); }
+        for (const [x, y] of STARS.filter(q => free(q[0] * w, q[1] * H))) { cr.arc(x * w, y * H, 1.1, 0, 7); cr.fill(); }
     }
     color(cr, sky, 'sun', 0.22); cr.arc(sx, sy, sr * 1.9, 0, 7); cr.fill();
     color(cr, sky, 'sun');
@@ -131,7 +133,7 @@ export function draw(cr, cairo, w, h, sceneH, sky, progress, man, radius) {
     if (beside) paint(cr, sky, beside);
     paint(cr, sky, him);
     cr.restore();
-    for (const q of all[night ? 'airNight' : 'air'][sky.season][size]) put(q, q[1] * w, q[2] * H);
+    for (const q of all[night ? 'airNight' : 'air'][sky.season][size]) if (free(q[1] * w, q[2] * H)) put(q, q[1] * w, q[2] * H);
 
     if (h > H) {
         // The nearest hill: a gentle rise under the picture.
