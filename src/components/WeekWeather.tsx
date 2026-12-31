@@ -22,20 +22,20 @@ function Weather({ v }: { v: number | null }) {
   );
 }
 
-/** How the last seven days felt; a tap opens that day, and a question mark is a day without a rating. */
-export function WeekWeather({ days }: { days: DaysMap }) {
+/** How a day and the six before it felt; a tap opens that day, and a question mark is a day without a rating. */
+export function WeekWeather({ days, date, back }: { days: DaysMap; date: string; back: string }) {
   const { t, lang } = useI18n();
   const today = useToday();
   const loc = lang === "uk" ? "uk-UA" : "en-GB";
-  const dates = Array.from({ length: 7 }, (_, i) => iso(addDays(parseIso(today), i - 6)));
+  const dates = Array.from({ length: 7 }, (_, i) => iso(addDays(parseIso(date), i - 6)));
   return (
     <div className="wx" data-c="feel">
-      <div className="wx-h"><span>{t("form.feeling")}</span><Link className="link" to="/more/health?m=feel" state={{ back: "/" }}>{t("wx.more")}</Link></div>
+      <div className="wx-h"><span>{t("form.feeling")}</span><Link className="link" to="/more/health?m=feel" state={{ back }}>{t("wx.more")}</Link></div>
       <div className="wx-row">
         {dates.map((d) => {
           const v = days[d]?.feel ?? null, day = parseIso(d);
           return (
-            <Link key={d} className={d === today ? "on" : undefined} to={d === today ? "/log" : `/log?date=${d}`}
+            <Link key={d} className={d === date ? "on" : undefined} to={d === today ? "/log" : `/log?date=${d}`}
               aria-label={`${dayTitle(day, lang)}: ${v == null ? t("wx.none") : t("wx.of", { v })}`}>
               <small>{day.toLocaleDateString(loc, { weekday: "short" })}</small>
               <Weather v={v} />

@@ -50,7 +50,7 @@ function Own({ h, days, settings }: { h: Habit; days: DaysMap; settings: Setting
   const say = (x: number, unit = true) => ownNumber(h, x, t, lang, unit);
 
   const onPeriod = (s: PeriodState) => { setSt(s); setPicked(null); };
-  const fromHome = state?.back === "/";
+  const fromHome = !!state?.back;
   const back = (e: MouseEvent) => {
     if (!fromHome || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
@@ -108,7 +108,7 @@ function Own({ h, days, settings }: { h: Habit; days: DaysMap; settings: Setting
   return (
     <>
       <header className="page-head">
-        <Link className="back" to={fromHome ? "/" : "/more"} onClick={back}>{t(fromHome ? "an.back" : "an.backMore")}</Link>
+        <Link className="back" to={state?.back ?? "/more"} onClick={back}>{t(fromHome ? "an.back" : "an.backMore")}</Link>
         <div className="head-line mhead" data-c={icon}><span className="card-ic"><Art name={artOf(h)} /></span><h1>{h.title}</h1></div>
       </header>
       <PeriodBar st={st} p={p} onChange={onPeriod} />

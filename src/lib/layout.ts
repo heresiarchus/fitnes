@@ -90,8 +90,18 @@ export function collected(s: Settings, k: SourceKey): boolean {
 export function required(s: Settings, id: FieldId, date: string, day?: Pick<DayEntry, "dayType">): boolean {
   if (useOf(s, id) !== "req") return false;
   const r = s.layout?.[id];
+  if (r?.since && date < r.since) return false;
   if (r?.types?.length) return !!day?.dayType && r.types.includes(day.dayType);
   return !r?.days?.length || r.days.includes(parseIso(date).getDay());
+}
+
+/** One field's rule changed. What is asked for otherwise than before is asked so from `today` on: a day already closed stays closed. */
+export function withRule(s: Settings, id: FieldId, f: (r: FieldRule | undefined) => FieldRule, today: string): Partial<Settings> {
+  const was = s.layout?.[id], demand = (r: FieldRule | undefined) => JSON.stringify([r?.use, r?.days, r?.types]);
+  const { since: _, ...next } = Object.fromEntries(Object.entries(f(was)).filter(([, v]) => v !== undefined)) as FieldRule;
+  const as = (r: FieldRule) => ({ layout: { ...s.layout, [id]: r } });
+  const since = demand(next) === demand(was) ? was?.since : useOf({ ...s, ...as(next) }, id) === "req" ? today : undefined;
+  return as(since ? { ...next, since } : next);
 }
 
 /** Whether the day has its answer to a field that can be asked for. */

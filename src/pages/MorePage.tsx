@@ -125,7 +125,7 @@ export function AreaPage({ days, settings }: { days: DaysMap; settings: Settings
   const pid = asked ?? metrics[0];
   const p = period(st.span, st.offset, { first, ...st.custom });
   const change = (s: PeriodState) => { setSt(s); if (s.span !== "month") setView("chart"); };
-  const fromHome = state?.back === "/";
+  const fromHome = !!state?.back;
   // Home is the page before this one: going back finds it where it was left, and the card
   // shrinks into the tile it grew from.
   const home = (e: React.MouseEvent) => {
@@ -136,7 +136,7 @@ export function AreaPage({ days, settings }: { days: DaysMap; settings: Settings
   return (
     <>
       <header className="page-head">
-        <Link className="back" to={fromHome ? "/" : "/more"} onClick={home}>{t(fromHome ? "an.back" : "an.backMore")}</Link>
+        <Link className="back" to={state?.back ?? "/more"} onClick={home}>{t(fromHome ? "an.back" : "an.backMore")}</Link>
         <div className="head-line mhead" data-c={AREA_ICON[area][1]}><span className="card-ic"><Art name={AREA_ICON[area][0]} /></span><h1>{t(`an.area.${area}` as MessageKey)}</h1></div>
         {metrics.length > 1 && (
           <div className="seg full" role="radiogroup" aria-label={t("an.metric")}>

@@ -7,6 +7,7 @@ import { AnswersTrail } from "../components/AnswersTrail";
 import { AccountWarning } from "../components/AccountWarning";
 import { ask } from "../components/Ask";
 import { Card } from "../components/Card";
+import { DatePick } from "../components/DatePick";
 import { DayDial, type TimeOf } from "../components/DayDial";
 import { DiaryAdd, DiaryList } from "../components/Diary";
 import { SamsungLine } from "../components/SamsungLine";
@@ -532,12 +533,7 @@ function DayForm({ date, today, entry, days, settings: usual, rolled, goTo, onDa
         <div className="pnav">
           <button type="button" aria-label={t("form.prevDay")} onClick={() => shift(-1)}>‹</button>
           <div className="pnav-mid">
-            {/* Readable date on top; the invisible date input underneath opens the calendar on tap. */}
-            <label className="date-pick">
-              <span>{dateLabel.rel && <small>{dateLabel.rel}</small>}{dateLabel.text}</span>
-              <input type="date" aria-label={t("form.date")} value={date} max={today} onChange={(e) => e.target.value && onDate(e.target.value)}
-                onClick={(e) => { try { (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.(); } catch { /* not allowed here */ } }} />
-            </label>
+            <DatePick date={date} max={today} onDate={onDate}><span>{dateLabel.rel && <small>{dateLabel.rel}</small>}{dateLabel.text}</span></DatePick>
             {date !== today && <button type="button" className="link" onClick={() => onDate(today)}>{t("form.today")}</button>}
           </div>
           <button type="button" aria-label={t("form.nextDay")} onClick={() => shift(1)} disabled={date >= today}>›</button>

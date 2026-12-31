@@ -1,6 +1,5 @@
 import { type MouseEvent, type ReactNode, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useToday } from "../clock";
 import { type MessageKey, useI18n } from "../i18n";
 import { addDays, ddmm, iso, parseIso } from "../lib/date";
 import { fmt, fmtInt, fmtKg, hmin } from "../lib/format";
@@ -20,11 +19,10 @@ export const TILE_NAME: Record<TileId, MessageKey> = {
   steps: "goal.steps", sleepH: "goal.sleepH", weight: "cal.day.weight", activeMin: "goal.activeMin", activeKcal: "goal.activeKcal", distanceKm: "goal.distanceKm",
 };
 
-/** Today beside the six days before it, one tile per measure. A tap opens that measure in Analytics. */
-export function WeekTiles({ days, settings }: { days: DaysMap; settings: Settings }) {
+/** A day beside the six before it, one tile per measure. A tap opens that measure in Analytics. */
+export function WeekTiles({ days, settings, date, past, back }: { days: DaysMap; settings: Settings; date: string; /** Not today: the day is over, and nothing is celebrated. */ past: boolean; /** The page to come back to. */ back: string }) {
   const { t, lang } = useI18n();
-  const today = useToday();
-  const tiles = weekTiles(days, settings, today);
+  const tiles = weekTiles(days, settings, date);
   const main = mainGoal(settings)?.metric;
 
   const show = (id: TileId, v: number) => (id === "sleepH" ? hmin(v * 60) : id === "weight" ? fmtKg(v, lang) : id === "distanceKm" ? fmt(v, lang) : fmtInt(v, lang));
@@ -37,11 +35,11 @@ export function WeekTiles({ days, settings }: { days: DaysMap; settings: Setting
   const note = (x: Tile) => {
     if (x.goal != null) {
       const g = x.id === "sleepH" ? `${fmt(x.goal, lang, x.goal % 1 ? 1 : 0)} ${t("an.u.h")}` : fmt(x.goal, lang, x.goal % 1 ? 1 : 0).replace(/\B(?=(\d{3})+$)/g, " ");
-      return x.done ? t("tile.met", { g }) : t("tile.of", { left: show(x.id, x.goal - (x.today ?? 0)) });
+      return x.done ? t("tile.met", { g }) : t(past ? "tile.short" : "tile.of", { left: show(x.id, x.goal - (x.today ?? 0)) });
     }
     if (x.id === "weight") {
       if (!x.last) return t("tile.noWeek");
-      if (x.last.date !== today) return t("tile.weighed", { d: ddmm(x.last.date) });
+      if (x.last.date !== date) return t("tile.weighed", { d: ddmm(x.last.date) });
       const first = x.week.find((v) => v != null)!;
       const d = Math.round((x.last.v - first) * 10) / 10;
       return x.before == null ? "" : d === 0 ? t("tile.same") : t("tile.week", { d: `${d > 0 ? "+" : "−"}${fmt(Math.abs(d), lang)}` });
@@ -55,14 +53,14 @@ export function WeekTiles({ days, settings }: { days: DaysMap; settings: Setting
   if (!seen.length) return null;
   const rows = tileRows(seen.map((v) => v.id), settings.bigTiles ?? [seen[0].id]);
   return (
-    <section className="tiles" aria-label={t("tile.title")}>
-      <div className="head-row"><h2>{t("tile.title")}</h2><Link className="link" to="/settings/goals">{t("tile.goals")}</Link></div>
+    <section className="tiles" aria-label={t(past ? "tile.titlePast" : "tile.title")}>
+      <div className="head-row"><h2>{t(past ? "tile.titlePast" : "tile.title")}</h2><Link className="link" to="/settings/goals">{t("tile.goals")}</Link></div>
       <div className="tile-grid">
         {rows.map(({ id, size }) => {
           const { own, x } = seen.find((v) => v.id === id)!;
-          if (own) return <OwnTile key={id} h={own} days={days} today={today} size={size} />;
+          if (own) return <OwnTile key={id} h={own} days={days} date={date} past={past} back={back} size={size} />;
           return x && (
-            <TileLink key={x.id} size={size} id={x.id} hue={x.id} to={PAGE[x.id]} done={x.done} cheers={x.done && x.id !== main} today={today}>
+            <TileLink key={x.id} size={size} id={x.id} hue={x.id} to={PAGE[x.id]} done={x.done} cheers={x.done && !past && x.id !== main} date={date} back={back}>
               <span>{t(TILE_NAME[x.id])}</span>
               {value(x)}
               {x.id === "weight" ? <Dots week={x.week} h={PLOT[size]} /> : <Bars week={x.week} top={x.goal ?? 0} h={PLOT[size]} />}
@@ -76,17 +74,17 @@ export function WeekTiles({ days, settings }: { days: DaysMap; settings: Setting
 }
 
 /** A question of the person's own: today's answer, and the week by days. */
-function OwnTile({ h, days, today, size }: { h: Habit; days: DaysMap; today: string; size: Size }) {
+function OwnTile({ h, days, date, past, back, size }: { h: Habit; days: DaysMap; date: string; past: boolean; back: string; size: Size }) {
   const { t, lang } = useI18n();
-  const dates = Array.from({ length: 7 }, (_, i) => iso(addDays(parseIso(today), i - 6)));
-  const week = ownSeries(h, days, dates), mark = markOf(days[today], h.id), kind = kindOf(h), goal = kind === "number" ? h.measure?.target : undefined, atMost = !!h.measure?.atMost;
+  const dates = Array.from({ length: 7 }, (_, i) => iso(addDays(parseIso(date), i - 6)));
+  const week = ownSeries(h, days, dates), mark = markOf(days[date], h.id), kind = kindOf(h), goal = kind === "number" ? h.measure?.target : undefined, atMost = !!h.measure?.atMost;
   const now = week[6], before = present(week.slice(0, 6)), done = !!goal && !atMost && now != null && meets(h, now);
   const g = goal ? fmt(goal, lang, goal % 1 ? 1 : 0) : "";
-  const note = goal ? (now == null ? t(atMost ? "own.limit" : "habit.target", { n: g, unit: "" }) : atMost ? t(meets(h, now) ? "own.within" : "own.over", { g }) : done ? t("tile.met", { g }) : t("tile.of", { left: fmt(goal - now, lang, (goal - now) % 1 ? 1 : 0) }))
+  const note = goal ? (now == null ? t(atMost ? "own.limit" : "habit.target", { n: g, unit: "" }) : atMost ? t(meets(h, now) ? "own.within" : "own.over", { g }) : done ? t("tile.met", { g }) : t(past ? "tile.short" : "tile.of", { left: fmt(goal - now, lang, (goal - now) % 1 ? 1 : 0) }))
     : kind === "number" || kind === "time" || kind === "span" ? (before.length ? t("tile.avg", { v: ownNumber(h, mean(before)!, t, lang, kind === "time") }) : "")
     : t("own.weekDays", { n: sum(present(week)) });
   return (
-    <TileLink size={size} id={h.id} hue={isHabit(h) ? "habits" : "own"} to={`/more/own/${encodeURIComponent(h.id)}`} done={done} cheers={done} today={today}>
+    <TileLink size={size} id={h.id} hue={isHabit(h) ? "habits" : "own"} to={`/more/own/${encodeURIComponent(h.id)}`} done={done} cheers={done && !past} date={date} back={back}>
       <span className="clip">{h.title}</span>
       <b className={"clip" + (kind === "words" || kind === "pick" ? " words" : "")}>{mark ? answerText(h, mark, t, lang) : "—"}</b>
       {kind === "time" ? <Dots week={week} h={PLOT[size]} /> : <Bars week={week} top={goal ?? 0} h={PLOT[size]} />}
@@ -96,11 +94,11 @@ function OwnTile({ h, days, today, size }: { h: Habit; days: DaysMap; today: str
 }
 
 /** One tile. It grows into its page on a tap, and its goal, once reached, is celebrated on it. */
-function TileLink({ size, id, hue, to, done, cheers, today, children }: { size: Size; id: string; hue: string; to: string; done: boolean; /** The main goal has its celebration on the logo above. */ cheers: boolean; today: string; children: ReactNode }) {
+function TileLink({ size, id, hue, to, done, cheers, date, back, children }: { size: Size; id: string; hue: string; to: string; done: boolean; /** The main goal has its celebration on the logo above. */ cheers: boolean; date: string; back: string; children: ReactNode }) {
   const navigate = useNavigate();
   const box = useRef<HTMLAnchorElement>(null);
-  const cheer = useCheer(box, id, cheers, today);
-  const state = { back: "/", tile: id };
+  const cheer = useCheer(box, id, cheers, date);
+  const state = { back, tile: id };
   const open = (e: MouseEvent) => {
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();

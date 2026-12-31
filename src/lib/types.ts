@@ -174,6 +174,8 @@ export interface FieldRule {
   /** Asked for only on these weekdays (0 = Sunday), or only on days of these kinds; neither = every day. */
   days?: number[];
   types?: DayType[];
+  /** Asked for from this date on: a new demand leaves the days before it as they were. */
+  since?: string;
   /** Stretches of dates kept out of the Google table: from the first date up to, not including, the second; no second = still on. */
   kept?: [from: string, to?: string][];
 }

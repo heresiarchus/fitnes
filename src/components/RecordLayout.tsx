@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { liveDays, newId, updateSettings } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { iso } from "../lib/date";
-import { type Block, blocksOf, changedLayout, habitField, moved, toGoogle, useOf, usualLayout, withGoogle, withoutBlock, withoutOwn } from "../lib/layout";
+import { type Block, blocksOf, changedLayout, habitField, moved, toGoogle, useOf, usualLayout, withGoogle, withoutBlock, withoutOwn, withRule } from "../lib/layout";
 import { DAY_TYPES, type FieldId, type FieldRule, type Habit, type Settings } from "../lib/types";
 import { blockArt } from "./Art";
 import { ArtPick } from "./ArtPick";
@@ -46,14 +46,14 @@ function UsualLayout({ settings }: { settings: Settings }) {
   const [fresh, setFresh] = useState<FieldId | null>(null);
 
   /** Changes one field's rule, starting from what is stored now. */
-  const change = (id: FieldId, f: (r: FieldRule | undefined) => FieldRule) => void updateSettings((s) => ({ layout: { ...s.layout, [id]: Object.fromEntries(Object.entries(f(s.layout?.[id])).filter(([, v]) => v !== undefined)) as FieldRule } }));
+  const change = (id: FieldId, f: (r: FieldRule | undefined) => FieldRule) => void updateSettings((s) => withRule(s, id, f, today));
   function use(id: FieldId, to: "req" | "opt" | "off") {
     if (!id.startsWith("habit:")) return change(id, (r) => ({ ...r, use: to }));
     // A habit is put away with its own switch, the one on the habits' page.
-    void updateSettings((s) => ({
-      habits: s.habits.map((h) => (habitField(h) === id ? { ...h, enabled: to !== "off", ...(to !== "off" && !h.enabled ? { activeFrom: h.activeFrom ?? today } : {}) } : h)),
-      ...(to === "off" ? {} : { layout: { ...s.layout, [id]: { ...s.layout?.[id], use: to } } }),
-    }));
+    void updateSettings((s) => {
+      const habits = s.habits.map((h) => (habitField(h) === id ? { ...h, enabled: to !== "off", ...(to !== "off" && !h.enabled ? { activeFrom: h.activeFrom ?? today } : {}) } : h));
+      return { habits, ...(to === "off" ? {} : withRule({ ...s, habits }, id, (r) => ({ ...r, use: to }), today)) };
+    });
   }
   const move = (id: string, by: -1 | 1) => void updateSettings((s) => moved(s, id, by) ?? {});
   async function reset() {
