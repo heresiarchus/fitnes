@@ -15,7 +15,6 @@ export interface ChartProps {
   events?: number[];
   /** Captions by hand over the picture, the most telling first; as many are drawn as fit. */
   notes?: { /** The buckets it can point at, the best first. */ at: number[]; text: string }[];
-  hue: [string, string];
   label: (b: Bucket) => string;
   tick: (b: Bucket) => string;
   picked: number | null;
@@ -40,7 +39,7 @@ export const stars = (n: number) => (n <= 0 ? "" : n <= 2 ? "★" : n <= 4 ? "�
 const POP = 82;
 
 /** Bars or a line over day / week / month buckets. Tap a bar or point to pick it. */
-export function MetricChart({ buckets, kind, second, smooth, goal, events, notes = [], hue, label, tick, picked, onPick, zeroBase, minSpan, breakAfter, axisText, pop }: ChartProps) {
+export function MetricChart({ buckets, kind, second, smooth, goal, events, notes = [], label, tick, picked, onPick, zeroBase, minSpan, breakAfter, axisText, pop }: ChartProps) {
   const id = useId();
   const n = buckets.length;
   const real = (vs: (number | null | undefined)[]) => vs.filter((v): v is number => v != null);
@@ -74,8 +73,8 @@ export function MetricChart({ buckets, kind, second, smooth, goal, events, notes
           return (
             <>
               <defs>
-                <linearGradient id={id + "g"} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={hue[0]} /><stop offset="1" stopColor={hue[1]} /></linearGradient>
-                <linearGradient id={id + "a"} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={hue[1]} stopOpacity="0.22" /><stop offset="1" stopColor={hue[1]} stopOpacity="0" /></linearGradient>
+                <linearGradient id={id + "g"} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--c1)" /><stop offset="1" stopColor="var(--c2)" /></linearGradient>
+                <linearGradient id={id + "a"} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--c2)" stopOpacity="0.22" /><stop offset="1" stopColor="var(--c2)" stopOpacity="0" /></linearGradient>
               </defs>
               {goal != null && <line className="goal" x1={f.l} x2={f.w - f.r} y1={Y(goal)} y2={Y(goal)} />}
               {kind === "bar" && buckets.map((b, i) => b.v == null
@@ -88,13 +87,13 @@ export function MetricChart({ buckets, kind, second, smooth, goal, events, notes
                 return (
                   <>
                     {first >= 0 && !smooth && !second && breakAfter == null && <path d={`${line} L${X(last)} ${Y(lo)} L${X(first)} ${Y(lo)} Z`} style={{ fill: `url(#${id}a)` }} className="marea" />}
-                    {second && <path className="mline second" d={path(second.map((b) => b.v), f)} style={{ stroke: hue[0] }} />}
-                    <path className={"mline" + (smooth ? " thin" : "")} d={line} style={{ stroke: hue[1] }} />
-                    {buckets.map((b, i) => (b.v == null ? null : <circle key={b.key} className={"mdot" + (picked === i ? " on" : "")} cx={X(i)} cy={Y(b.v)} r={picked === i ? 5 : dot} style={{ stroke: hue[1] }} />))}
+                    {second && <path className="mline second" d={path(second.map((b) => b.v), f)} />}
+                    <path className={"mline" + (smooth ? " thin" : "")} d={line} />
+                    {buckets.map((b, i) => (b.v == null ? null : <circle key={b.key} className={"mdot" + (picked === i ? " on" : "")} cx={X(i)} cy={Y(b.v)} r={picked === i ? 5 : dot} />))}
                   </>
                 );
               })()}
-              {smooth && <path className="msmooth" d={path(smooth, f)} style={{ stroke: hue[1] }} />}
+              {smooth && <path className="msmooth" d={path(smooth, f)} />}
               {events?.map((c, i) => (c > 0 ? <text key={"s" + i} className="mstar" x={X(i)} y={up + 14} textAnchor="middle">{slot < 12 ? "★" : stars(c)}</text> : null))}
               {ps.map(({ note, k, x, side, row }) => {
                 const i = notes[note].at[k], s = side === "right" ? 1 : -1, v = buckets[i].v, y = up - ROW * (row + 1);

@@ -1,6 +1,5 @@
 import { type MouseEvent, type ReactNode, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
-import { HUES } from "../components/Brand";
 import { Art, artOf } from "../components/Art";
 import { MetricChart } from "../components/MetricChart";
 import { dayMarks, useChartNotes } from "../components/useChartNotes";
@@ -42,7 +41,7 @@ function Own({ h, days, settings }: { h: Habit; days: DaysMap; settings: Setting
   const loc = lang === "uk" ? "uk-UA" : "en-GB", today = iso(new Date());
   const first = useMemo(() => Object.keys(days).sort()[0], [days]);
   const p = period(st.span, st.offset, { first, ...st.custom });
-  const kind = kindOf(h), m = h.measure, icon = isHabit(h) ? "habits" as const : "own" as const, hue = HUES[icon];
+  const kind = kindOf(h), m = h.measure;
 
   const v = ownSeries(h, days, p.dates), xs = present(v);
   const answered = p.dates.filter((d) => { const x = markOf(days[d], h.id); return x && x.status !== "rest"; });
@@ -109,10 +108,10 @@ function Own({ h, days, settings }: { h: Habit; days: DaysMap; settings: Setting
     <>
       <header className="page-head">
         <Link className="back" to={state?.back ?? "/more"} onClick={back}>{t(fromHome ? "an.back" : "an.backMore")}</Link>
-        <div className="head-line mhead" data-c={icon}><span className="card-ic"><Art name={artOf(h)} /></span><h1>{h.title}</h1></div>
+        <div className="head-line mhead"><span className="card-ic"><Art name={artOf(h)} /></span><h1>{h.title}</h1></div>
       </header>
       <PeriodBar st={st} p={p} onChange={onPeriod} />
-      <section className="block mmain" data-c={icon}>
+      <section className="block mmain">
         {!answered.length ? <p className="empty">{t("an.noData")}</p> : drawn && head != null ? (
           <>
             <div className="mbig">
@@ -120,7 +119,7 @@ function Own({ h, days, settings }: { h: Habit; days: DaysMap; settings: Setting
               <span>{t(kind === "share" ? "own.h.share" : "own.h.mean")}</span>
               {versus && <em className="same">{versus} {t("an.vsPrev")}</em>}
             </div>
-            <MetricChart buckets={buckets} kind={kind === "time" ? "line" : "bar"} goal={kind === "number" ? m?.target ?? null : null} notes={notes} hue={hue} label={(b) => `${name(b)}: ${told(b)}`} tick={tick}
+            <MetricChart buckets={buckets} kind={kind === "time" ? "line" : "bar"} goal={kind === "number" ? m?.target ?? null : null} notes={notes} label={(b) => `${name(b)}: ${told(b)}`} tick={tick}
               picked={picked} onPick={setPicked} zeroBase={kind !== "time"} minSpan={kind === "time" ? 2 : undefined}
               axisText={kind === "time" ? (x) => ownNumber(h, x * 60, t, lang) : kind === "span" ? (x) => ownNumber(h, x, t, lang, false) : kind === "share" ? (x) => `${x}%` : undefined}
               pop={(b) => (
@@ -146,11 +145,11 @@ function Own({ h, days, settings }: { h: Habit; days: DaysMap; settings: Setting
       </section>
 
       <section className="mtiles">{tiles.map((x) => <Tile key={x.label} {...x} />)}</section>
-      {drawn && kind !== "time" && <WeekdayBars dates={p.dates} v={v} say={(x) => say(x, false)} up={kind === "share" ? (isPlain(h) ? null : true) : m?.target ? !m.atMost : null} zero hue={hue} />}
+      {drawn && kind !== "time" && <WeekdayBars dates={p.dates} v={v} say={(x) => say(x, false)} up={kind === "share" ? (isPlain(h) ? null : true) : m?.target ? !m.atMost : null} zero />}
       <Links h={h} v={v} dates={p.dates} days={days} settings={settings} />
 
       {list.length > 0 && (
-        <Sec title={t("own.list")} c={icon}>
+        <Sec title={t("own.list")}>
           {(all ? list : list.slice(0, LISTED)).map((d) => (
             <Link key={d} className="mrow own-row" to={`/log?date=${d}`}><span>{parseIso(d).toLocaleDateString(loc, { weekday: "short", day: "numeric", month: "short" })}</span><b>{answerText(h, markOf(days[d], h.id)!, t, lang)}</b></Link>
           ))}
@@ -201,7 +200,7 @@ function Links({ h, v, dates, days, settings }: { h: Habit; v: Vals; dates: stri
   if (kind !== "pick") for (const o of settings.habits) if (o.id !== h.id && !o.gone && !["pick", "words"].includes(kindOf(o))) { const other = ownSeries(o, days, dates); if (present(other).length) along(`${h.title} ↔ ${o.title}`, `«${o.title}»`, other); }
 
   return (
-    <Sec title={t("more.links")} c="table" help={`${t("more.linksHelp")} ${t("own.linksHelp")}`}>
+    <Sec title={t("more.links")} help={`${t("more.linksHelp")} ${t("own.linksHelp")}`}>
       {rows.sort((x, y) => y.weight - x.weight).map((x) => x.row)}
       <Quiet b={b} />
     </Sec>

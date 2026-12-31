@@ -1,17 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- "As on the phone": the dark background while the phone is dark. -->
 <resources>
-    <color name="bg_mint">@color/bg_mint_dark</color>
-    <color name="bg_steel">@color/bg_steel_dark</color>
-    <color name="bg_sand">@color/bg_sand_dark</color>
-    <color name="bg_graphite">@color/bg_graphite_dark</color>
-    <color name="bg_gold">@color/bg_gold_dark</color>
-    <color name="bg_lavender">@color/bg_lavender_dark</color>
-    <color name="bg_forest">@color/bg_forest_dark</color>
-    <color name="bg_ocean">@color/bg_ocean_dark</color>
-    <color name="bg_rose">@color/bg_rose_dark</color>
-    <color name="bg_coral">@color/bg_coral_dark</color>
-    <color name="bg_olive">@color/bg_olive_dark</color>
-    <color name="bg_indigo">@color/bg_indigo_dark</color>
+    <color name="bg_morning">@color/bg_morning_dark</color>
+    <color name="bg_day">@color/bg_day_dark</color>
+    <color name="bg_evening">@color/bg_evening_dark</color>
+    <color name="bg_night">@color/bg_night_dark</color>
     <bool name="light_bars">false</bool>
 </resources>

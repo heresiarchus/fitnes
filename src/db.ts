@@ -5,7 +5,7 @@ import { DEFAULT_GOALS } from "./lib/goals";
 import { DEFAULT_HABITS, migrateHabits } from "./lib/habits";
 import { shareAllDiary } from "./lib/diaryShare";
 import { flat, mergeSettings, sameDay, stamped, stampedSettings } from "./lib/merge";
-import type { DayEntry, DaysMap, Item, Settings, SheetsConfig, SyncConfig } from "./lib/types";
+import { type DayEntry, type DaysMap, type Item, PALETTES, type Settings, type SheetsConfig, type SyncConfig } from "./lib/types";
 import { connectionRecords, type Secret, stampLegacy } from "./cloud/plan";
 
 interface SettingsRow extends Settings { key: "main" }
@@ -34,7 +34,7 @@ export const DEFAULT_SETTINGS: Settings = {
   stepGoal: null,
   lang: "uk",
   theme: "auto",
-  palette: "mint",
+  palette: "auto",
   healthLinked: false,
   remindersV: 3,
   sources: { steps: true, exercise: true, weight: false, bp: false, sleep: true },
@@ -58,6 +58,8 @@ export function normalizeSettings(raw: Partial<Settings> | undefined): Settings 
   if (r.reminders && (r.remindersV ?? 0) < 3) r.reminders = { ...r.reminders, evening: { ...r.reminders.evening, time: "23:20", until: "01:00", every: 5 } };
   return {
     ...DEFAULT_SETTINGS, ...r,
+    // Before the landscape went through the whole app there were twelve styles with other names.
+    palette: PALETTES.includes(r.palette!) ? r.palette! : DEFAULT_SETTINGS.palette,
     sources: { ...DEFAULT_SETTINGS.sources, ...(r.sources ?? {}) },
     bpMark: { ...DEFAULT_SETTINGS.bpMark, ...(r.bpMark ?? {}) },
     reminders: {
@@ -150,7 +152,7 @@ export async function updateDay(date: string, change: (d: DayEntry) => DayEntry 
     const cur = await db.days.get(date), now = new Date().toISOString();
     const next = change(cur && !cur.deleted ? cur : { date, updatedAt: "" });
     if ((!next || !flat(next).size) && (!cur || cur.deleted)) return undefined;
-    const put: DayEntry = next ? stamped(cur, { ...next, date, updatedAt: now }) : { date, deleted: true, updatedAt: now };
+    const put = stamped(cur, next ? { ...next, date, updatedAt: now } : { date, deleted: true, updatedAt: now });
     if (cur && sameDay(cur, put)) return cur.deleted ? undefined : cur;
     await db.days.put(put);
     wrote = true;
@@ -173,7 +175,7 @@ export async function changeDays(make: (days: DaysMap) => DayEntry[]): Promise<D
 }
 
 export async function deleteDay(date: string) {
-  await db.days.put({ date, deleted: true, updatedAt: new Date().toISOString() });
+  await db.transaction("rw", db.days, async () => { await db.days.put(stamped(await db.days.get(date), { date, deleted: true, updatedAt: new Date().toISOString() })); });
   changed();
 }
 

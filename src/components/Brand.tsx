@@ -29,16 +29,3 @@ export function Logo({ size = 40, progress = RING }: { size?: number; progress?:
     </svg>
   );
 }
-
-/** Colours of each kind of data, as in Samsung Health: one hue per thing, the same everywhere. */
-export const HUES: Record<string, [string, string]> = {
-  weight: ["#a78bfa", "#7c3aed"],
-  steps: ["#4ade80", "#16a34a"],
-  move: ["#38bdf8", "#0284c7"],
-  activeMin: ["#38bdf8", "#0284c7"],
-  activeKcal: ["#fb923c", "#ea580c"],
-  distanceKm: ["#2dd4bf", "#0d9488"],
-  sleepH: ["#a5b4fc", "#4f46e5"],
-  own: ["#f0abfc", "#c026d3"],
-  habits: ["#fcd34d", "#d97706"],
-};

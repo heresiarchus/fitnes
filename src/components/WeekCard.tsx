@@ -11,7 +11,7 @@ export function WeekCard({ days, settings }: { days: DaysMap; settings: Settings
   const [offset, setOffset] = useState(0);
   const dates = weekDates(offset);
   return (
-    <section className="block" data-c="table" aria-label={t("week.title")}>
+    <section className="block" aria-label={t("week.title")}>
       <PeriodNav
         label={`${t("week.title")} ${ddmm(dates[0])}–${ddmm(dates[6])}`}
         offset={offset} onChange={setOffset}

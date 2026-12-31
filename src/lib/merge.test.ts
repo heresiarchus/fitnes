@@ -56,6 +56,20 @@ describe("two copies of one day", () => {
   });
 });
 
+describe("a clock that stands still or was set back", () => {
+  it("still gives every new version a newer stamp, so that it is sent and wins", () => {
+    const first = write(undefined, 23, { steps: 3400 });
+    for (const h of [23, 21]) {
+      const second = write(first, h, { feel: 4 });
+      expect(second.updatedAt > first.updatedAt).toBe(true);
+      expect(second.stamps?.f.feel).toBe(second.updatedAt);
+      expect(plain(mergeDays(first, second))).toMatchObject({ steps: 3400, feel: 4 });
+      const gone = stamped(second, { date: D, deleted: true, updatedAt: at(h) });
+      expect(mergeDays(second, gone)).toBe(gone);
+    }
+  });
+});
+
 describe("changes to a day", () => {
   it("touch only their own answers", () => {
     const from: DayEntry = { date: D, updatedAt: "", feel: 3 }, to: DayEntry = { date: D, updatedAt: "", feel: 4, pain: { foot: 2 } };

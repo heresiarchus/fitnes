@@ -10,7 +10,6 @@ import { BP_CLASSES, type Half, halves, YEAR_METRICS, YEAR_STEPS, yearLevel, typ
 import { PeriodNav } from "./PeriodNav";
 import { useWidth } from "./useWidth";
 
-const HUE: Record<YearMetric, string> = { steps: "steps", sleep: "moon", feel: "feel", bp: "heart" };
 /** Room for the months' names above the cells. */
 const TOP = 18;
 
@@ -44,7 +43,7 @@ export function YearGrid({ days }: { days: DaysMap }) {
     : [`< ${num(steps[0])}`, ...steps.map((v, i) => (i === steps.length - 1 ? `${num(v)}+` : `${num(v)}–${num(steps[i + 1])}`))];
 
   return (
-    <section className={"block year y-" + m} data-c={HUE[m]}>
+    <section className={"block year y-" + m}>
       <PeriodNav label={String(year)} offset={year - thisYear} onChange={(o) => go(thisYear + o)} prevLabel={t("common.prev")} nextLabel={t("common.next")} nowLabel={t("common.current")} />
       <div className="seg full" role="radiogroup" aria-label={t("an.metric")}>
         {YEAR_METRICS.map((k) => <button key={k} type="button" role="radio" aria-checked={m === k} className={m === k ? "on" : ""} onClick={() => setM(k)}>{t(`year.m.${k}` as MessageKey)}</button>)}

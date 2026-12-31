@@ -60,7 +60,7 @@ export function DayFacts({ date, day, settings, plain }: { date: string; day: Da
   if (told.length) rows.push([t("diary.title"), <ul className="plain">{told.map((x) => <li key={x.id}>{x.event}{x.rating != null ? ` · ${x.rating}/10` : ""}</li>)}</ul>]);
   if (plain && !rows.length) return null;
   return (
-    <section className="block" data-c="diary">
+    <section className="block">
       {plain ? <Head icon="diary" title={t("day.facts")} /> : <Head title={<span className="num-h">{ddmm(date)}.{date.slice(0, 4)}</span>} />}
       {rows.length ? (
         <dl className="detail">{rows.map(([k, v], i) => <div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>

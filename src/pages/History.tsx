@@ -26,12 +26,12 @@ export function History({ days }: { days: DaysMap }) {
             const when = new Date(d + "T12:00:00");
             const month = d.slice(0, 7);
             const chips: ReactNode[] = [];
-            if (x.weight != null) chips.push(<span key="w" className="hchip" data-c="weight"><b>{fmtKg(x.weight, lang)}</b> {t("common.kg")}{(x.weightCond ?? "morning") === "morning" ? "" : " · " + t("history.notMorning")}</span>);
-            if (x.steps != null) chips.push(<span key="s" className="hchip" data-c="steps"><b>{fmtInt(x.steps, lang)}</b> {t("common.steps")}</span>);
-            if (x.walkMin) chips.push(<span key="wk" className="hchip" data-c="move">{t("history.walk", { n: x.walkMin })}</span>);
-            if (x.cardioMin) chips.push(<span key="c" className="hchip" data-c="move">{t("history.cardio", { n: x.cardioMin, what: x.cardioWhat || t("history.cardioDefault") })}</span>);
-            if (x.strength?.length) chips.push(<span key="st" className="hchip" data-c="strength">{t("history.strength", { n: x.strength.length })}</span>);
-            if (x.bp) chips.push(<span key="bp" className="hchip" data-c="heart">{t("history.bp")}</span>);
+            if (x.weight != null) chips.push(<span key="w" className="hchip"><b>{fmtKg(x.weight, lang)}</b> {t("common.kg")}{(x.weightCond ?? "morning") === "morning" ? "" : " · " + t("history.notMorning")}</span>);
+            if (x.steps != null) chips.push(<span key="s" className="hchip"><b>{fmtInt(x.steps, lang)}</b> {t("common.steps")}</span>);
+            if (x.walkMin) chips.push(<span key="wk" className="hchip">{t("history.walk", { n: x.walkMin })}</span>);
+            if (x.cardioMin) chips.push(<span key="c" className="hchip">{t("history.cardio", { n: x.cardioMin, what: x.cardioWhat || t("history.cardioDefault") })}</span>);
+            if (x.strength?.length) chips.push(<span key="st" className="hchip">{t("history.strength", { n: x.strength.length })}</span>);
+            if (x.bp) chips.push(<span key="bp" className="hchip">{t("history.bp")}</span>);
             if (x.flags?.length) chips.push(<span key="f" className="hchip bad">{x.flags.map((f) => t(`flag.${f}` as MessageKey)).join(", ")}</span>);
             return (
               <Fragment key={d}>

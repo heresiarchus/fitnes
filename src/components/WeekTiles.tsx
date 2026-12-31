@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { type MessageKey, useI18n } from "../i18n";
 import { addDays, ddmm, iso, parseIso } from "../lib/date";
 import { fmt, fmtInt, fmtKg, hmin } from "../lib/format";
-import { isHabit, markOf } from "../lib/habits";
+import { markOf } from "../lib/habits";
 import { mean, present, sum } from "../lib/analytics";
 import { answerText, kindOf, meets, ownNumber, ownSeries } from "../lib/own";
 import type { DaysMap, Habit, Settings } from "../lib/types";
@@ -60,7 +60,7 @@ export function WeekTiles({ days, settings, date, past, back }: { days: DaysMap;
           const { own, x } = seen.find((v) => v.id === id)!;
           if (own) return <OwnTile key={id} h={own} days={days} date={date} past={past} back={back} size={size} />;
           return x && (
-            <TileLink key={x.id} size={size} id={x.id} hue={x.id} to={PAGE[x.id]} done={x.done} cheers={x.done && !past && x.id !== main} date={date} back={back}>
+            <TileLink key={x.id} size={size} id={x.id} to={PAGE[x.id]} done={x.done} cheers={x.done && !past && x.id !== main} date={date} back={back}>
               <span>{t(TILE_NAME[x.id])}</span>
               {value(x)}
               {x.id === "weight" ? <Dots week={x.week} h={PLOT[size]} /> : <Bars week={x.week} top={x.goal ?? 0} h={PLOT[size]} />}
@@ -84,7 +84,7 @@ function OwnTile({ h, days, date, past, back, size }: { h: Habit; days: DaysMap;
     : kind === "number" || kind === "time" || kind === "span" ? (before.length ? t("tile.avg", { v: ownNumber(h, mean(before)!, t, lang, kind === "time") }) : "")
     : t("own.weekDays", { n: sum(present(week)) });
   return (
-    <TileLink size={size} id={h.id} hue={isHabit(h) ? "habits" : "own"} to={`/more/own/${encodeURIComponent(h.id)}`} done={done} cheers={done && !past} date={date} back={back}>
+    <TileLink size={size} id={h.id} to={`/more/own/${encodeURIComponent(h.id)}`} done={done} cheers={done && !past} date={date} back={back}>
       <span className="clip">{h.title}</span>
       <b className={"clip" + (kind === "words" || kind === "pick" ? " words" : "")}>{mark ? answerText(h, mark, t, lang) : "—"}</b>
       {kind === "time" ? <Dots week={week} h={PLOT[size]} /> : <Bars week={week} top={goal ?? 0} h={PLOT[size]} />}
@@ -94,7 +94,7 @@ function OwnTile({ h, days, date, past, back, size }: { h: Habit; days: DaysMap;
 }
 
 /** One tile. It grows into its page on a tap, and its goal, once reached, is celebrated on it. */
-function TileLink({ size, id, hue, to, done, cheers, date, back, children }: { size: Size; id: string; hue: string; to: string; done: boolean; /** The main goal has its celebration on the logo above. */ cheers: boolean; date: string; back: string; children: ReactNode }) {
+function TileLink({ size, id, to, done, cheers, date, back, children }: { size: Size; id: string; to: string; done: boolean; /** The main goal has its celebration on the logo above. */ cheers: boolean; date: string; back: string; children: ReactNode }) {
   const navigate = useNavigate();
   const box = useRef<HTMLAnchorElement>(null);
   const cheer = useCheer(box, id, cheers, date);
@@ -104,7 +104,7 @@ function TileLink({ size, id, hue, to, done, cheers, date, back, children }: { s
     e.preventDefault();
     morph(box.current, () => navigate(to, { state }), ".mmain");
   };
-  return <Link ref={box} className={`tile ${size}` + (done ? " done" : "")} data-c={hue} data-tile={id} to={to} state={state} onClick={open}>{children}{cheer && <Burst />}</Link>;
+  return <Link ref={box} className={`tile ${size}` + (done ? " done" : "")} data-tile={id} to={to} state={state} onClick={open}>{children}{cheer && <Burst />}</Link>;
 }
 
 /** How high the week is drawn on a tile. */

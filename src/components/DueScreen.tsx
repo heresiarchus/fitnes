@@ -1,3 +1,4 @@
+import { SheetBars } from "../look";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { updateDay, useItems } from "../db";
@@ -7,7 +8,7 @@ import { type MessageKey, useI18n } from "../i18n";
 import { ddmm, iso } from "../lib/date";
 import { dueItems, type DueItem } from "../lib/due";
 import { fmtKg, num } from "../lib/format";
-import { isHabit, withMark } from "../lib/habits";
+import { withMark } from "../lib/habits";
 import { previousBp, previousWeight } from "../lib/stats";
 import type { BpReading, DayEntry, DaysMap, DayType, Habit, Settings } from "../lib/types";
 import { DAY_TYPES } from "../lib/types";
@@ -169,6 +170,7 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
 
   return (
     <div className="due-screen" role="dialog" aria-modal="true" aria-labelledby="due-title">
+      <SheetBars />
       <div className="due-sheet" onPointerDown={() => finished && setTouched(true)} onKeyDown={() => finished && setTouched(true)}>
         <AnswersTrail date={today} {...answers} ill={day.ill ?? carriedOver(days, today).ill} type={day.dayType} pair={day.partnerHere} />
         <div className="due-top">
@@ -252,7 +254,7 @@ function DueHabit({ habit, date, done }: { habit: Habit; date: string; done: boo
   const given = measured && row.value !== "" && markFromRow(habit, row) != null, wheel = habit.measure?.type === "slider" || habit.measure?.type === "drum";
   const keep = useKept(given ? row.value : null, () => save(row), !wheel);
   return (
-    <Card icon={artOf(habit)} c={isHabit(habit) ? "habits" : "own"} title={habit.title} status={done ? { text: "✓", tone: "ok" } : undefined}>
+    <Card icon={artOf(habit)} title={habit.title} status={done ? { text: "✓", tone: "ok" } : undefined}>
       <HabitMarker habit={habit} untitled skip row={row} onChange={(r) => { if (!measured || r.status === "rest" || (r.status === "" && r.value === "")) save(r); else setRow(r); }} />
       {measured && <div className="pill-row"><button type="button" className="primary compact" disabled={!given} onClick={keep}>{t("due.save")}</button></div>}
     </Card>

@@ -29,7 +29,7 @@ export function WeekWeather({ days, date, back }: { days: DaysMap; date: string;
   const loc = lang === "uk" ? "uk-UA" : "en-GB";
   const dates = Array.from({ length: 7 }, (_, i) => iso(addDays(parseIso(date), i - 6)));
   return (
-    <div className="wx" data-c="feel">
+    <div className="wx">
       <div className="wx-h"><span>{t("form.feeling")}</span><Link className="link" to="/more/health?m=feel" state={{ back }}>{t("wx.more")}</Link></div>
       <div className="wx-row">
         {dates.map((d) => {

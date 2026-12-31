@@ -28,7 +28,7 @@ export function WeightTrail({ days, settings }: { days: DaysMap; settings: Setti
   const say = now == null ? t("trail.noWeight") : !settings.weightGoal ? t("trail.noGoal") : !p ? t("trail.same")
     : p.left < 0.05 ? t("trail.there") : p.covered < 0 ? t("trail.back", { d: kg(-p.covered), left: kg(p.left) }) : t("trail.way", { d: kg(p.covered), all: kg(Math.abs(p.start - p.goal)), left: kg(p.left) });
   return (
-    <section className="block wtrail" data-c="weight">
+    <section className="block wtrail">
       <Head title={t("trail.title")} help={t("trail.help")} />
       {p && <Path p={p} now={kg(p.now)} label={say} won={won} />}
       {p && <div className="wtrail-ends"><span>{t("trail.start")} <b>{kg(p.start)}</b></span><span>{t("trail.goal")} <b>{kg(p.goal)}</b></span></div>}

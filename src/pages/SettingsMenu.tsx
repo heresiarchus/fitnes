@@ -46,7 +46,7 @@ export function SettingsMenu({ settings, oldCopy, sheets }: { settings: Settings
       <header className="page-head"><h1>{t("nav.settings")}</h1></header>
       <section className="block menu">
         {rows.map((r) => (
-          <Link key={r.cat} className="menu-row" to={`/settings/${r.cat}`} data-c={r.icon}>
+          <Link key={r.cat} className="menu-row" to={`/settings/${r.cat}`}>
             <span className="card-ic"><Art name={r.icon} /></span>
             <span className="menu-t"><b>{t(`cat.${r.cat}` as MessageKey)}</b><small>{t(`catSub.${r.cat}` as MessageKey)}</small>{r.state && <small className={"menu-st" + (r.warn ? " warn" : "")}>{r.state}</small>}</span>
             <span className="menu-go" aria-hidden="true">›</span>

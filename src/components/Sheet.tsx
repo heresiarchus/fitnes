@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
+import { SheetBars } from "../look";
 
 /**
  * A window that slides up from the bottom. It closes with its own buttons, a tap beside it,
@@ -35,6 +36,7 @@ export function Sheet({ title, sub, icon, onClose, children }: { title: string; 
 
   return (
     <div className="due-screen" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <SheetBars />
       <div className="due-sheet ask" role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} ref={box}>
         <div className="due-top">
           {icon && <span className="card-ic">{icon}</span>}

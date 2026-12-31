@@ -19,7 +19,7 @@ export function WeeklySummary({ days, settings, always = false }: { days: DaysMa
   const goalUp = s.mood.care ? undefined : s.facts.find((f): f is Extract<Fact, { k: "goalUp" }> => f.k === "goalUp");
   const raiseGoal = (to: number) => updateSettings({ goals: settings.goals.map((g) => (g.metric === "steps" ? { ...g, target: to } : g)), stepGoal: to });
   return (
-    <section className="block weekly" data-c="table">
+    <section className="block weekly">
       <div className="head-row">
         <span className="head-line"><span className="card-ic"><Art name="table" /></span><h2>{t("wk.title")}</h2></span>
         <small className="status">{ddmm(s.week[0])}–{ddmm(s.week[1])}</small>

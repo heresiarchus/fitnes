@@ -34,7 +34,7 @@ export function HistoryCharts({ days }: { days: DaysMap }) {
     const buckets: Bucket[] = all.map((m) => ({ key: m, start: m + "-01", end: m + "-28", v: kg.get(m) ?? null, n: kg.has(m) ? 1 : 0 }));
     const name = (b: Bucket) => monthName(b.start, lang);
     return (
-      <MetricChart buckets={buckets} kind="line" hue={["#a78bfa", "#7c3aed"]} zeroBase={false} minSpan={10} breakAfter={12} picked={pickedW} onPick={setPickedW}
+      <MetricChart buckets={buckets} kind="line" zeroBase={false} minSpan={10} breakAfter={12} picked={pickedW} onPick={setPickedW}
         label={(b) => (b.v == null ? "" : `${name(b)}: ${fmtKg(b.v, lang)}`)} tick={(b) => yearAt(b.key, all.indexOf(b.key), all)}
         pop={(b) => <><span>{name(b)}</span><b>{b.v == null ? t("hist.noMonth") : `${fmtKg(b.v, lang)} ${t("common.kg")}`}</b></>} />
     );

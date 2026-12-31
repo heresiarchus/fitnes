@@ -18,6 +18,7 @@ import { Stepper } from "../components/Stepper";
 import { WeightPicker } from "../components/WeightPicker";
 import { YesterdayCard } from "../components/Yesterday";
 import { useHour, useOpenedDay, useToday } from "../clock";
+import { skyBehindBars, useScene } from "../look";
 import { deleteDay, deleteItem, saveItem, updateDay, useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { andList } from "../i18n/plural";
@@ -44,6 +45,9 @@ export function DayLog({ days, settings }: { days: DaysMap; settings: Settings }
   const [params, setParams] = useSearchParams();
   const today = useToday();
   const { day: opened, follow } = useOpenedDay();
+  const scene = useScene();
+  // The day's path begins under the phone's own clock and battery.
+  useEffect(() => skyBehindBars(scene), [scene, settings.theme]);
   const q = params.get("date");
   const asked = q && DATE_RE.test(q) && q <= today ? q : null;
   const date = asked ?? opened;
@@ -554,7 +558,7 @@ function DayForm({ date, today, entry, days, settings: usual, rolled, goTo, onDa
         if (b.title == null) return <Fragment key={b.id}>{block[b.id as BlockId]}</Fragment>;
         const list = ownIn(b);
         return list.length > 0 && (
-          <Card key={b.id} icon={blockArt(b.art)} c="own" title={b.title} status={b.fields.some((id) => missing.includes(id)) ? (evening ? todoChip(t("form.required")) : undefined) : list.every((h) => habitAnswered(draft, h)) ? okChip("✓") : undefined}>
+          <Card key={b.id} icon={blockArt(b.art)} title={b.title} status={b.fields.some((id) => missing.includes(id)) ? (evening ? todoChip(t("form.required")) : undefined) : list.every((h) => habitAnswered(draft, h)) ? okChip("✓") : undefined}>
             {list.map(ownField)}
           </Card>
         );
