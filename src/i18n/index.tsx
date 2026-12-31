@@ -18,6 +18,9 @@ export function loadLang(lang: Lang): Promise<void> {
   return enLoading;
 }
 
+/** The language to speak now: the chosen one once its texts are here, Ukrainian until then. */
+export const spoken = (lang: Lang): Lang => (dicts[lang] ? lang : "uk");
+
 /** All texts of a language, as far as they are loaded. */
 export const textsIn = (lang: Lang): Record<string, string> => dicts[lang] ?? uk;
 
@@ -39,7 +42,9 @@ const I18nContext = createContext<{ lang: Lang; t: TFn }>({ lang: "uk", t: makeT
 export function I18nProvider({ lang, children }: { lang: Lang; children: ReactNode }) {
   const [, setLoaded] = useState(0);
   useEffect(() => { if (!dicts[lang]) void loadLang(lang).then(() => setLoaded((n) => n + 1)); }, [lang]);
-  return <I18nContext.Provider value={{ lang, t: makeT(lang) }}>{children}</I18nContext.Provider>;
+  // The language changes together with its texts: whatever remembers words by the language makes them anew.
+  const now = spoken(lang);
+  return <I18nContext.Provider value={{ lang: now, t: makeT(now) }}>{children}</I18nContext.Provider>;
 }
 
 export const useI18n = () => useContext(I18nContext);
