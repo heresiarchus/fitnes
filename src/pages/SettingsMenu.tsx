@@ -33,7 +33,7 @@ export function SettingsMenu({ settings, oldCopy, sheets }: { settings: Settings
     { cat: "goals", icon: "move", state: settings.goals.filter((g) => g.on).map((g) => t(`goal.${g.metric}` as MessageKey)).join(", ") || no },
     { cat: "reminders", icon: "bell", state: !ev.on ? no : `${ev.time}–${ev.until ?? ""}${ev.duty?.on || Object.values(ev.days ?? {}).some(Boolean) ? ` · ${t("menu.ownDays")}` : ""}` },
     { cat: "widget", icon: "widget", state: "" },
-    { cat: "layout", icon: "edit", state: t("menu.layout", { n: layoutCount(settings) }) },
+    { cat: "layout", icon: "edit", state: t("menu.layout", { n: layoutCount(settings) }) + (settings.modes?.length ? `, ${t("menu.modes", { n: settings.modes.length })}` : "") },
     { cat: "view", icon: "view", state: t("menu.view", { n: viewOf(settings, "home").length, m: viewOf(settings, "tile").length }) },
     { cat: "habits", icon: "habits", state: t("menu.habits", { n: settings.habits.filter((h) => h.enabled && isHabit(h)).length }) },
     { cat: "look", icon: "palette", state: t(`pal.${settings.palette}` as MessageKey) },

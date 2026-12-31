@@ -1,36 +1,38 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { liveDays, newId, updateSettings } from "../db";
-import { type MessageKey, type TFn, useI18n } from "../i18n";
+import { type MessageKey, useI18n } from "../i18n";
 import { iso } from "../lib/date";
-import { type Block, blocksOf, changedLayout, habitField, moved, NEVER_ASKED, toGoogle, useOf, usualLayout, withGoogle, withoutBlock, withoutOwn } from "../lib/layout";
-import { DAY_TYPES, type FieldId, type FieldRule, type Habit, type Lang, type Settings } from "../lib/types";
+import { type Block, blocksOf, changedLayout, habitField, moved, toGoogle, useOf, usualLayout, withGoogle, withoutBlock, withoutOwn } from "../lib/layout";
+import { DAY_TYPES, type FieldId, type FieldRule, type Habit, type Settings } from "../lib/types";
 import { ask } from "./Ask";
 import { Chevron } from "./Card";
+import { blockTitle, fieldTitle, ruleText, useName, usesOf } from "./fieldText";
 import { HabitEditor } from "./HabitEditor";
 import { Head } from "./Head";
-import { WEEK, weekday, WeekDays } from "./WeekDays";
+import { ModeLayout, ModeTabs } from "./ModeLayout";
+import { WeekDays } from "./WeekDays";
 
-const fieldTitle = (s: Settings, id: FieldId, t: TFn) => (id.startsWith("habit:") ? s.habits.find((h) => habitField(h) === id)?.title || t("habit.name") : t(`lay.f.${id}` as MessageKey));
-
-const blockTitle = (b: Block, t: TFn) => b.title ?? t(`lay.b.${b.id}` as MessageKey);
 /** Where own fields can be: the other blocks are about one thing each, and some of them the watch fills in. */
 const takesOwn = (b: Block) => b.title != null || b.id === "evening";
-
-/** "обов'язково · пн, чт", "за бажанням", "сховано": the field's rule in a few words. */
-function ruleText(s: Settings, id: FieldId, t: TFn, lang: Lang): string {
-  const use = useOf(s, id), r = s.layout?.[id];
-  if (use === "off") return t("lay.off");
-  if (use === "opt") return t(NEVER_ASKED.has(id) ? "lay.shown" : "lay.opt");
-  const when = r?.types?.length ? r.types.map((k) => t(`ctx.dayType.${k}` as MessageKey)).join(", ") : r?.days?.length ? WEEK.filter((d) => r.days!.includes(d)).map((d) => weekday(d, lang)).join(", ") : "";
-  return t("lay.req") + (when ? ` · ${when}` : "");
-}
 
 /** Made by the person, so it can be deleted too; what came with the app can only be put away. */
 export const isOwn = (h: Habit) => /^(habit|own)-/.test(h.id);
 
-/** What the day's record is made of: every field with its place, when it is asked for, and whether the Google table gets it. */
+/** What the day's record is made of, usually and in the sets for different days. */
 export function RecordLayout({ settings }: { settings: Settings }) {
+  const [open, setOpen] = useState("");
+  const mode = settings.modes?.find((m) => m.id === open);
+  return (
+    <>
+      <ModeTabs settings={settings} open={mode ? open : ""} onOpen={setOpen} />
+      {mode ? <ModeLayout key={mode.id} settings={settings} mode={mode} onGone={() => setOpen("")} /> : <UsualLayout settings={settings} />}
+    </>
+  );
+}
+
+/** The usual record: every field with its place, when it is asked for, and whether the Google table gets it. */
+function UsualLayout({ settings }: { settings: Settings }) {
   const { t, lang } = useI18n();
   const blocks = blocksOf(settings), today = iso(new Date());
   const places = blocks.filter((b) => b.id === "habits" || takesOwn(b)).map((b) => ({ id: b.id, title: blockTitle(b, t) }));
@@ -81,7 +83,6 @@ export function RecordLayout({ settings }: { settings: Settings }) {
   const field = (id: FieldId, i: number, n: number) => {
     const name = fieldTitle(settings, id, t), now = useOf(settings, id), r = settings.layout?.[id], google = toGoogle(r);
     const when = r?.types ? "types" : r?.days ? "days" : "daily";
-    const uses = NEVER_ASKED.has(id) ? (["opt", "off"] as const) : (["req", "opt", "off"] as const);
     const own = id.startsWith("habit:") ? settings.habits.find((h) => habitField(h) === id) : undefined;
     const toggle = <T,>(list: T[] | undefined, x: T) => (list?.includes(x) ? list.filter((y) => y !== x) : [...(list ?? []), x]);
     return (
@@ -92,7 +93,7 @@ export function RecordLayout({ settings }: { settings: Settings }) {
         </summary>
         <div className="lay-body">
           <div className="seg full" role="radiogroup" aria-label={name}>
-            {uses.map((u) => <button key={u} type="button" role="radio" aria-checked={now === u} className={now === u ? "on" : ""} onClick={() => use(id, u)}>{t(u === "opt" && NEVER_ASKED.has(id) ? "lay.show" : `lay.${u}` as MessageKey)}</button>)}
+            {usesOf(id).map((u) => <button key={u} type="button" role="radio" aria-checked={now === u} className={now === u ? "on" : ""} onClick={() => use(id, u)}>{useName(id, u, t)}</button>)}
           </div>
           {now === "req" && (
             <div className="field"><span>{t("lay.when")}</span>

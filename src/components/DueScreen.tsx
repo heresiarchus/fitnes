@@ -16,8 +16,10 @@ import { DiaryAdd, DiaryList } from "./Diary";
 import { Card, Icon } from "./Card";
 import { HabitMarker } from "./HabitMarker";
 import { type HabitRow, markFromRow, rowFromMark, stampRow } from "../lib/dayForm";
-import { dayAnswers } from "../lib/layout";
+import { habitAnswered } from "../lib/habits";
+import { answered, dayAnswers } from "../lib/layout";
 import { ChipScale } from "./ChipScale";
+import { ModePicker } from "./ModePicker";
 import { ScaleButton } from "./ScaleButton";
 import { Stepper } from "./Stepper";
 import { WeightPicker } from "./WeightPicker";
@@ -65,7 +67,9 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
     else if (live.some((x) => !held.items.some((y) => keyOf(y) === keyOf(x)))) setHeld({ ...held, items: [...held.items, ...live.filter((x) => !held.items.some((y) => keyOf(y) === keyOf(x)))] });
   } else if (held && (onForm || live.length > 0)) setHeld(null);
   const today = held?.date ?? due?.date ?? iso(now);
-  const items = held?.items ?? live;
+  const said = (x: DueItem, d: DayEntry | undefined) => (x.kind === "habit" ? habitAnswered(d, x.habit) : answered(x.id, d, !diary || diary.has(today)));
+  // What another set doesn't ask for goes away, unless it has its answer.
+  const items = (held?.items ?? live).filter((x) => live.some((y) => keyOf(y) === keyOf(x)) || said(x, days[today]));
   const finished = !!held && !live.length;
   useEffect(() => { if (!finished) setTouched(false); }, [finished]);
   useEffect(() => {
@@ -173,6 +177,7 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
           <span className="card-ic"><Icon name="bell" /></span>
           <div><h2 id="due-title">{t("due.title")}</h2>{today !== iso(now) && <p>{t("due.forDay", { d: ddmm(today) })}</p>}</div>
         </div>
+        <ModePicker settings={settings} date={today} day={days[today]} />
         {items.map(render)}
         {finished && <button type="button" className="primary" onClick={() => setHeld(null)}>{t("due.done")}</button>}
         <button type="button" onClick={() => navigate(`/log?date=${today}`)}>{t("due.openDay")}</button>

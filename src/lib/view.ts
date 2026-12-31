@@ -11,7 +11,7 @@ export type ViewList = "home" | "tile" | "more" | "move" | "weight" | "sleep" | 
 export const VIEW_LISTS: ViewList[] = ["home", "tile", "more", "move", "weight", "sleep", "health"];
 
 const PARTS: Record<ViewList, string[]> = {
-  home: ["duty", "habits", "summary", "tiles", "weather", "ask"],
+  home: ["modes", "duty", "habits", "summary", "tiles", "weather", "ask"],
   tile: ["steps", "sleepH", "weight", "activeMin", "activeKcal", "distanceKm"],
   more: ["week", "move", "weight", "sleep", "health", "own", "calendar", "list", "reports"],
   move: ["rec", "zones", "wk", "act", "wo", "str", "links"],

@@ -4,6 +4,7 @@ import { DutyMark } from "../components/DutyMark";
 import { HabitsToday } from "../components/HabitsToday";
 import { HeightPrompt } from "../components/HeightPrompt";
 import { Hero } from "../components/Hero";
+import { ModePicker } from "../components/ModePicker";
 import { QuestionsCard } from "../components/QuestionsCard";
 import { WeeklySummary } from "../components/WeeklySummary";
 import { WeekTiles } from "../components/WeekTiles";
@@ -26,6 +27,7 @@ export function Overview({ days, settings }: { days: DaysMap; settings: Settings
   const flags = periodStats(days, weekDates(0)).flags;
 
   const parts: Record<string, ReactNode> = {
+    modes: !!settings.modes?.length && <section className="block"><ModePicker settings={settings} date={today} day={days[today]} /></section>,
     duty: <DutyMark days={days} settings={settings} />, habits: <HabitsToday days={days} settings={settings} />, summary: <WeeklySummary days={days} settings={settings} />,
     tiles: <WeekTiles days={days} settings={settings} />, weather: <WeekWeather days={days} />, ask: <QuestionsCard />,
   };

@@ -2,6 +2,7 @@ import { addDays, iso } from "./date";
 import { eveningMissing, eveningOf, hm } from "./due";
 import { activeHabits, habitAnswered } from "./habits";
 import { shown, habitField } from "./layout";
+import { forDay } from "./modes";
 import type { DayEntry, DaysMap, Habit, ReminderStyle, Settings } from "./types";
 
 export interface PlannedReminder {
@@ -83,12 +84,12 @@ export interface PlannedPing { id: number; at: Date; date: string; habit: Habit 
 export function planPings(s: Settings, days: DaysMap, now: Date, daysAhead: number): PlannedPing[] {
   const out: PlannedPing[] = [];
   for (let i = 0; i < daysAhead; i++) {
-    const day = addDays(now, i), date = iso(day);
-    for (const h of activeHabits(s.habits, date)) {
+    const day = addDays(now, i), date = iso(day), on = forDay(s, date, days[date]);
+    for (const h of activeHabits(on.habits, date)) {
       const at = hm(h.ping?.time);
-      if (at == null || !shown(s, habitField(h)) || (h.ping!.days?.length && !h.ping!.days.includes(day.getDay())) || habitAnswered(days[date], h)) continue;
+      if (at == null || !shown(on, habitField(h)) || (h.ping!.days?.length && !h.ping!.days.includes(day.getDay())) || habitAnswered(days[date], h)) continue;
       const when = atMinutes(day, at);
-      if (when.getTime() > now.getTime()) out.push({ id: pingId(date, s.habits.indexOf(h)), at: when, date, habit: h });
+      if (when.getTime() > now.getTime()) out.push({ id: pingId(date, on.habits.indexOf(h)), at: when, date, habit: h });
     }
   }
   return out.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, MAX_PINGS);
@@ -96,7 +97,7 @@ export function planPings(s: Settings, days: DaysMap, now: Date, daysAhead: numb
 
 /** A shown reminder of a question that has its answer by now, or of a day that is over. */
 export function pingIsOver(id: number, s: Settings, days: DaysMap, today: string): boolean {
-  const n = id - PING_ID, h = s.habits[n % PER_DAY];
+  const n = id - PING_ID, h = forDay(s, today, days[today]).habits[n % PER_DAY];
   return Math.floor(n / PER_DAY) !== dayNumber(today) || !h?.enabled || !h.ping || habitAnswered(days[today], h);
 }
 

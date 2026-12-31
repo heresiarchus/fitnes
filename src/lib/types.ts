@@ -143,6 +143,12 @@ export interface Settings {
   layoutOrder?: string[];
   /** Blocks of the day's page the person added; their fields are habits with this `block`. */
   blocks?: { id: string; title: string }[];
+  /** Ready sets for different days (see lib/modes.ts). */
+  modes?: DayMode[];
+  /** The set chosen on a date and on from then until the next choice; "" is the usual record. */
+  modeFrom?: Record<string, string>;
+  /** The set chosen for one day alone; "" is the usual record. */
+  modeDay?: Record<string, string>;
   /** Parts of Overview and Analytics the person showed or hid (see lib/view.ts); a part not listed is as usual. */
   view?: Record<string, boolean>;
   /** The parts in the person's own order; what isn't listed keeps its usual place. */
@@ -166,6 +172,17 @@ export interface FieldRule {
   types?: DayType[];
   /** Stretches of dates kept out of the Google table: from the first date up to, not including, the second; no second = still on. */
   kept?: [from: string, to?: string][];
+}
+
+/** What the record asks differently on some days. */
+export interface DayMode {
+  id: string;
+  title: string;
+  /** Turns on by itself on days of these kinds. */
+  types?: DayType[];
+  /** Chosen once, it stays on until another choice. */
+  stays?: true;
+  fields: Partial<Record<FieldId, NonNullable<FieldRule["use"]>>>;
 }
 
 export type ReminderKind = "weigh" | "evening" | "bp" | "review";

@@ -9,7 +9,7 @@ import { Card, type IconName } from "./Card";
 
 /** Parts are called as their own titles say; those without one are named here. */
 const NAMES: Record<string, MessageKey> = {
-  "home.duty": "view.duty", "home.habits": "habit.title", "home.summary": "wk.title", "home.tiles": "tile.title", "home.weather": "view.weather", "home.ask": "q.title",
+  "home.modes": "mode.today", "home.duty": "view.duty", "home.habits": "habit.title", "home.summary": "wk.title", "home.tiles": "tile.title", "home.weather": "view.weather", "home.ask": "q.title",
   "tile.steps": "goal.steps", "tile.sleepH": "goal.sleepH", "tile.weight": "cal.day.weight", "tile.activeMin": "goal.activeMin", "tile.activeKcal": "goal.activeKcal", "tile.distanceKm": "goal.distanceKm",
   "more.week": "view.weekCard", "more.move": "an.area.move", "more.weight": "an.area.weight", "more.sleep": "an.area.sleep", "more.health": "an.area.health",
   "more.own": "own.pageTitle", "more.calendar": "more.calendar", "more.list": "more.list", "more.reports": "more.reports",
@@ -19,7 +19,7 @@ const NAMES: Record<string, MessageKey> = {
   "health.hr": "an.m.pulse", "health.bp": "an.m.bp", "health.feel": "more.feelTitle", "health.diary": "more.diary", "health.table": "more.table",
 };
 /** Why a part that is on may not be on the screen today. */
-const NOTES: Record<string, MessageKey> = { "home.duty": "view.dutyNote", "home.summary": "view.summaryNote", "home.ask": "view.askNote", "tile.sleepH": "view.dataNote", "tile.activeMin": "view.dataNote" };
+const NOTES: Record<string, MessageKey> = { "home.modes": "view.modesNote", "home.duty": "view.dutyNote", "home.summary": "view.summaryNote", "home.ask": "view.askNote", "tile.sleepH": "view.dataNote", "tile.activeMin": "view.dataNote" };
 const ICON: Record<ViewList, IconName> = { home: "view", tile: "widget", more: "table", move: "move", weight: "weight", sleep: "moon", health: "heart" };
 const partName = (s: Settings, id: string, t: TFn) => habitOfTile(s, id)?.title ?? t(NAMES[id]);
 

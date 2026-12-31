@@ -50,11 +50,11 @@ describe("what Overview and Analytics show", () => {
   it("moves within a list, over the hidden ones too, and back", () => {
     let s = S();
     s = { ...s, ...movedPart(s, "home.tiles", -1) };
-    expect(partsOf(s, "home").slice(0, 4)).toEqual(["home.duty", "home.habits", "home.tiles", "home.summary"]);
+    expect(partsOf(s, "home").slice(0, 5)).toEqual(["home.modes", "home.duty", "home.habits", "home.tiles", "home.summary"]);
     expect(partsOf(s, "more")).toEqual(partsOf(S(), "more"));
     s = { ...s, ...movedPart(s, "home.tiles", 1) };
     expect(partsOf(s, "home")).toEqual(partsOf(S(), "home"));
-    expect(movedPart(s, "home.duty", -1)).toEqual({});
+    expect(movedPart(s, "home.modes", -1)).toEqual({});
     expect(movedPart(s, "home.ask", 1)).toEqual({});
   });
   it("has the tiles of own fields among the others", () => {
