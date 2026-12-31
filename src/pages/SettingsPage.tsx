@@ -6,6 +6,7 @@ import { AccountCard } from "../components/AccountCard";
 import { EveningDays } from "../components/EveningDays";
 import { HabitEditor } from "../components/HabitEditor";
 import { isOwn, RecordLayout } from "../components/RecordLayout";
+import { ViewLayout } from "../components/ViewLayout";
 import { useOf } from "../lib/layout";
 import { Stepper } from "../components/Stepper";
 import { WidgetSettings } from "../components/WidgetSettings";
@@ -55,7 +56,7 @@ const SubH = ({ title, help }: { title: string; help: string }) => <div classNam
 
 /** Explanations that belong to a whole settings category, shown behind "?" next to its title. */
 const CAT_HELP: Record<string, MessageKey> = {
-  account: "acc.help", goals: "goals.help", reminders: "remind.how", sources: "src.intro", habits: "habit.manageHelp", layout: "lay.help", data: "settings.dataHint",
+  account: "acc.help", goals: "goals.help", reminders: "remind.how", sources: "src.intro", habits: "habit.manageHelp", layout: "lay.help", view: "view.help", data: "settings.dataHint",
 };
 
 /** Read from one app when several wrote them, so nothing counts twice. */
@@ -419,6 +420,7 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
       )}
       {cat === "widget" && <WidgetSettings settings={settings} />}
       {cat === "layout" && <RecordLayout settings={settings} />}
+      {cat === "view" && <ViewLayout settings={settings} />}
       {cat === "habits" && (
         <>
       <section className="block">
@@ -465,12 +467,6 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
               <option value="uk">Українська</option>
               <option value="en">English</option>
             </select>
-          </div>
-        </div>
-        <div className="field"><Head as="label" title={t("settings.hideWeight")} help={t("h.look.hideWeight")} />
-          <div className="seg full" role="radiogroup" aria-label={t("settings.hideWeight")}>
-            <button type="button" role="radio" aria-checked={!settings.hideWeight} className={!settings.hideWeight ? "on" : ""} onClick={() => updateSettings({ hideWeight: false })}>{t("settings.hideWeight.show")}</button>
-            <button type="button" role="radio" aria-checked={settings.hideWeight} className={settings.hideWeight ? "on" : ""} onClick={() => updateSettings({ hideWeight: true })}>{t("settings.hideWeight.hide")}</button>
           </div>
         </div>
       </section>

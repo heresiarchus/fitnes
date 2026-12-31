@@ -1,7 +1,8 @@
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactElement, type ReactNode, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Icon, type IconName } from "../components/Card";
 import { Head } from "../components/Head";
+import { ViewLink } from "../components/ViewLayout";
 import { WeekCard } from "../components/WeekCard";
 import { useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
@@ -14,6 +15,7 @@ import { fmt, fmtInt, fmtKg, monthName } from "../lib/format";
 import { exerciseName } from "../lib/report";
 import { bpSummary } from "../lib/stats";
 import type { DaysMap, DiaryItem, PainArea, Settings } from "../lib/types";
+import { inView, viewOf } from "../lib/view";
 import { startWeight } from "../lib/weightPath";
 import { workoutLabel } from "../lib/workoutName";
 import { isHabit, markOf } from "../lib/habits";
@@ -23,6 +25,9 @@ import { SleepRibbon } from "../components/SleepRibbon";
 import { WeightTrail } from "../components/WeightTrail";
 import { morph } from "../morph";
 import { AREA_METRICS, AREAS, type Area, hasEvent, initialPeriod, MetricView, type PageId, PeriodBar, type PeriodState } from "./MetricPage";
+
+/** The section each metric of the health page goes with; the other metrics are always there. */
+const METRIC_PART: Partial<Record<PageId, string>> = { pulse: "hr", bp: "bp", feel: "feel" };
 
 const AREA_ICON: Record<Area, [IconName, string]> = { move: ["move", "move"], weight: ["weight", "weight"], sleep: ["moon", "moon"], health: ["heart", "heart"] };
 
@@ -52,52 +57,52 @@ export function Quiet({ b }: { b: Bag }) {
   );
 }
 
-/** Analytics start: this week, then the four areas, then calendar, list and reports. */
+/** Analytics start: the week, the areas, own fields, the calendar and reports, as the person has put them. */
 export function MorePage({ days, settings }: { days: DaysMap; settings: Settings }) {
   const { t } = useI18n();
   // Those put away stay reachable while there is something to see.
   const own = settings.habits.filter((h) => !h.gone && (h.enabled || Object.values(days).some((d) => markOf(d, h.id))));
   const last30 = datesBetween(iso(addDays(new Date(), -29)), iso(new Date()));
-  return (
-    <>
-      <header className="page-head"><h1>{t("more.allTitle")}</h1></header>
-      <WeekCard days={days} settings={settings} />
-      <section className="block menu">
-        {AREAS.map((a) => (
-          <Link key={a} className="menu-row" to={`/more/${a}`} data-c={AREA_ICON[a][1]}>
-            <span className="card-ic"><Icon name={AREA_ICON[a][0]} /></span>
-            <span className="menu-t"><b>{t(`an.area.${a}` as MessageKey)}</b><small>{t(`an.areaSub.${a}` as MessageKey)}</small></span><span className="menu-go" aria-hidden="true">›</span>
+  const row = (id: string, to: string, icon: IconName, c: string, title: MessageKey, sub?: MessageKey) => (
+    <Link key={id} className="menu-row" to={to} data-c={c}>
+      <span className="card-ic"><Icon name={icon} /></span>
+      <span className="menu-t"><b>{t(title)}</b>{sub && <small>{t(sub)}</small>}</span><span className="menu-go" aria-hidden="true">›</span>
+    </Link>
+  );
+  const parts: Record<string, ReactNode> = {
+    ...Object.fromEntries(AREAS.map((a) => [`more.${a}`, row(a, `/more/${a}`, AREA_ICON[a][0], AREA_ICON[a][1], `an.area.${a}` as MessageKey, `an.areaSub.${a}` as MessageKey)])),
+    "more.calendar": row("calendar", "/history", "calendar", "table", "more.calendar", "more.calendarSub"),
+    "more.list": row("list", "/history?view=list", "diary", "table", "more.list"),
+    "more.reports": row("reports", "/reports", "data", "table", "more.reports", "more.reportsSub"),
+    "more.week": <WeekCard key="week" days={days} settings={settings} />,
+    "more.own": own.length > 0 && (
+      <section className="block menu" key="own">
+        <div className="menu-h"><Head title={t("own.pageTitle")} /></div>
+        {own.map((h) => (
+          <Link key={h.id} className="menu-row" to={`/more/own/${encodeURIComponent(h.id)}`} data-c={isHabit(h) ? "habits" : "own"}>
+            <span className="card-ic"><Icon name={isHabit(h) ? "habits" : "own"} /></span>
+            <span className="menu-t"><b>{h.title}</b><small>{t("own.answers30", { n: last30.filter((d) => ownValue(h, days[d]) != null).length })}</small></span><span className="menu-go" aria-hidden="true">›</span>
           </Link>
         ))}
       </section>
-      {own.length > 0 && (
-        <section className="block menu">
-          <Head title={t("own.pageTitle")} />
-          {own.map((h) => (
-            <Link key={h.id} className="menu-row" to={`/more/own/${encodeURIComponent(h.id)}`} data-c={isHabit(h) ? "habits" : "own"}>
-              <span className="card-ic"><Icon name={isHabit(h) ? "habits" : "own"} /></span>
-              <span className="menu-t"><b>{h.title}</b><small>{t("own.answers30", { n: last30.filter((d) => ownValue(h, days[d]) != null).length })}</small></span><span className="menu-go" aria-hidden="true">›</span>
-            </Link>
-          ))}
-        </section>
-      )}
-      <section className="block menu">
-        <Link className="menu-row" to="/history" data-c="table">
-          <span className="card-ic"><Icon name="calendar" /></span>
-          <span className="menu-t"><b>{t("more.calendar")}</b><small>{t("more.calendarSub")}</small></span><span className="menu-go" aria-hidden="true">›</span>
-        </Link>
-        <Link className="menu-row" to="/history?view=list" data-c="table">
-          <span className="card-ic"><Icon name="diary" /></span>
-          <span className="menu-t"><b>{t("more.list")}</b></span><span className="menu-go" aria-hidden="true">›</span>
-        </Link>
-        <Link className="menu-row" to="/reports" data-c="table">
-          <span className="card-ic"><Icon name="data" /></span>
-          <span className="menu-t"><b>{t("more.reports")}</b><small>{t("more.reportsSub")}</small></span><span className="menu-go" aria-hidden="true">›</span>
-        </Link>
-      </section>
+    ),
+  };
+  // Rows that follow one another share a card, unless one is about the days and the next about the records.
+  const cards: string[][] = [];
+  for (const id of viewOf(settings, "more")) {
+    const kind = CARD.has(id) ? id : RECORDS.has(id) ? "records" : "areas", last = cards.at(-1);
+    if (last?.[0] === kind) last.push(id); else cards.push([kind, id]);
+  }
+  return (
+    <>
+      <header className="page-head"><h1>{t("more.allTitle")}</h1></header>
+      {cards.map(([kind, ...ids]) => (CARD.has(kind) ? parts[kind] : <section className="block menu" key={ids[0]}>{ids.map((id) => parts[id])}</section>))}
+      <ViewLink list="more" />
     </>
   );
 }
+/** Parts that are a card by themselves; the others are rows. */
+const CARD = new Set(["more.week", "more.own"]), RECORDS = new Set(["more.calendar", "more.list", "more.reports"]);
 
 /**
  * One area (move, weight, sleep, health): its metric's chart on top, then the details and links,
@@ -114,8 +119,10 @@ export function AreaPage({ days, settings }: { days: DaysMap; settings: Settings
   const first = useMemo(() => Object.keys(days).sort()[0], [days]);
   if (!raw || !AREAS.includes(raw as Area)) return <Navigate to="/more" replace />;
   const area = raw as Area;
-  const metrics = AREA_METRICS[area];
-  const pid = (metrics.includes(sp.get("m") as PageId) ? sp.get("m") : metrics[0]) as PageId;
+  // A metric goes with its section; one opened by a link is there all the same.
+  const asked = AREA_METRICS[area].find((m) => m === sp.get("m")), kept = AREA_METRICS[area].filter((m) => m === asked || inView(settings, `${area}.${METRIC_PART[m] ?? m}`));
+  const metrics = kept.length ? kept : AREA_METRICS[area];
+  const pid = asked ?? metrics[0];
   const p = period(st.span, st.offset, { first, ...st.custom });
   const change = (s: PeriodState) => { setSt(s); if (s.span !== "month") setView("chart"); };
   const fromHome = state?.back === "/";
@@ -139,14 +146,16 @@ export function AreaPage({ days, settings }: { days: DaysMap; settings: Settings
       </header>
       <PeriodBar st={st} p={p} onChange={change} />
       <MetricView days={days} settings={settings} pid={pid} p={p} st={st} onChange={change} view={view} setView={setView} />
-      {area === "weight" && <WeightTrail days={days} settings={settings} />}
-      {area === "sleep" && <SleepRibbon days={days} dates={p.dates} />}
       <AreaDetails area={area} dates={p.dates} days={days} settings={settings} />
+      <ViewLink list={area} />
     </>
   );
 }
 
-/** The detail sections of an area for the given days. */
+/** Sections that look at more than the chosen days, so they stay when those are empty. */
+const OWN_DAYS = new Set(["weight.trail", "sleep.ribbon"]);
+
+/** The detail sections of an area for the given days: those the person keeps, in their order. */
 function AreaDetails({ area, dates, days, settings }: { area: Area; dates: string[]; days: DaysMap; settings: Settings }) {
   const { t, lang } = useI18n();
   const loc = lang === "uk" ? "uk-UA" : "en-GB";
@@ -176,7 +185,7 @@ function AreaDetails({ area, dates, days, settings }: { area: Area; dates: strin
   };
   const next = (d: string, k = 1) => iso(addDays(parseIso(d), k));
 
-  const sections: ReactNode[] = [];
+  const sections: ReactElement[] = [];
   if (area === "move") {
     const steps = v("steps");
     const best = record(dates, steps);
@@ -286,6 +295,7 @@ function AreaDetails({ area, dates, days, settings }: { area: Area; dates: strin
   }
 
   if (area === "weight") {
+    sections.push(<WeightTrail key="trail" days={days} settings={settings} />);
     const w = v("weight");
     const allW = series(days, "weight", all);
     const wv = weightView(allW);
@@ -349,6 +359,7 @@ function AreaDetails({ area, dates, days, settings }: { area: Area; dates: strin
   }
 
   if (area === "sleep") {
+    sections.push(<SleepRibbon key="ribbon" days={days} dates={dates} />);
     const s = v("sleep");
     const longest = record(dates, s);
     const sv = sleepView(days, dates);
@@ -461,8 +472,8 @@ function AreaDetails({ area, dates, days, settings }: { area: Area; dates: strin
     );
   }
 
-  if (!dates.some((d) => days[d])) return null;
-  return <>{sections}</>;
+  const any = dates.some((d) => days[d]), parts = new Map(sections.map((x) => [`${area}.${x.key}`, x]));
+  return <>{viewOf(settings, area).filter((id) => any || OWN_DAYS.has(id)).map((id) => parts.get(id))}</>;
 }
 
 /** Diary ratings by day (the mean of that day's entries). */

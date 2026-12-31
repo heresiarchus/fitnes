@@ -1,4 +1,5 @@
 import { monthDates, weekDates } from "./date";
+import { shown } from "./layout";
 import { PAIN_AREAS } from "./types";
 import type { DaysMap, Settings } from "./types";
 import { PHASES, periodStats, walkTarget } from "./stats";
@@ -58,6 +59,7 @@ export function periodRows(days: DaysMap, s: Settings, kind: "week" | "month", o
     row("pain", pain, 0),
     ...(kind === "month" ? [row("logged", stats.map((x) => x.logged || null), now.days)] : []),
   ];
-  // What was never measured in eight periods has no row; the plan's own two always stay in a week.
-  return rows.filter((r) => r.past.some((v) => v != null && (v !== 0 || r.id === "pain")) || (r.target && now.logged > 0));
+  // What was never measured in eight periods has no row; the plan's own two always stay in a week, unless they were put away.
+  const kept = { walk: shown(s, "workouts"), strength: shown(s, "strength") } as Partial<Record<RowId, boolean>>;
+  return rows.filter((r) => r.past.some((v) => v != null && (v !== 0 || r.id === "pain")) || (r.target && now.logged > 0 && kept[r.id]));
 }

@@ -123,7 +123,7 @@ export interface Settings {
   goals: { metric: GoalMetric; target: number; on: boolean }[];
   /** Habit catalogue: habits are data, new ones are added in settings. */
   habits: Habit[];
-  /** Hide weight on the home screen. */
+  /** Hide weight on the home screen: how it was kept before `view`. */
   hideWeight: boolean;
   /** Daily reminders (shown by the Android app). */
   reminders: Reminders;
@@ -143,6 +143,10 @@ export interface Settings {
   layoutOrder?: string[];
   /** Blocks of the day's page the person added; their fields are habits with this `block`. */
   blocks?: { id: string; title: string }[];
+  /** Parts of Overview and Analytics the person showed or hid (see lib/view.ts); a part not listed is as usual. */
+  view?: Record<string, boolean>;
+  /** The parts in the person's own order; what isn't listed keeps its usual place. */
+  viewOrder?: string[];
   /** Monday summary already closed for this week (Monday's date). */
   summarySeen?: string;
   updatedAt: string;
