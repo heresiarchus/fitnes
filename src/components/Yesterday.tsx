@@ -10,7 +10,7 @@ import { getDraft } from "../lib/draft";
 import { type DueItem, dueName, eveningDay, yesterdayGaps, YESTERDAY_UNTIL } from "../lib/due";
 import { getSnooze, setSnooze } from "../lib/snooze";
 import type { DaysMap, Lang, Settings } from "../lib/types";
-import { Icon } from "./Card";
+import { Art } from "./Art";
 import { Sheet } from "./Sheet";
 
 /** Which date was already asked about by the window, and for which the reminder was waved away. */
@@ -48,7 +48,7 @@ function useGaps(days: DaysMap, settings: Settings) {
 /**
  * After midnight the app is about a new day, and the evening before is easily left half filled.
  * This window opens by itself, once per day, on the home screen and on the new day's form,
- * and leads straight to yesterday. Later a slim line keeps the offer (see YesterdayCard).
+ * and leads straight to yesterday. Later a slim line keeps the offer (see useYesterdayCard).
  */
 export function YesterdaySheet({ days, settings }: { days: DaysMap; settings: Settings }) {
   const { t, lang } = useI18n();
@@ -66,7 +66,7 @@ export function YesterdaySheet({ days, settings }: { days: DaysMap; settings: Se
     write(ASKED, gap.date);
   };
   return (
-    <Sheet title={t("yd.title")} sub={longDay(gap.date, lang)} icon={<Icon name="moon" />} onClose={later}>
+    <Sheet title={t("yd.title")} sub={longDay(gap.date, lang)} icon={<Art name="evening" />} onClose={later}>
       <p className="yd-left">{leftText(gap.items, t, lang, gap.date)}</p>
       <button type="button" className="primary" onClick={() => { write(ASKED, gap.date); navigate(`/log?date=${gap.date}`, { replace: true }); }}>{t("yd.fill")}</button>
       <button type="button" onClick={later}>{t("yd.later")}</button>
@@ -75,8 +75,8 @@ export function YesterdaySheet({ days, settings }: { days: DaysMap; settings: Se
   );
 }
 
-/** One line about the unfinished yesterday; gone once it is complete or waved away for that day. */
-export function YesterdayCard({ days, settings }: { days: DaysMap; settings: Settings }) {
+/** A line about the unfinished yesterday, or null: once it is complete, or waved away for that day. */
+export function useYesterdayCard(days: DaysMap, settings: Settings) {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
   const hidden = useMark(HIDDEN);
@@ -85,7 +85,7 @@ export function YesterdayCard({ days, settings }: { days: DaysMap; settings: Set
   return (
     <section className="yd-card" aria-label={t("yd.title")}>
       <button type="button" className="yd-go" onClick={() => navigate(`/log?date=${gap.date}`)}>
-        <span className="card-ic"><Icon name="moon" /></span>
+        <span className="card-ic"><Art name="evening" /></span>
         <span><b>{t("yd.title")}</b><small>{leftText(gap.items, t, lang, gap.date)}</small></span>
         <span className="chev" aria-hidden="true">›</span>
       </button>
@@ -93,3 +93,5 @@ export function YesterdayCard({ days, settings }: { days: DaysMap; settings: Set
     </section>
   );
 }
+/** The same as a part of a page. */
+export const YesterdayCard = ({ days, settings }: { days: DaysMap; settings: Settings }) => useYesterdayCard(days, settings);

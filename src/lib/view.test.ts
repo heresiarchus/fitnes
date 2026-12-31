@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "../db";
 import { mergeSettings, stampedSettings } from "./merge";
 import type { DayEntry, Habit, Settings } from "./types";
-import { changedView, inView, movedPart, partsOf, usualView, VIEW_LISTS, viewOf, withPart } from "./view";
+import { bigTiles, changedView, inView, movedPart, partsOf, tileRows, usualView, VIEW_LISTS, viewOf, withBig, withPart } from "./view";
 import { weekTiles } from "./week";
 import { periodRows } from "./rows";
 
@@ -74,6 +74,42 @@ describe("what Overview and Analytics show", () => {
     const at = (h: number) => `${T}T${String(h).padStart(2, "0")}:00:00.000Z`, base = stampedSettings(S(), S(), at(7));
     const a = stampedSettings(base, { ...base, ...withPart(base, "home.ask", false) }, at(8)), b = stampedSettings(base, { ...base, ...withPart(base, "health.table", false) }, at(9));
     expect(mergeSettings(a, b).view).toEqual({ "home.ask": false, "health.table": false });
+  });
+});
+
+describe("big tiles", () => {
+  it("the first tile is big until one is chosen, and two at most", () => {
+    const s = S();
+    expect(bigTiles(s)).toEqual([viewOf(s, "tile")[0]]);
+    const none = { ...s, ...withBig(s, "tile.steps", false) };
+    expect(bigTiles(none)).toEqual([]);
+    const two = { ...s, ...withBig(s, "tile.weight", true) };
+    expect(bigTiles(two)).toEqual(["tile.steps", "tile.weight"]);
+    expect(bigTiles({ ...two, ...withBig(two, "tile.sleepH", true) })).toEqual(["tile.weight", "tile.sleepH"]);
+    expect(changedView(none)).toBe(true);
+    expect(changedView({ ...none, ...usualView() })).toBe(false);
+  });
+  it("a tile put away doesn't keep a big place", () => {
+    const s = { ...S(), bigTiles: ["tile.weight", "tile.steps"] }, away = { ...s, ...withPart(s, "tile.weight", false) };
+    expect(bigTiles({ ...away, ...withBig(away, "tile.sleepH", true) })).toEqual(["tile.steps", "tile.sleepH"]);
+  });
+  it("no row is left half empty, and the order holds otherwise", () => {
+    const say = (ids: string, big: string) => tileRows([...ids], [...big]).map((x) => (x.size === "big" ? x.id.toUpperCase() : x.size === "wide" ? `${x.id}!` : x.id)).join("");
+    expect(say("abcde", "a")).toBe("Abcde");
+    expect(say("abcd", "a")).toBe("Abcd!");
+    expect(say("abcd", "b")).toBe("acBd!");
+    expect(say("abc", "bc")).toBe("a!BC");
+    expect(say("abc", "")).toBe("abc!");
+    expect(say("a", "a")).toBe("A");
+    expect(say("", "a")).toBe("");
+    // Whatever is chosen, every tile is there once and small ones go in pairs.
+    for (let n = 0; n < 7; n++) for (let m = 0; m < 2 ** n; m++) {
+      const ids = [..."abcdef"].slice(0, n), got = tileRows(ids, ids.filter((_, i) => m >> i & 1));
+      expect(got.map((x) => x.id).sort()).toEqual(ids);
+      let half = 0;
+      for (const x of got) { if (x.size === "half") half++; else expect(half % 2).toBe(0); }
+      expect(half % 2).toBe(0);
+    }
   });
 });
 

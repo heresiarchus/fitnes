@@ -9,7 +9,7 @@ import { mean, present, sum } from "../lib/analytics";
 import { answerText, kindOf, meets, ownNumber, ownSeries } from "../lib/own";
 import type { DaysMap, Habit, Settings } from "../lib/types";
 import { mainGoal, type Tile, type TileId, weekTiles } from "../lib/week";
-import { habitOfTile, viewOf } from "../lib/view";
+import { habitOfTile, tileRows, viewOf } from "../lib/view";
 import { morph } from "../morph";
 import { Burst, useCheer } from "./Cheer";
 import { METRIC_PAGE } from "./Hero";
@@ -53,17 +53,19 @@ export function WeekTiles({ days, settings }: { days: DaysMap; settings: Setting
   // Built-in tiles without data have no place; with all of them put away there is no heading either.
   const seen = viewOf(settings, "tile").map((id) => ({ id, own: habitOfTile(settings, id), x: tiles.find((y) => `tile.${y.id}` === id) })).filter((v) => v.own || v.x);
   if (!seen.length) return null;
+  const rows = tileRows(seen.map((v) => v.id), settings.bigTiles ?? [seen[0].id]);
   return (
     <section className="tiles" aria-label={t("tile.title")}>
       <div className="head-row"><h2>{t("tile.title")}</h2><Link className="link" to="/settings/goals">{t("tile.goals")}</Link></div>
       <div className="tile-grid">
-        {seen.map(({ id, own, x }) => {
-          if (own) return <OwnTile key={id} h={own} days={days} today={today} />;
+        {rows.map(({ id, size }) => {
+          const { own, x } = seen.find((v) => v.id === id)!;
+          if (own) return <OwnTile key={id} h={own} days={days} today={today} size={size} />;
           return x && (
-            <TileLink key={x.id} id={x.id} hue={x.id} to={PAGE[x.id]} done={x.done} cheers={x.done && x.id !== main} today={today}>
+            <TileLink key={x.id} size={size} id={x.id} hue={x.id} to={PAGE[x.id]} done={x.done} cheers={x.done && x.id !== main} today={today}>
               <span>{t(TILE_NAME[x.id])}</span>
               {value(x)}
-              {x.id === "weight" ? <Dots week={x.week} /> : <Bars week={x.week} top={x.goal ?? 0} />}
+              {x.id === "weight" ? <Dots week={x.week} h={PLOT[size]} /> : <Bars week={x.week} top={x.goal ?? 0} h={PLOT[size]} />}
               <small>{note(x)}</small>
             </TileLink>
           );
@@ -74,7 +76,7 @@ export function WeekTiles({ days, settings }: { days: DaysMap; settings: Setting
 }
 
 /** A question of the person's own: today's answer, and the week by days. */
-function OwnTile({ h, days, today }: { h: Habit; days: DaysMap; today: string }) {
+function OwnTile({ h, days, today, size }: { h: Habit; days: DaysMap; today: string; size: Size }) {
   const { t, lang } = useI18n();
   const dates = Array.from({ length: 7 }, (_, i) => iso(addDays(parseIso(today), i - 6)));
   const week = ownSeries(h, days, dates), mark = markOf(days[today], h.id), kind = kindOf(h), goal = kind === "number" ? h.measure?.target : undefined, atMost = !!h.measure?.atMost;
@@ -84,17 +86,17 @@ function OwnTile({ h, days, today }: { h: Habit; days: DaysMap; today: string })
     : kind === "number" || kind === "time" || kind === "span" ? (before.length ? t("tile.avg", { v: ownNumber(h, mean(before)!, t, lang, kind === "time") }) : "")
     : t("own.weekDays", { n: sum(present(week)) });
   return (
-    <TileLink id={h.id} hue={isHabit(h) ? "habits" : "own"} to={`/more/own/${encodeURIComponent(h.id)}`} done={done} cheers={done} today={today}>
+    <TileLink size={size} id={h.id} hue={isHabit(h) ? "habits" : "own"} to={`/more/own/${encodeURIComponent(h.id)}`} done={done} cheers={done} today={today}>
       <span className="clip">{h.title}</span>
-      <b className="clip">{mark ? answerText(h, mark, t, lang) : "—"}</b>
-      {kind === "time" ? <Dots week={week} /> : <Bars week={week} top={goal ?? 0} />}
+      <b className={"clip" + (kind === "words" || kind === "pick" ? " words" : "")}>{mark ? answerText(h, mark, t, lang) : "—"}</b>
+      {kind === "time" ? <Dots week={week} h={PLOT[size]} /> : <Bars week={week} top={goal ?? 0} h={PLOT[size]} />}
       <small>{note}</small>
     </TileLink>
   );
 }
 
 /** One tile. It grows into its page on a tap, and its goal, once reached, is celebrated on it. */
-function TileLink({ id, hue, to, done, cheers, today, children }: { id: string; hue: string; to: string; done: boolean; /** The main goal has its celebration on the logo above. */ cheers: boolean; today: string; children: ReactNode }) {
+function TileLink({ size, id, hue, to, done, cheers, today, children }: { size: Size; id: string; hue: string; to: string; done: boolean; /** The main goal has its celebration on the logo above. */ cheers: boolean; today: string; children: ReactNode }) {
   const navigate = useNavigate();
   const box = useRef<HTMLAnchorElement>(null);
   const cheer = useCheer(box, id, cheers, today);
@@ -104,13 +106,15 @@ function TileLink({ id, hue, to, done, cheers, today, children }: { id: string; 
     e.preventDefault();
     morph(box.current, () => navigate(to, { state }), ".mmain");
   };
-  return <Link ref={box} className={"tile" + (done ? " done" : "")} data-c={hue} data-tile={id} to={to} state={state} onClick={open}>{children}{cheer && <Burst />}</Link>;
+  return <Link ref={box} className={`tile ${size}` + (done ? " done" : "")} data-c={hue} data-tile={id} to={to} state={state} onClick={open}>{children}{cheer && <Burst />}</Link>;
 }
 
-const H = 44;
+/** How high the week is drawn on a tile. */
+type Size = ReturnType<typeof tileRows>[number]["size"];
+const PLOT: Record<Size, number> = { half: 44, wide: 44, big: 84 };
 
 /** Seven bars from zero, today's in full colour. A day without data is a dash on the floor. */
-function Bars({ week, top }: { week: (number | null)[]; top: number }) {
+function Bars({ week, top, h: H }: { week: (number | null)[]; top: number; h: number }) {
   const [box, w] = useWidth<HTMLDivElement>();
   const hi = Math.max(top, ...week.map((v) => v ?? 0)) || 1, gap = 5, bw = (w - gap * 6) / 7;
   return (
@@ -128,7 +132,7 @@ function Bars({ week, top }: { week: (number | null)[]; top: number }) {
 }
 
 /** Weight moves by a few hundred grams: bars from zero would all look the same, so it is a line. */
-function Dots({ week }: { week: (number | null)[] }) {
+function Dots({ week, h: H }: { week: (number | null)[]; h: number }) {
   const [box, w] = useWidth<HTMLDivElement>();
   const pts = week.map((v, i) => [i, v] as const).filter((q): q is readonly [number, number] => q[1] != null);
   const vs = pts.map((q) => q[1]), lo = Math.min(...vs), hi = Math.max(...vs), mid = (lo + hi) / 2, span = Math.max(1, hi - lo);

@@ -1,5 +1,7 @@
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { Answers } from "../components/Answers";
+import { blockArt } from "../components/Art";
 import { ChipScale } from "../components/ChipScale";
 import { AnswersTrail } from "../components/AnswersTrail";
 import { AccountWarning } from "../components/AccountWarning";
@@ -9,7 +11,6 @@ import { DayDial, type TimeOf } from "../components/DayDial";
 import { DiaryAdd, DiaryList } from "../components/Diary";
 import { SamsungLine } from "../components/SamsungLine";
 import { ScaleButton } from "../components/ScaleButton";
-import { ChipScale as Scale } from "../components/ChipScale";
 import { HabitMarker } from "../components/HabitMarker";
 import { ModePicker } from "../components/ModePicker";
 import { Stepper } from "../components/Stepper";
@@ -348,8 +349,8 @@ function DayForm({ date, today, entry, days, settings: usual, rolled, goTo, onDa
         <ChipScale value={f.feel} onChange={(v) => set("feel", v)} values={[1, 2, 3, 4, 5]} label={t("form.feel")} clearable={false} />
         <div className="scale-ends"><span>{t("form.feel.1")}</span><span>{t("form.feel.5")}</span></div>
     </>,
-    energyAm: <div className="field"><span>{t("ctx.energyAm")}</span><Scale value={f.energyAm} onChange={(v) => set("energyAm", v)} values={[1, 2, 3, 4, 5]} label={t("ctx.energyAm")} /></div>,
-    energyPm: <div className="field"><span>{t("ctx.energyPm")}</span><Scale value={f.energyPm} onChange={(v) => set("energyPm", v)} values={[1, 2, 3, 4, 5]} label={t("ctx.energyPm")} /></div>,
+    energyAm: <div className="field"><span>{t("ctx.energyAm")}</span><ChipScale value={f.energyAm} onChange={(v) => set("energyAm", v)} values={[1, 2, 3, 4, 5]} label={t("ctx.energyAm")} /></div>,
+    energyPm: <div className="field"><span>{t("ctx.energyPm")}</span><ChipScale value={f.energyPm} onChange={(v) => set("energyPm", v)} values={[1, 2, 3, 4, 5]} label={t("ctx.energyPm")} /></div>,
     dayType: (
         <label className="field"><span>{t("ctx.dayType")}</span>
           <select value={f.dayType} onChange={(e) => set("dayType", e.target.value as DayFormState["dayType"])}>
@@ -360,11 +361,7 @@ function DayForm({ date, today, entry, days, settings: usual, rolled, goTo, onDa
     ),
     partner: (
         <div className="field"><span>{t("ctx.partner")}</span>
-          <div className="seg full" role="radiogroup" aria-label={t("ctx.partner")}>
-            {(["yes", "no"] as const).map((v) => (
-              <button key={v} type="button" role="radio" aria-checked={f.partnerHere === v} className={f.partnerHere === v ? "on" : ""} onClick={() => set("partnerHere", f.partnerHere === v ? "" : v)}>{t(v === "yes" ? "ctx.yes" : "ctx.no")}</button>
-            ))}
-          </div>
+          <Answers label={t("ctx.partner")} value={f.partnerHere} items={[{ v: "yes", text: t("ctx.yes") }, { v: "no", text: t("ctx.no") }]} onPick={(v) => set("partnerHere", f.partnerHere === v ? "" : v as "yes" | "no")} />
         </div>
     ),
     diary: <>
@@ -403,11 +400,7 @@ function DayForm({ date, today, entry, days, settings: usual, rolled, goTo, onDa
                 </div>
               )}
               <ScaleButton onWeight={(kg) => setF((p) => weighed(p, String(kg)))} />
-              <div className="seg full" role="radiogroup" aria-label={t("form.weightCond")}>
-                {(["morning", "other"] as const).map((c) => (
-                  <button key={c} type="button" role="radio" aria-checked={f.weightCond === c} className={f.weightCond === c ? "on" : ""} onClick={() => set("weightCond", c)}>{t(c === "morning" ? "form.cond.morning" : "form.cond.other")}</button>
-                ))}
-              </div>
+              <Answers label={t("form.weightCond")} value={f.weightCond} items={[{ v: "morning", text: t("form.cond.morning") }, { v: "other", text: t("form.cond.other") }]} onPick={(v) => set("weightCond", v as DayFormState["weightCond"])} />
             </div>
           </div>
         </Card>
@@ -430,11 +423,7 @@ function DayForm({ date, today, entry, days, settings: usual, rolled, goTo, onDa
                 <Stepper value={f.walk} onChange={(v) => set("walk", v)} step={5} max={600} label={t("form.walk")} />
               </div>
               <ChipScale value={f.walk} onChange={(v) => set("walk", v)} values={WALK_QUICK} label={t("form.walk")} />
-              <div className="seg full" role="radiogroup" aria-label={t("form.walkInt")}>
-                {(["light", "moderate"] as const).map((k) => (
-                  <button key={k} type="button" role="radio" aria-checked={f.walkInt === k} className={f.walkInt === k ? "on" : ""} onClick={() => set("walkInt", f.walkInt === k ? "" : k)}>{t(`form.pace.${k}` as MessageKey)}</button>
-                ))}
-              </div>
+              <Answers label={t("form.walkInt")} value={f.walkInt} items={[{ v: "light", text: t("form.pace.light") }, { v: "moderate", text: t("form.pace.moderate") }]} onPick={(v) => set("walkInt", f.walkInt === v ? "" : v as DayFormState["walkInt"])} />
               <div className="fields">
                 <label className="field"><span>{t("form.cardioType")}</span>
                   <select value={cardioKind} onChange={(e) => pickCardio(e.target.value)}>
@@ -569,7 +558,7 @@ function DayForm({ date, today, entry, days, settings: usual, rolled, goTo, onDa
         if (b.title == null) return <Fragment key={b.id}>{block[b.id as BlockId]}</Fragment>;
         const list = ownIn(b);
         return list.length > 0 && (
-          <Card key={b.id} icon="own" title={b.title} status={b.fields.some((id) => missing.includes(id)) ? (evening ? todoChip(t("form.required")) : undefined) : list.every((h) => habitAnswered(draft, h)) ? okChip("✓") : undefined}>
+          <Card key={b.id} icon={blockArt(b.art)} c="own" title={b.title} status={b.fields.some((id) => missing.includes(id)) ? (evening ? todoChip(t("form.required")) : undefined) : list.every((h) => habitAnswered(draft, h)) ? okChip("✓") : undefined}>
             {list.map(ownField)}
           </Card>
         );

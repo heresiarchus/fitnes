@@ -37,7 +37,7 @@ export function inOrder<T>(list: T[], key: (x: T) => string, order: string[] | u
 /** Where a habit or an own field is asked. One left without its block (it was removed on another device) joins the evening. */
 export const blockOf = (s: Settings, h: Habit): string => (isHabit(h) ? "habits" : s.blocks?.some((b) => b.id === h.block) ? h.block! : "evening");
 
-export interface Block { id: string; fields: FieldId[]; /** Own blocks only; the others are named by the app. */ title?: string }
+export interface Block { id: string; fields: FieldId[]; /** Own blocks only; the others are named by the app. */ title?: string; art?: string }
 /** The day's page: its blocks and their fields, in order. Habits keep the order of their own list. */
 export const blocksOf = (s: Settings): Block[] =>
   inOrder<Block>([...BLOCKS, ...(s.blocks ?? []).map((b) => ({ ...b, fields: [] }))], (b) => b.id, s.layoutOrder).map((b) => {

@@ -43,3 +43,36 @@ export function fitLabels(labels: Label[], width: number): Placed[] {
   }
   return [];
 }
+
+/** A caption and the places it can point at, the best first. */
+export interface NoteAt { xs: number[]; text: string }
+/** Where it stands: over which of its places, on which side of its line, and in which row (0 is the lower one). */
+export type NotePlaced = { note: number; k: number; x: number; side: "right" | "left"; row: 0 | 1 };
+/** A letter of the handwritten captions; how far they stand from their line, and from each other. */
+export const HAND = 8.6, LEAD = 11;
+
+/**
+ * The first `max` captions that fit over a chart without touching each other, the lines or the
+ * edges: in one row while there is room, then in a second one above it.
+ */
+export function placeNotes(notes: NoteAt[], from: number, to: number, max = 3): NotePlaced[] {
+  type Try = NotePlaced & { a: number; b: number };
+  const fits = (p: Try, out: Try[]) => p.a >= from && p.b <= to && out.every((o) =>
+    (p.b + LEAD <= o.a || p.a >= o.b + LEAD || p.row !== o.row)
+    // A line comes down from the upper row through the lower one: it needs a free place there.
+    && (p.row <= o.row || p.x < o.a - 5 || p.x > o.b + 5) && (o.row <= p.row || o.x < p.a - 5 || o.x > p.b + 5) && Math.abs(p.x - o.x) > 5);
+  const ways = notes.map(({ xs, text }, note) => {
+    const w = text.length * HAND + LEAD;
+    return ([0, 1] as const).flatMap((row) => xs.flatMap((x, k) => (["right", "left"] as const).map((side): Try => ({ note, k, x, side, row, a: side === "right" ? x - 3 : x - w, b: side === "right" ? x + w : x + 3 }))));
+  });
+  // The first caption tries each of its places in turn, and the rest go where they can: whichever leaves room for most of them.
+  let best: Try[] = [];
+  for (const start of ways[0]?.filter((p) => p.row === 0 && fits(p, [])) ?? []) {
+    const out = [start];
+    for (const way of ways.slice(1)) { const p = out.length < max && way.find((q) => fits(q, out)); if (p) out.push(p); }
+    if (out.length > best.length) best = out;
+  }
+  // The first one too wide for this chart leaves its place to the others.
+  if (!best.length && notes.length > 1) return placeNotes(notes.slice(1), from, to, max).map((p) => ({ ...p, note: p.note + 1 }));
+  return best.map(({ a: _, b: __, ...p }) => p);
+}

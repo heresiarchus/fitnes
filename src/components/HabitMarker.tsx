@@ -7,6 +7,8 @@ import { isPlain, joinSpan, optionsOf, spanEnds } from "../lib/habits";
 import { spanMinutes } from "../lib/own";
 import type { Habit } from "../lib/types";
 import { HABIT_STATUSES } from "../lib/types";
+import { Answers } from "./Answers";
+import { Art, artOf } from "./Art";
 import { ChipScale } from "./ChipScale";
 import { Head } from "./Head";
 import { Stepper } from "./Stepper";
@@ -43,25 +45,14 @@ export function HabitMarker({ habit, row, onChange: save, note, compact = false,
   const word = m?.unit ? unitFor(row.value === "" ? m.min ?? 0 : Number(row.value), m.unit) : "", unit = word && ` ${word}`;
   const min = m?.min ?? 0, max = m?.max ?? 10, step = m?.step || 1;
 
+  /** What still counts on a bad day: behind the name, or in sight when the name is the card's title. */
+  const least = habit.minVersion && !plain ? t("habit.min", { min: habit.minVersion }) : undefined;
+
   let control;
   if (type === "status") {
-    control = (
-      <div className="seg full" role="radiogroup" aria-label={habit.title}>
-        {HABIT_STATUSES.map((s) => (
-          <button key={s} type="button" role="radio" aria-checked={row.status === s} className={row.status === s ? "on" : ""}
-            onClick={() => onChange({ ...row, status: row.status === s ? "" : s })}>{t(`habit.status.${s}`)}</button>
-        ))}
-      </div>
-    );
+    control = <Answers label={habit.title} value={row.status} items={HABIT_STATUSES.map((v) => ({ v, text: t(`habit.status.${v}`) }))} onPick={(v) => onChange({ ...row, status: row.status === v ? "" : v as HabitRow["status"] })} />;
   } else if (type === "yesno") {
-    control = (
-      <div className="seg full" role="radiogroup" aria-label={habit.title}>
-        {(["yes", "no"] as const).map((v) => (
-          <button key={v} type="button" role="radio" aria-checked={row.value === v} className={row.value === v ? "on" : ""}
-            onClick={() => setValue(row.value === v ? "" : v)}>{t(v === "yes" ? "ctx.yes" : "ctx.no")}</button>
-        ))}
-      </div>
-    );
+    control = <Answers label={habit.title} value={row.value} items={[{ v: "yes", text: t("ctx.yes") }, { v: "no", text: t("ctx.no") }]} onPick={(v) => setValue(row.value === v ? "" : v)} />;
   } else if (type === "count") {
     control = <div className="measure-row"><Stepper value={row.value} onChange={setValue} step={step} min={min} max={max} decimals={step < 1 ? 1 : 0} label={habit.title} />{unit && <span className="unit">{word}</span>}</div>;
   } else if (type === "slider") {
@@ -100,26 +91,15 @@ export function HabitMarker({ habit, row, onChange: save, note, compact = false,
     control = <Span key={row.status === "rest" ? "skipped" : "given"} value={row.value} onChange={setValue} label={habit.title} />;
   } else if (type === "multi") {
     const on = optionsOf(row.value), all = [...(m?.options ?? []), ...on.filter((o) => !m?.options?.includes(o))];
-    control = (
-      <div className="choice-row" role="group" aria-label={habit.title}>
-        {all.map((o) => (
-          <button key={o} type="button" aria-pressed={on.includes(o)} className={"chip" + (on.includes(o) ? " on" : "")} onClick={() => setValue(all.filter((x) => (x === o ? !on.includes(o) : on.includes(x))).join(", "))}>{o}</button>
-        ))}
-      </div>
-    );
+    control = <Answers as="wrap" label={habit.title} value={on} items={all.map((o) => ({ v: o, text: o }))} onPick={(o) => setValue(all.filter((x) => (x === o ? !on.includes(o) : on.includes(x))).join(", "))} />;
   } else {
-    control = (
-      <div className="choice-row" role="radiogroup" aria-label={habit.title}>
-        {(m?.options ?? []).map((o) => (
-          <button key={o} type="button" role="radio" aria-checked={row.value === o} className={"chip" + (row.value === o ? " on" : "")} onClick={() => setValue(row.value === o ? "" : o)}>{o}</button>
-        ))}
-      </div>
-    );
+    control = <Answers as="wrap" label={habit.title} value={row.value} items={(m?.options ?? []).map((o) => ({ v: o, text: o }))} onPick={(o) => setValue(row.value === o ? "" : o)} />;
   }
 
   return (
     <div className={"habit" + (row.status ? " marked s-" + row.status : "")}>
-      <Head as="label" title={<b className="habit-title">{!untitled && habit.title}{!untitled && !plain && <svg className={"tick" + (ticked ? " on" : "") + (drawn ? " draw" : "")} viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12.5l5.500 5.500L20 7" /></svg>}</b>} help={habit.minVersion && !plain ? t("habit.min", { min: habit.minVersion }) : undefined} />
+      <Head as="label" help={untitled ? undefined : least} sub={untitled ? least : undefined}
+        title={!untitled && <b className="habit-title">{habit.art && <Art name={artOf(habit)} />}{habit.title}{!plain && <svg className={"tick" + (ticked ? " on" : "") + (drawn ? " draw" : "")} viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12.5l5.5 5.5L20 7" /></svg>}</b>} />
       {control}
       {type !== "status" && (!plain || skip || row.status === "rest" || !!m?.target) && (
         <div className="pill-row">

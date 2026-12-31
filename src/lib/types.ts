@@ -144,7 +144,7 @@ export interface Settings {
   /** The blocks and fields of the day's page in the person's own order; what isn't listed keeps its usual place. */
   layoutOrder?: string[];
   /** Blocks of the day's page the person added; their fields are habits with this `block`. */
-  blocks?: { id: string; title: string }[];
+  blocks?: { id: string; title: string; art?: string }[];
   /** Ready sets for different days (see lib/modes.ts). */
   modes?: DayMode[];
   /** The set chosen on a date and on from then until the next choice; "" is the usual record. */
@@ -155,6 +155,8 @@ export interface Settings {
   view?: Record<string, boolean>;
   /** The parts in the person's own order; what isn't listed keeps its usual place. */
   viewOrder?: string[];
+  /** Tiles across the whole width, by their ids in `viewOrder`; absent = the first one. */
+  bigTiles?: string[];
   /** Monday summary already closed for this week (Monday's date). */
   summarySeen?: string;
   updatedAt: string;
@@ -285,6 +287,8 @@ export interface Habit {
   ping?: { time: string; days?: number[] };
   /** Has a tile on the home screen. */
   tile?: true;
+  /** The drawing it is marked with (see components/Art.tsx); absent = the usual one. */
+  art?: string;
   /** Deleted, but days still hold its answers: kept for its name, shown nowhere else. */
   gone?: true;
 }

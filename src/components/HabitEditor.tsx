@@ -6,6 +6,8 @@ import { num } from "../lib/format";
 import type { Habit, HabitMeasure, Lang, MeasureType } from "../lib/types";
 import { iso } from "../lib/date";
 import { MEASURE_TYPES } from "../lib/types";
+import { artOf } from "./Art";
+import { ArtPick } from "./ArtPick";
 import { ask } from "./Ask";
 import { Head } from "./Head";
 import { HabitMarker } from "./HabitMarker";
@@ -55,6 +57,7 @@ export function HabitEditor({ habit, onSave, onDelete, onCancel, blocks }: Props
       <label className="field"><span>{t("habit.name")}</span>
         <input type="text" maxLength={80} value={h.title} placeholder={plain ? t("own.namePh") : undefined} onChange={(e) => setH({ ...h, title: e.target.value })} />
       </label>
+      <ArtPick value={artOf(h)} onChange={(art) => setH({ ...h, art: art === artOf({ block: h.block }) ? undefined : art })} />
       {!plain && <div className="field"><Head as="label" title={t("habit.minVersion")} help={t("h.hb.minVersion")} />
         <input type="text" aria-label={t("habit.minVersion")} maxLength={120} value={h.minVersion} onChange={(e) => setH({ ...h, minVersion: e.target.value })} />
       </div>}

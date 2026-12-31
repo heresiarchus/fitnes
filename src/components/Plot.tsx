@@ -16,7 +16,8 @@ export function Plot({ n, scale, labels, name, top = 14, right = 12, axisText, o
   scale: Scale;
   labels: { i: number; text: string }[];
   name: string;
-  top?: number; right?: number;
+  /** Space above: so many pixels, or as many as is decided once the places along the bottom are known. */
+  top?: number | ((f: Pick<Frame, "l" | "w" | "X">) => number); right?: number;
   /** Words for the value axis; numbers by default. */
   axisText?: (v: number) => string;
   /** Ordinary elements laid over the picture. */
@@ -31,7 +32,8 @@ export function Plot({ n, scale, labels, name, top = 14, right = 12, axisText, o
   const h = Math.round(Math.min(260, Math.max(200, w * 0.5)));
   const l = Math.ceil(Math.max(...ticks.map((v) => say(v).length)) * CHAR) + 10, b = 26;
   const slot = (w - l - right) / Math.max(1, n);
-  const f: Frame = { w, h, l, r: right, t: top, b, slot, X: (i) => l + slot * (i + 0.5), Y: (v) => top + ((h - top - b) * (hi - v)) / (hi - lo || 1) };
+  const X = (i: number) => l + slot * (i + 0.5), t = typeof top === "function" ? (w > 0 ? top({ l, w, X }) : 0) : top;
+  const f: Frame = { w, h, l, r: right, t, b, slot, X, Y: (v) => t + ((h - t - b) * (hi - v)) / (hi - lo || 1) };
   return (
     <div className="plot" ref={box}>
       {w > 0 && (

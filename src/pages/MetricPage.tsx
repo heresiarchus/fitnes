@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { HUES } from "../components/Brand";
-import { Icon, type IconName } from "../components/Card";
+import { Icon } from "../components/Card";
 import { MetricChart } from "../components/MetricChart";
 import { MonthGrid } from "../components/MonthGrid";
+import { dayMarks, useChartNotes } from "../components/useChartNotes";
 import { updateSettings } from "../db";
 import { type MessageKey, type TFn, useI18n } from "../i18n";
 import {
@@ -31,15 +32,15 @@ export interface PeriodState { span: Span; offset: number; custom: { from: strin
 // Three months by default: enough days for the links below the chart (they need 21+).
 export const initialPeriod = (): PeriodState => ({ span: "quarter", offset: 0, custom: { from: iso(new Date(Date.now() - 29 * 864e5)), to: iso(new Date()) } });
 
-interface Cfg { metric: MetricId; second?: MetricId; icon: IconName; hue: [string, string]; kind: "bar" | "line"; agg: "sum" | "mean"; up: boolean; area: Area; unit: MessageKey; zero: boolean }
+interface Cfg { metric: MetricId; second?: MetricId; hue: [string, string]; kind: "bar" | "line"; agg: "sum" | "mean"; up: boolean; area: Area; unit: MessageKey; zero: boolean }
 export const CFG: Record<PageId, Cfg> = {
-  steps: { metric: "steps", icon: "watch", hue: HUES.steps, kind: "bar", agg: "sum", up: true, area: "move", unit: "an.u.steps", zero: true },
-  active: { metric: "active", icon: "move", hue: HUES.move, kind: "bar", agg: "sum", up: true, area: "move", unit: "an.u.min", zero: true },
-  weight: { metric: "weight", icon: "weight", hue: HUES.weight, kind: "line", agg: "mean", up: false, area: "weight", unit: "an.u.kg", zero: false },
-  sleep: { metric: "sleep", icon: "moon", hue: HUES.sleepH, kind: "bar", agg: "mean", up: true, area: "sleep", unit: "an.u.h", zero: true },
-  pulse: { metric: "pulse", icon: "heart", hue: ["#fda4af", "#e11d48"], kind: "line", agg: "mean", up: false, area: "health", unit: "an.u.bpm", zero: false },
-  bp: { metric: "bpSys", second: "bpDia", icon: "heart", hue: ["#fb7185", "#be123c"], kind: "line", agg: "mean", up: false, area: "health", unit: "an.u.mmhg", zero: false },
-  feel: { metric: "feel", icon: "diary", hue: ["#fcd34d", "#d97706"], kind: "line", agg: "mean", up: true, area: "health", unit: "an.u.of5", zero: false },
+  steps: { metric: "steps", hue: HUES.steps, kind: "bar", agg: "sum", up: true, area: "move", unit: "an.u.steps", zero: true },
+  active: { metric: "active", hue: HUES.move, kind: "bar", agg: "sum", up: true, area: "move", unit: "an.u.min", zero: true },
+  weight: { metric: "weight", hue: HUES.weight, kind: "line", agg: "mean", up: false, area: "weight", unit: "an.u.kg", zero: false },
+  sleep: { metric: "sleep", hue: HUES.sleepH, kind: "bar", agg: "mean", up: true, area: "sleep", unit: "an.u.h", zero: true },
+  pulse: { metric: "pulse", hue: ["#fda4af", "#e11d48"], kind: "line", agg: "mean", up: false, area: "health", unit: "an.u.bpm", zero: false },
+  bp: { metric: "bpSys", second: "bpDia", hue: ["#fb7185", "#be123c"], kind: "line", agg: "mean", up: false, area: "health", unit: "an.u.mmhg", zero: false },
+  feel: { metric: "feel", hue: ["#fcd34d", "#d97706"], kind: "line", agg: "mean", up: true, area: "health", unit: "an.u.of5", zero: false },
 };
 
 /** Days with something worth a star on the chart: illness, pain, warning signs, pressure episodes, a bad night. */
@@ -170,6 +171,7 @@ export function MetricView({ days, settings, pid, p, st, onChange, view, setView
   const second = c.second ? group(p.dates, series(days, c.second, p.dates), g, "mean") : undefined;
   // Stars: how many days in each bucket had an episode (pain, warning signs, pressure, a bad night).
   const events = buckets.map((b) => p.dates.filter((d) => d >= b.start && d <= b.end && hasEvent(days[d])).length);
+  const notes = useChartNotes(days, settings, p.dates, buckets, g);
   const smooth = g === "day" ? (pid === "weight" ? trendLine(v) : c.kind === "bar" ? rolling(v, 7) : undefined) : undefined;
   const xs = present(v);
   const goal = pid === "steps" ? settings.goals.find((x) => x.metric === "steps" && x.on)?.target ?? settings.stepGoal
@@ -311,13 +313,14 @@ export function MetricView({ days, settings, pid, p, st, onChange, view, setView
                 {day && <DayCard date={day} entry={days[day]} lang={lang} onOpen={() => nav(`/log?date=${day}`)} />}
               </>
             ) : (<>
-            <MetricChart buckets={buckets} kind={c.kind} second={second} smooth={smooth ?? undefined} goal={goalOnChart} events={events} hue={c.hue}
+            <MetricChart buckets={buckets} kind={c.kind} second={second} smooth={smooth ?? undefined} goal={goalOnChart} events={events} notes={notes} hue={c.hue}
                 label={(b) => `${bucketName(b)}: ${b.v == null ? "—" : num(b.v)}`} tick={tick} picked={picked} onPick={setPicked} zeroBase={c.zero} minSpan={pid === "weight" ? 3 : undefined}
               pop={(b, i) => (
                 <>
                   <span>{bucketName(b)}</span>
                   <b>{b.v == null ? t("an.noDay") : bucketValue(b, i)}</b>
                   {g !== "day" && b.v != null && <small>{t("an.perDayAvg")}</small>}
+                  {g === "day" && dayMarks(days, settings, b.start, t) && <small>{dayMarks(days, settings, b.start, t)}</small>}
                   {events[i] > 0 && <small>{t("an.eventsN", { n: events[i] })}</small>}
                   <button type="button" className="compact primary" onClick={() => {
                     if (g === "day") nav(`/log?date=${b.start}`);

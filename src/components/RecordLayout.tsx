@@ -5,6 +5,8 @@ import { type MessageKey, useI18n } from "../i18n";
 import { iso } from "../lib/date";
 import { type Block, blocksOf, changedLayout, habitField, moved, toGoogle, useOf, usualLayout, withGoogle, withoutBlock, withoutOwn } from "../lib/layout";
 import { DAY_TYPES, type FieldId, type FieldRule, type Habit, type Settings } from "../lib/types";
+import { blockArt } from "./Art";
+import { ArtPick } from "./ArtPick";
 import { ask } from "./Ask";
 import { Chevron } from "./Card";
 import { blockTitle, fieldTitle, ruleText, useName, usesOf } from "./fieldText";
@@ -65,9 +67,9 @@ function UsualLayout({ settings }: { settings: Settings }) {
   /** Whether it is asked at all is decided beside the editor, so what is stored about that stays. */
   const save = (h: Habit) => { setEditing(null); void updateSettings((s) => ({ habits: s.habits.map((x) => (x.id === h.id ? { ...h, enabled: x.enabled, activeFrom: x.activeFrom } : x)) })); };
   const drop = async (id: string) => { const days = await liveDays(); setEditing(null); void updateSettings((s) => withoutOwn(s, id, days)); };
-  function name(id: string, title: string) {
+  function name(id: string, title: string, art: string | undefined) {
     setNaming(null);
-    void updateSettings((s) => ({ blocks: id === "new" ? [...(s.blocks ?? []), { id: newId("own"), title }] : s.blocks?.map((b) => (b.id === id ? { ...b, title } : b)) }));
+    void updateSettings((s) => ({ blocks: id === "new" ? [...(s.blocks ?? []), { id: newId("own"), title, art }] : s.blocks?.map((b) => (b.id === id ? { ...b, title, art } : b)) }));
   }
   async function dropBlock(b: Block) {
     if (!b.fields.length || (await ask({ title: t("own.blockDeleteQ", { b: b.title! }), text: t("own.blockDeleteText"), yes: t("common.delete") }))) void updateSettings((s) => withoutBlock(s, b.id));
@@ -128,7 +130,7 @@ function UsualLayout({ settings }: { settings: Settings }) {
                 <HabitEditor habit={{ id: newId("own"), title: "", minVersion: "", enabled: true, activeFrom: today, remind: null, block: b.id, measure: { type: "text" } }} blocks={places} onSave={add} onCancel={() => setAdding(null)} />
               </div>
             )}
-            {naming === b.id && <BlockName title={title} onSave={(v) => name(b.id, v)} onCancel={() => setNaming(null)} />}
+            {naming === b.id && <BlockName title={title} art={b.art} onSave={(v, art) => name(b.id, v, art)} onCancel={() => setNaming(null)} />}
             {takesOwn(b) && adding !== b.id && naming !== b.id && (
               <div className="pill-row lay-acts">
                 <button type="button" className="link" onClick={() => { setAdding(b.id); setEditing(null); }}>{t("own.addField")}</button>
@@ -140,22 +142,23 @@ function UsualLayout({ settings }: { settings: Settings }) {
         );
       })}
       {naming === "new"
-        ? <section className="block"><BlockName title="" onSave={(v) => name("new", v)} onCancel={() => setNaming(null)} /></section>
+        ? <section className="block"><BlockName title="" onSave={(v, art) => name("new", v, art)} onCancel={() => setNaming(null)} /></section>
         : <div className="actions"><button type="button" onClick={() => setNaming("new")}>{t("own.addBlock")}</button></div>}
       {changedLayout(settings) && <div className="actions"><button type="button" onClick={() => void reset()}>{t("lay.reset")}</button></div>}
     </>
   );
 }
 
-/** The name of an own block, saved with the button or Enter. */
-function BlockName({ title, onSave, onCancel }: { title: string; onSave: (v: string) => void; onCancel: () => void }) {
+/** The name of an own block and its drawing, saved with the button or Enter. */
+function BlockName({ title, art, onSave, onCancel }: { title: string; art?: string; onSave: (v: string, art: string | undefined) => void; onCancel: () => void }) {
   const { t } = useI18n();
-  const [v, setV] = useState(title);
+  const [v, setV] = useState(title), [pic, setPic] = useState(art);
   return (
-    <form className="lay-name" onSubmit={(e) => { e.preventDefault(); if (v.trim()) onSave(v.trim()); }}>
+    <form className="lay-name" onSubmit={(e) => { e.preventDefault(); if (v.trim()) onSave(v.trim(), pic); }}>
       <label className="field"><span>{t("own.blockName")}</span><input type="text" autoFocus maxLength={40} value={v} placeholder={t("own.blockPh")} onChange={(e) => setV(e.target.value)} /></label>
+      <ArtPick value={blockArt(pic)} onChange={(x) => setPic(x === "own" ? undefined : x)} />
       <div className="pill-row">
-        <button type="submit" className="primary compact" disabled={!v.trim() || v.trim() === title}>{t("common.save")}</button>
+        <button type="submit" className="primary compact" disabled={!v.trim() || (v.trim() === title && pic === art)}>{t("common.save")}</button>
         <button type="button" className="compact" onClick={onCancel}>{t("common.cancel")}</button>
       </div>
     </form>

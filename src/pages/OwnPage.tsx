@@ -1,8 +1,9 @@
 import { type MouseEvent, type ReactNode, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { HUES } from "../components/Brand";
-import { Icon } from "../components/Card";
+import { Art, artOf } from "../components/Art";
 import { MetricChart } from "../components/MetricChart";
+import { dayMarks, useChartNotes } from "../components/useChartNotes";
 import { type MessageKey, useI18n } from "../i18n";
 import { type Bucket, change, diffMeans, type Grouping, group, linkStrength, mean, type MetricId, present, spearman, streaks, sum, type Vals } from "../lib/analytics";
 import { ddmm, iso, parseIso } from "../lib/date";
@@ -73,6 +74,7 @@ function Own({ h, days, settings }: { h: Habit; days: DaysMap; settings: Setting
   const by = kind === "time" ? 1 / 60 : kind === "share" ? 100 : 1;
   const g: Grouping = p.dates.length <= 35 ? "day" : p.dates.length <= 200 ? "week" : "month";
   const buckets = drawn ? group(p.dates, v.map((x) => (x == null ? null : x * by)), g, "mean") : [];
+  const notes = useChartNotes(days, settings, p.dates, buckets, g);
   const name = (b: Bucket) => (g === "day" ? parseIso(b.start).toLocaleDateString(loc, { day: "numeric", month: "short" }) : g === "week" ? `${ddmm(b.start)}–${ddmm(b.end)}` : monthName(b.start, lang));
   const tick = (b: Bucket) => (g === "day" ? b.start.slice(8).replace(/^0/, "") : g === "week" ? ddmm(b.start) : parseIso(b.start).toLocaleDateString(loc, { month: "short" }));
   const told = (b: Bucket) => (b.v == null ? "—" : say(b.v / by));
@@ -107,7 +109,7 @@ function Own({ h, days, settings }: { h: Habit; days: DaysMap; settings: Setting
     <>
       <header className="page-head">
         <Link className="back" to={fromHome ? "/" : "/more"} onClick={back}>{t(fromHome ? "an.back" : "an.backMore")}</Link>
-        <div className="head-line mhead" data-c={icon}><span className="card-ic"><Icon name={icon} /></span><h1>{h.title}</h1></div>
+        <div className="head-line mhead" data-c={icon}><span className="card-ic"><Art name={artOf(h)} /></span><h1>{h.title}</h1></div>
       </header>
       <PeriodBar st={st} p={p} onChange={onPeriod} />
       <section className="block mmain" data-c={icon}>
@@ -118,13 +120,14 @@ function Own({ h, days, settings }: { h: Habit; days: DaysMap; settings: Setting
               <span>{t(kind === "share" ? "own.h.share" : "own.h.mean")}</span>
               {versus && <em className="same">{versus} {t("an.vsPrev")}</em>}
             </div>
-            <MetricChart buckets={buckets} kind={kind === "time" ? "line" : "bar"} goal={kind === "number" ? m?.target ?? null : null} hue={hue} label={(b) => `${name(b)}: ${told(b)}`} tick={tick}
+            <MetricChart buckets={buckets} kind={kind === "time" ? "line" : "bar"} goal={kind === "number" ? m?.target ?? null : null} notes={notes} hue={hue} label={(b) => `${name(b)}: ${told(b)}`} tick={tick}
               picked={picked} onPick={setPicked} zeroBase={kind !== "time"} minSpan={kind === "time" ? 2 : undefined}
               axisText={kind === "time" ? (x) => ownNumber(h, x * 60, t, lang) : kind === "span" ? (x) => ownNumber(h, x, t, lang, false) : kind === "share" ? (x) => `${x}%` : undefined}
               pop={(b) => (
                 <>
                   <span>{name(b)}</span>
                   <b>{b.v == null ? t("an.noDay") : g === "day" ? answerText(h, markOf(days[b.start], h.id)!, t, lang) : told(b)}</b>
+                  {g === "day" && dayMarks(days, settings, b.start, t) && <small>{dayMarks(days, settings, b.start, t)}</small>}
                   {g === "day" ? <button type="button" className="compact primary" onClick={() => nav(`/log?date=${b.start}`)}>{t("an.open.day")}</button>
                     : <button type="button" className="compact primary" onClick={() => onPeriod({ span: "custom", offset: 0, custom: { from: b.start, to: b.end } })}>{t(g === "month" ? "own.openMonth" : "an.open.week")}</button>}
                 </>

@@ -2,15 +2,13 @@ import { Fragment, lazy, type ReactNode, Suspense } from "react";
 import { AccountWarning } from "../components/AccountWarning";
 import { DutyMark } from "../components/DutyMark";
 import { HabitsToday } from "../components/HabitsToday";
-import { HeightPrompt } from "../components/HeightPrompt";
 import { Hero } from "../components/Hero";
 import { ModePicker } from "../components/ModePicker";
+import { Notes } from "../components/Notes";
 import { QuestionsCard } from "../components/QuestionsCard";
 import { WeekTiles } from "../components/WeekTiles";
 import { WeekWeather } from "../components/WeekWeather";
 import { ViewLink } from "../components/ViewLayout";
-import { WidgetHint } from "../components/WidgetHint";
-import { YesterdayCard } from "../components/Yesterday";
 import { useToday } from "../clock";
 import { type MessageKey, useI18n } from "../i18n";
 import { ddmm, iso, mondayOf, parseIso, weekDates } from "../lib/date";
@@ -40,15 +38,13 @@ export function Overview({ days, settings }: { days: DaysMap; settings: Settings
     <>
       <Hero days={days} settings={settings} />
       <AccountWarning />
-      <YesterdayCard days={days} settings={settings} />
-      <WidgetHint settings={settings} />
       {flags.length > 0 && (
         <div className="alert">
           <b>{t("overview.lastFlags")}:</b>{" "}
           {flags.map((f) => ddmm(f.date) + " " + t(`flag.${f.flag}` as MessageKey)).join("; ")}
         </div>
       )}
-      <HeightPrompt settings={settings} hasData={Object.keys(days).length > 0} />
+      <Notes days={days} settings={settings} />
       {viewOf(settings, "home").map((id) => <Fragment key={id}>{parts[id.slice(5)]}</Fragment>)}
       <ViewLink list="home" />
     </>

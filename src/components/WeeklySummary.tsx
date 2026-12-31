@@ -6,7 +6,7 @@ import { fmtInt } from "../lib/format";
 import { weekLetter } from "../lib/letter";
 import type { DaysMap, Settings } from "../lib/types";
 import { type Fact, weeklySummary } from "../lib/weekly";
-import { Icon } from "./Card";
+import { Art } from "./Art";
 
 const bold = (text: string) => text.split("*").map((x, i) => (i % 2 ? <b key={i}>{x}</b> : x));
 
@@ -21,7 +21,7 @@ export function WeeklySummary({ days, settings, always = false }: { days: DaysMa
   return (
     <section className="block weekly" data-c="table">
       <div className="head-row">
-        <span className="head-line"><span className="card-ic"><Icon name="table" /></span><h2>{t("wk.title")}</h2></span>
+        <span className="head-line"><span className="card-ic"><Art name="table" /></span><h2>{t("wk.title")}</h2></span>
         <small className="status">{ddmm(s.week[0])}–{ddmm(s.week[1])}</small>
       </div>
       <div className="wk-letter">{paragraphs.map((p, i) => <p key={i}>{bold(p)}</p>)}</div>
