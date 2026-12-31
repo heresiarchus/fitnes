@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n";
+import { unitFor } from "../i18n/plural";
 import { type HabitRow, markFromRow } from "../lib/dayForm";
 import { fmt, hmin } from "../lib/format";
 import { isPlain, joinSpan, optionsOf, spanEnds } from "../lib/habits";
@@ -38,7 +39,8 @@ export function HabitMarker({ habit, row, onChange: save, note, compact = false,
   const did = row.status === "done" || row.status === "min", plain = isPlain(habit);
   // The status follows the answer: without one it is gone too, or the day would still count it as given.
   const setValue = (v: string) => onChange({ ...row, value: v, status: "" });
-  const unit = m?.unit ? ` ${m.unit}` : "";
+  // "1 чашка", "5 чашок": the word goes with the number shown, and the target has a word of its own.
+  const word = m?.unit ? unitFor(row.value === "" ? m.min ?? 0 : Number(row.value), m.unit) : "", unit = word && ` ${word}`;
   const min = m?.min ?? 0, max = m?.max ?? 10, step = m?.step || 1;
 
   let control;
@@ -61,7 +63,7 @@ export function HabitMarker({ habit, row, onChange: save, note, compact = false,
       </div>
     );
   } else if (type === "count") {
-    control = <div className="measure-row"><Stepper value={row.value} onChange={setValue} step={step} min={min} max={max} decimals={step < 1 ? 1 : 0} label={habit.title} />{unit && <span className="unit">{m!.unit}</span>}</div>;
+    control = <div className="measure-row"><Stepper value={row.value} onChange={setValue} step={step} min={min} max={max} decimals={step < 1 ? 1 : 0} label={habit.title} />{unit && <span className="unit">{word}</span>}</div>;
   } else if (type === "slider") {
     const v = row.value === "" ? min : Number(row.value);
     control = (
@@ -78,7 +80,7 @@ export function HabitMarker({ habit, row, onChange: save, note, compact = false,
     control = (
       <div className={"measure-drum" + (row.value === "" ? " pending" : "")}>
         <Wheel items={items} index={Math.max(0, Math.min(items.length - 1, idx))} onChange={(i) => setValue(String(Math.round((min + i * step) * 100) / 100))} label={habit.title} />
-        {unit && <span className="unit">{m!.unit}</span>}
+        {unit && <span className="unit">{word}</span>}
       </div>
     );
   } else if (type === "scale") {
@@ -122,7 +124,7 @@ export function HabitMarker({ habit, row, onChange: save, note, compact = false,
       {type !== "status" && (!plain || skip || row.status === "rest" || !!m?.target) && (
         <div className="pill-row">
           {(!plain || skip || row.status === "rest") && <button type="button" className={"pill" + (row.status === "rest" ? " on" : "")} aria-pressed={row.status === "rest"} onClick={() => onChange({ ...row, value: "", status: row.status === "rest" ? "" : "rest" })}>{t(plain ? "own.skip" : "habit.status.rest")}</button>}
-          {m?.target ? <span className="status">{t(m.atMost ? "own.limit" : "habit.target", { n: fmt(m.target, lang, m.target % 1 ? 1 : 0), unit })}</span> : null}
+          {m?.target ? <span className="status">{t(m.atMost ? "own.limit" : "habit.target", { n: fmt(m.target, lang, m.target % 1 ? 1 : 0), unit: m.unit ? ` ${unitFor(m.target, m.unit)}` : "" })}</span> : null}
         </div>
       )}
       {compact || plain ? null : row.status === "rest" ? <span className="status">{t("habit.say.rest")}</span> : type === "status" && row.status ? <span className="status">{t(`habit.say.${row.status}`)}</span> : note ? <span className="status">{note}</span> : null}

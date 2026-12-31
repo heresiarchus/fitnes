@@ -18,6 +18,7 @@ import { YesterdayCard } from "../components/Yesterday";
 import { useHour, useOpenedDay, useToday } from "../clock";
 import { deleteDay, deleteItem, saveItem, updateDay, useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
+import { andList } from "../i18n/plural";
 import { addDays, ddmm, iso, parseIso } from "../lib/date";
 import { applyForm, carriedOver, type DayFormState, emptySickBp, emptyTemp, fromFormState, markFromRow, rowFromMark, storedForm, takeStored, type SetRow, sickBpOf, stampRow, tempOf, toFormState } from "../lib/dayForm";
 import { byTime } from "../lib/illness";
@@ -550,7 +551,7 @@ function DayForm({ date, today, entry, days, settings: usual, rolled, goTo, onDa
           <button type="button" aria-label={t("form.nextDay")} onClick={() => shift(1)} disabled={date >= today}>›</button>
         </div>
         <p className={"day-left" + (left.length ? "" : " done")}>
-          {left.length ? t("day.left", { list: left.join(", ") }) : evening || f.feel ? t("day.allDone") : t("day.morningDone")}
+          {left.length ? t("day.left", { list: andList(left, lang) }) : !missing.length ? t("day.allDone") : t("day.morningDone")}
           {(saveErr || savedAt) && <small className={saveErr ? "err" : ""}>{saveErr || t("day.saved", { t: savedAt! })}</small>}
         </p>
         <SamsungLine entry={entry} settings={settings} onNoWeight={() => set("weightChoice", "no")} />

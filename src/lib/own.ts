@@ -1,4 +1,5 @@
 import type { TFn } from "../i18n";
+import { unitFor } from "../i18n/plural";
 import { type MetricId, present, type Vals, VALUE } from "./analytics";
 import { addDays, iso, parseIso } from "./date";
 import { clock, fmt, hmin } from "./format";
@@ -91,7 +92,7 @@ export function ownNumber(h: Habit, v: number, t: TFn, lang: Lang, unit = true):
   if (k === "span") return hmin(v * 60) + (unit ? ` ${t("an.u.h")}` : "");
   if (k !== "number") return `${Math.round(v * 100)}%`;
   const text = fmt(v, lang, Number.isInteger(Math.round(v * 10) / 10) ? 0 : 1);
-  return !unit ? text : m?.type === "scale" ? `${text} / ${m.max ?? 5}` : text + (m?.unit ? ` ${m.unit}` : "");
+  return !unit ? text : m?.type === "scale" ? `${text} / ${m.max ?? 5}` : text + (m?.unit ? ` ${unitFor(v, m.unit)}` : "");
 }
 
 /** The day's answer as people say it. */

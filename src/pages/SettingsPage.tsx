@@ -469,6 +469,12 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
             </select>
           </div>
         </div>
+        <SubH title={t("wk.title")} help={t("h.look.letter")} />
+        <div className="seg full" role="radiogroup" aria-label={t("wk.title")}>
+          {([undefined, "calm"] as const).map((x) => (
+            <button key={String(x)} type="button" role="radio" aria-checked={settings.letterTone === x} className={settings.letterTone === x ? "on" : ""} onClick={() => void updateSettings({ letterTone: x })}>{t(x ? "wk.tone.calm" : "wk.tone.push")}</button>
+          ))}
+        </div>
       </section>
         </>
       )}

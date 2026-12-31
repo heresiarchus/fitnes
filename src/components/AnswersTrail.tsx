@@ -5,7 +5,7 @@ import { Landscape } from "./Landscape";
 
 /** "3 із 9 відповідей"; the word follows the second number. */
 export const answeredText = (t: TFn, done: number, total: number) =>
-  done >= total ? t("day.allAnswered") : t(total % 10 === 1 && total % 100 !== 11 ? "day.answeredOne" : "day.answered", { n: done, of: total });
+  done >= total ? t("day.allAnswered") : t("day.answered", { n: done, of: total });
 
 /** The day's questions as a path: each answer is a step, the last one brings the person to the flag. */
 export function AnswersTrail({ date, done, total, children }: { date: string; done: number; total: number; children?: ReactNode }) {

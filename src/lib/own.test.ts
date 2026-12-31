@@ -60,7 +60,7 @@ describe("own fields in numbers", () => {
   });
   it("answers are said in words", () => {
     const say = (h: Habit, d: DayEntry) => answerText(h, d.habitLog![0], t, "uk");
-    expect(say(own("a", { type: "count", unit: "чашок" }), day(D, "a", 2))).toBe("2 чашок");
+    expect(say(own("a", { type: "count", unit: "чашок" }), day(D, "a", 2))).toBe("2 чашки");
     expect(say(own("a", { type: "count", unit: "км" }), day(D, "a", 2.5))).toBe("2,5 км");
     expect(say(own("a", { type: "span" }), day(D, "a", "22:15–06:40"))).toBe("22:15–06:40 (8:25)");
     expect(say(own("a", { type: "yesno" }), day(D, "a", "no", "no"))).toBe("ні");

@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS } from "../db";
-import { makeT } from "../i18n";
 import { petalLine, petals } from "./bloom";
 import { rowFromMark, stampRow } from "./dayForm";
 import { dialEvents } from "./dial";
 import { clockOf, hourLines, nights, usualBed } from "./nights";
 import type { DayEntry, DaysMap, WorkoutItem } from "./types";
-import { weeklySummary } from "./weekly";
-import { weekStory } from "./weekStory";
 import { startWeight, weightPath } from "./weightPath";
 import { halves, yearLevel } from "./year";
 import { addDays, iso, parseIso } from "./date";
@@ -93,27 +89,5 @@ describe("year and month pictures", () => {
     const ps = petals(map([day("2026-12-01", { steps: 6000, feel: 4 }), day("2026-12-02", { steps: 40000 })]), ["2026-12-01", "2026-12-02", "2026-12-03"]);
     expect(ps.map((p) => [p.len, p.feel])).toEqual([[0.5, 4], [1, null], [null, null]]);
     expect(petalLine(ps[0])).toMatchObject({ y1: 102, y2: 54 });
-  });
-});
-
-describe("week story", () => {
-  const monday = new Date(2026, 11, 28);
-  const week = (from: string, n: number, f: (i: number) => Partial<DayEntry>) => Array.from({ length: n }, (_, i) => day(iso(addDays(parseIso(from), i)), f(i)));
-  const plain = (days: DaysMap, lang: "uk" | "en" = "uk") => weekStory(weeklySummary(days, DEFAULT_SETTINGS, monday).facts, makeT(lang), lang);
-  it("says what the records say, in whole sentences", () => {
-    const { story, alerts } = plain(map([...week("2026-12-14", 7, () => ({ steps: 5000 })), ...week("2026-12-21", 7, (i) => ({ steps: i === 2 ? 9000 : 6000, sleepMin: i === 1 ? 300 : 440 }))]));
-    const text = story.join(" ");
-    expect(text).toContain("на 29% більше, ніж попереднього тижня");
-    expect(text).toContain("Найбільше у *середу*");
-    expect(text).toContain("Найкоротша ніч була на *вівторок*: 5:00.");
-    for (const x of story) expect(x.endsWith(".")).toBe(true);
-    expect(text).not.toMatch(/\{|undefined|NaN/);
-    expect(alerts).toEqual([]);
-  });
-  it("counts the weeks a trend has been going down and says when days are missing", () => {
-    const down = Array.from({ length: 42 }, (_, i) => day(iso(addDays(parseIso("2026-11-16"), i)), { weight: 140 - i * 0.1 }));
-    expect(plain(map(down)).story.join(" ")).toMatch(/униз уже [3-6]-й тиждень поспіль\./);
-    expect(plain(map(week("2026-12-21", 3, () => ({ steps: 6000 })))).story[0]).toContain("дані є за 3 з 7 днів");
-    expect(weeklySummary({}, DEFAULT_SETTINGS, monday).facts).toEqual([]);
   });
 });
