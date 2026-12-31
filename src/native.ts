@@ -6,7 +6,7 @@ import type { MessageKey, TFn } from "./i18n";
 import { GOAL_DEFS, goalProgress } from "./lib/goals";
 import { iso } from "./lib/date";
 import { fmt, fmtInt } from "./lib/format";
-import { eveningDay, eveningMissing } from "./lib/due";
+import { dueName, eveningDay, eveningMissing } from "./lib/due";
 import { EVENING_ID, EVENINGS_AHEAD, type PlannedReminder, planReminders, styleOf } from "./lib/reminders";
 import { getSnooze, setSnooze } from "./lib/snooze";
 import type { DaysMap, Lang, ReminderStyle, Settings } from "./lib/types";
@@ -147,7 +147,7 @@ function eveningNow(settings: Settings, days: DaysMap, diary?: ReadonlySet<strin
 
 /** The text names what the evening still lacks, as of planning time. */
 function eveningText(p: PlannedReminder, settings: Settings, days: DaysMap, t: TFn, diary?: ReadonlySet<string>) {
-  const names = eveningMissing(settings, days[p.date], p.date, diary).map((m) => (m.kind === "habit" ? m.habit.title : t(`day.left.${m.kind}`)));
+  const names = eveningMissing(settings, days[p.date], p.date, diary).map((m) => dueName(m, t));
   return { title: t("remind.missing.title"), body: names.length ? t("remind.missing.body", { list: names.join(", ") }) : t("remind.missing.generic") };
 }
 

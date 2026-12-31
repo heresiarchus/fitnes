@@ -4,10 +4,9 @@ import { useDayPhase, useToday } from "../clock";
 import { useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { dayTitle } from "../lib/date";
-import { dayAnswers, toFormState } from "../lib/dayForm";
+import { dayAnswers } from "../lib/layout";
 import { fmt, fmtInt } from "../lib/format";
 import { goalValue } from "../lib/goals";
-import { activeHabits } from "../lib/habits";
 import type { DayEntry, GoalMetric, Settings } from "../lib/types";
 import { mainGoal } from "../lib/week";
 import { skyBehindBars } from "../look";
@@ -37,8 +36,7 @@ export function Hero({ day, settings }: { day: DayEntry | undefined; settings: S
   const share = goal ? Math.min(1, (value ?? 0) / goal.target) : null;
   const left = goal ? goal.target - (value ?? 0) : 0;
   const unit = t(`hero.u.${metric}` as MessageKey);
-  const habits = activeHabits(settings.habits, today);
-  const answers = dayAnswers(toFormState(day, "light", null, habits), habits, false, diary === undefined || diary.some((d) => d.date === today));
+  const answers = dayAnswers(settings, today, day, diary === undefined || diary.some((d) => d.date === today));
 
   const refresh = useRefresh();
   const pull = usePull(!!refresh, () => refresh?.run());

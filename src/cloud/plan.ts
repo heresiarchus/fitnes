@@ -1,4 +1,4 @@
-import { mergeDays } from "../lib/merge";
+import { mergeDays, mergeSettings } from "../lib/merge";
 import type { DayEntry, Item, Settings, SheetsConfig, SyncConfig } from "../lib/types";
 
 export type RowKind = "day" | "item" | "settings" | "secret";
@@ -31,6 +31,7 @@ const key = (kind: RowKind, id: string) => `${kind}:${id}`;
  * copies; local records whose version differs from what the server last had are pushed,
  * unless the server just sent a newer one. A day changed on both sides is put together answer
  * by answer: the watch's steps written here must not wipe out the evening filled in elsewhere.
+ * The settings are put together the same way.
  * Deletions travel as tombstones.
  */
 export function planSync(local: LocalSnapshot, remote: Row[], syncedBefore: Record<string, string>): Plan {
@@ -41,6 +42,7 @@ export function planSync(local: LocalSnapshot, remote: Row[], syncedBefore: Reco
   const items = new Map(local.items.map((i) => [i.id, i]));
   /** Days changed on both sides: what to write to the account, or null when it already has it all. */
   const joined = new Map<string, DayEntry | null>();
+  let settings = local.settings;
 
   for (const r of remote) {
     synced[key(r.kind, r.id)] = r.data.updatedAt;
@@ -55,7 +57,9 @@ export function planSync(local: LocalSnapshot, remote: Row[], syncedBefore: Reco
       const l = items.get(r.id);
       if (!l || r.data.updatedAt > l.updatedAt) out.items.push(r.data as unknown as Item);
     } else if (r.kind === "settings") {
-      if (!local.settings || r.data.updatedAt > local.settings.updatedAt) out.settings = r.data as unknown as Settings;
+      const theirs = r.data as unknown as Settings;
+      settings = local.settings ? mergeSettings(local.settings, theirs) : theirs;
+      if (settings !== local.settings) out.settings = settings;
     } else {
       const l = local.secrets[r.id];
       if (!l || r.data.updatedAt > l.updatedAt) out.secrets[r.id] = r.data as Secret;
@@ -75,22 +79,29 @@ export function planSync(local: LocalSnapshot, remote: Row[], syncedBefore: Reco
     else if (j) out.push.push({ kind: "day", id: j.date, data: j as unknown as Row["data"], updated_at: j.updatedAt });
   }
   for (const i of local.items) consider("item", i.id, i);
-  if (local.settings) consider("settings", "main", local.settings);
+  if (settings) consider("settings", "main", settings);
   for (const [id, s] of Object.entries(local.secrets)) consider("secret", id, s);
   return out;
 }
 
 /**
  * The rows to write, after a last look at what the account holds for them now. A version this
- * device hasn't seen was written by another one a moment ago: a day is put together with it (and
- * `days` holds the result for this device), anything else is left alone when theirs is newer.
+ * device hasn't seen was written by another one a moment ago: a day and the settings are put
+ * together with it (`days` and `settings` hold the result for this device), anything else is left
+ * alone when theirs is newer.
  */
-export function settle(rows: Row[], server: Row[], seen: Record<string, string>): { write: Row[]; days: DayEntry[] } {
+export function settle(rows: Row[], server: Row[], seen: Record<string, string>): { write: Row[]; days: DayEntry[]; settings?: Settings } {
   const there = new Map(server.map((r) => [key(r.kind, r.id), r]));
-  const out: { write: Row[]; days: DayEntry[] } = { write: [], days: [] };
+  const out: { write: Row[]; days: DayEntry[]; settings?: Settings } = { write: [], days: [] };
   for (const r of rows) {
     const k = key(r.kind, r.id), s = there.get(k);
     if (!s || s.data.updatedAt === seen[k]) { out.write.push(r); continue; }
+    if (r.kind === "settings") {
+      const ours = r.data as unknown as Settings, theirs = s.data as unknown as Settings, both = mergeSettings(ours, theirs);
+      if (both !== ours) out.settings = both;
+      if (both !== theirs) out.write.push({ ...r, data: both as unknown as Row["data"], updated_at: both.updatedAt });
+      continue;
+    }
     if (r.kind !== "day") { if (!(Date.parse(s.updated_at) > Date.parse(r.updated_at))) out.write.push(r); continue; }
     const ours = r.data as unknown as DayEntry, theirs = s.data as unknown as DayEntry, both = mergeDays(ours, theirs);
     if (both !== ours) out.days.push(both);

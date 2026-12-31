@@ -3,7 +3,7 @@ import { db, type CloudState, getSecrets, getSettings, localChanges, putSecret, 
 import { cloud } from "./client";
 import { cloudConfigured } from "./config";
 import { mergeDays } from "../lib/merge";
-import type { DayEntry } from "../lib/types";
+import type { DayEntry, Settings } from "../lib/types";
 import { planSync, type Row, settle } from "./plan";
 
 export interface CloudStatus { state: "off" | "signedOut" | "syncing" | "idle" | "error"; lastAt?: string; error?: string }
@@ -40,24 +40,26 @@ const PUSH_CHUNK = 100;
 
 /**
  * Writes local changes. Another device may have written the same record after this one pulled:
- * then the two are settled first (see `settle`). Returns what was written, and the days this
- * device should hold now.
+ * then the two are settled first (see `settle`). Returns what was written, and the days and the
+ * settings this device should hold now.
  */
-async function push(userId: string, rows: Row[], seen: Record<string, string>): Promise<{ done: Row[]; days: DayEntry[] }> {
+async function push(userId: string, rows: Row[], seen: Record<string, string>): Promise<{ done: Row[]; days: DayEntry[]; settings?: Settings }> {
   const c = (await cloud())!;
   const done: Row[] = [], days: DayEntry[] = [];
+  let settings: Settings | undefined;
   for (let i = 0; i < rows.length; i += PUSH_CHUNK) {
     const chunk = rows.slice(i, i + PUSH_CHUNK);
     const { data, error: readError } = await c.from("records").select("kind,id,data,updated_at").in("id", chunk.map((r) => r.id));
     if (readError) throw new Error(readError.message);
     const ours = settle(chunk, (data ?? []) as Row[], seen);
     days.push(...ours.days);
+    settings ??= ours.settings;
     if (!ours.write.length) continue;
     const { error } = await c.from("records").upsert(ours.write.map((r) => ({ user_id: userId, kind: r.kind, id: r.id, data: r.data, updated_at: r.updated_at })), { onConflict: "user_id,kind,id" });
     if (error) throw new Error(error.message);
     done.push(...ours.write);
   }
-  return { done, days };
+  return { done, days, settings };
 }
 
 /** Puts days from the account in place; one changed here since `from` was read is put together with it. */
@@ -111,6 +113,7 @@ async function once() {
       if (sent.days.length) await db.transaction("rw", db.days, () => takeDays(sent.days, now));
       for (const r of sent.done) plan.synced[`${r.kind}:${r.id}`] = r.data.updatedAt;
       for (const d of sent.days) plan.synced[`day:${d.date}`] = d.updatedAt;
+      if (sent.settings) { await putSyncedSettings(sent.settings); plan.synced["settings:main"] = sent.settings.updatedAt; }
     }
     const lastServerAt = remote.reduce<string | null>((m, r) => (r.server_at && (!m || r.server_at > m) ? r.server_at : m), st.lastServerAt);
     const lastAt = new Date().toISOString();

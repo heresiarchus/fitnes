@@ -137,9 +137,29 @@ export interface Settings {
   heightAsked?: boolean;
   /** Weekly active-minutes goal (WHO: 150–300). */
   activeWeekGoal?: number;
+  /** What the day's record asks for, by field (see lib/layout.ts); a field not listed is as it always was. */
+  layout?: Partial<Record<FieldId, FieldRule>>;
+  /** The blocks and fields of the day's page in the person's own order; what isn't listed keeps its usual place. */
+  layoutOrder?: string[];
   /** Monday summary already closed for this week (Monday's date). */
   summarySeen?: string;
   updatedAt: string;
+  /** When each setting was last changed, to join copies from two devices (see lib/merge.ts). */
+  stamps?: Stamps;
+}
+
+/** The questions of the day's record that come with the app; the person's own ones are habits. */
+export type BuiltInField = "weight" | "steps" | "workouts" | "sleep" | "restingHr" | "strength" | "bpAm" | "bpPm"
+  | "feel" | "energyAm" | "energyPm" | "dayType" | "partner" | "diary" | "note" | "ill" | "pain";
+export type FieldId = BuiltInField | `habit:${string}`;
+export interface FieldRule {
+  /** Asked for until answered, there for whoever wants it, or put away (what was written stays). */
+  use?: "req" | "opt" | "off";
+  /** Asked for only on these weekdays (0 = Sunday), or only on days of these kinds; neither = every day. */
+  days?: number[];
+  types?: DayType[];
+  /** Stretches of dates kept out of the Google table: from the first date up to, not including, the second; no second = still on. */
+  kept?: [from: string, to?: string][];
 }
 
 export type ReminderKind = "weigh" | "evening" | "bp" | "review";

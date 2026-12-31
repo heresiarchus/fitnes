@@ -1,18 +1,12 @@
 import { addDays, iso, parseIso } from "./date";
-import { activeHabits, habitAnswered } from "./habits";
-import type { DayEntry, DaysMap, Habit, Settings } from "./types";
+import { dayAsks, habitField } from "./layout";
+import type { MessageKey, TFn } from "../i18n";
+import type { BuiltInField, DayEntry, DaysMap, Habit, Settings } from "./types";
 
-export type DueItem =
-  | { kind: "weight" }
-  | { kind: "feel" }
-  | { kind: "context" }
-  | { kind: "diary" }
-  | { kind: "bp" }
-  | { kind: "habit"; habit: Habit };
-
-/** Energy in the morning and evening, the kind of day and whether she was around: still unanswered. */
-export const contextMissing = (d: DayEntry | undefined) =>
-  d?.energyAm == null || d?.energyPm == null || !d?.dayType || d?.partnerHere == null;
+/** One thing the day still lacks: a field of the page, or one of the person's habits. */
+export type DueItem = { kind: "field"; id: BuiltInField } | { kind: "habit"; habit: Habit };
+/** What it is called in a list: "вага", "щоденник", or the habit's own name. */
+export const dueName = (m: DueItem, t: TFn) => (m.kind === "habit" ? m.habit.title : t(`day.left.${m.id}` as MessageKey));
 
 export const hm = (s: string | undefined) => { const m = /^(\d{1,2}):(\d{2})$/.exec(s ?? ""); return m ? +m[1] * 60 + +m[2] : null; };
 
@@ -53,14 +47,8 @@ export function eveningDay(s: Settings, days: DaysMap, now: Date): string | null
  * that have a diary entry; without it the diary isn't checked.
  */
 export function eveningMissing(s: Settings, day: DayEntry | undefined, date: string, diary?: ReadonlySet<string>): DueItem[] {
-  const out: DueItem[] = [];
-  if (day?.weight == null && !day?.noWeight) out.push({ kind: "weight" });
-  if (day?.feel == null && !day?.ok && !day?.flags?.length) out.push({ kind: "feel" });
-  if (contextMissing(day)) out.push({ kind: "context" });
-  if (diary && !diary.has(date)) out.push({ kind: "diary" });
-  if (s.reminders.bp.on && !(day?.bp?.e1 || day?.bp?.e2)) out.push({ kind: "bp" });
-  for (const h of activeHabits(s.habits, date)) if (!habitAnswered(day, h)) out.push({ kind: "habit", habit: h });
-  return out;
+  return dayAsks(s, date, day, !diary || diary.has(date)).missing.map((id): DueItem =>
+    (id.startsWith("habit:") ? { kind: "habit", habit: s.habits.find((h) => habitField(h) === id)! } : { kind: "field", id: id as BuiltInField }));
 }
 
 /** What the reminder screen asks for right now, and for which day. */

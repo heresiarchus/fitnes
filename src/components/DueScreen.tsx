@@ -7,7 +7,7 @@ import { type MessageKey, useI18n } from "../i18n";
 import { ddmm, iso } from "../lib/date";
 import { dueItems, type DueItem } from "../lib/due";
 import { fmtKg, num } from "../lib/format";
-import { activeHabits, withMark } from "../lib/habits";
+import { withMark } from "../lib/habits";
 import { previousBp, previousWeight } from "../lib/stats";
 import type { DayEntry, DaysMap, DayType, Habit, Settings } from "../lib/types";
 import { DAY_TYPES } from "../lib/types";
@@ -15,7 +15,8 @@ import { AnswersTrail } from "./AnswersTrail";
 import { DiaryAdd, DiaryList } from "./Diary";
 import { Card, Icon } from "./Card";
 import { HabitMarker } from "./HabitMarker";
-import { dayAnswers, type HabitRow, markFromRow, rowFromMark, stampRow, toFormState } from "../lib/dayForm";
+import { type HabitRow, markFromRow, rowFromMark, stampRow } from "../lib/dayForm";
+import { dayAnswers } from "../lib/layout";
 import { ChipScale } from "./ChipScale";
 import { ScaleButton } from "./ScaleButton";
 import { Stepper } from "./Stepper";
@@ -23,9 +24,12 @@ import { WeightPicker } from "./WeightPicker";
 import { YesterdaySheet } from "./Yesterday";
 
 const SNOOZE_MIN = 30;
+const NO_BP = { sys: "", dia: "", pulse: "" };
 /** How long the screen stays after the last answer, to see it and change one's mind. */
 const CLOSE_MS = 2500;
-const keyOf = (x: DueItem) => (x.kind === "habit" ? "h:" + x.habit.id : x.kind);
+const keyOf = (x: DueItem) => (x.kind === "habit" ? "h:" + x.habit.id : x.id);
+/** Asked together on one card. */
+const CONTEXT = new Set<string>(["energyAm", "energyPm", "dayType", "partner"]);
 
 /**
  * Reminder screen in the spirit of medication apps: once a reminder time has
@@ -72,7 +76,7 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
   const day: DayEntry = days[today] ?? { date: today, updatedAt: "" };
   const prevW = previousWeight(days, today);
   const [w, setW] = useState("");
-  const [bp, setBp] = useState({ sys: "", dia: "", pulse: "" });
+  const [typed, setTyped] = useState<Partial<Record<string, typeof NO_BP>>>({});
   const lastBp = previousBp(days, today);
   const last = lastBp?.e1 ?? lastBp?.m1;
 
@@ -91,13 +95,14 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
     setHeld(null);
   };
 
-  const habits = activeHabits(settings.habits, today);
-  const answers = dayAnswers(toFormState(days[today], "light", null, habits), habits, false, !diary || diary.has(today));
+  const answers = dayAnswers(settings, today, days[today], !diary || diary.has(today));
 
   const ok = (text = "✓") => ({ text, tone: "ok" as const });
+  const context = items.filter((x) => CONTEXT.has(keyOf(x)));
   const render = (it: DueItem) => {
     const done = !live.some((x) => keyOf(x) === keyOf(it));
-    if (it.kind === "weight") {
+    if (it.kind === "habit") return <DueHabit key={it.habit.id} habit={it.habit} date={today} done={done} />;
+    if (it.id === "weight") {
       const value = w || String(prevW?.weight ?? "");
       return (
         <Card key="w" icon="weight" title={t("form.weight")} status={!done ? undefined : ok(day.weight != null ? `${fmtKg(day.weight, lang)} ${t("common.kg")}` : t("form.noWeightChosen"))}>
@@ -112,7 +117,7 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
         </Card>
       );
     }
-    if (it.kind === "feel") {
+    if (it.id === "feel") {
       return (
         <Card key="f" icon="moon" title={t("form.feel")} status={done ? ok() : undefined}>
           <ChipScale value={day.feel == null ? "" : String(day.feel)} onChange={(v) => v && void save({ feel: Number(v) })} values={[1, 2, 3, 4, 5]} label={t("form.feel")} clearable={false} />
@@ -120,33 +125,35 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
         </Card>
       );
     }
-    if (it.kind === "context") {
+    if (CONTEXT.has(it.id)) {
+      if (it !== context[0]) return null;
+      const has = (id: string) => context.some((x) => keyOf(x) === id), all = !live.some((x) => CONTEXT.has(keyOf(x)));
       const scale = (k: "energyAm" | "energyPm") => (
-        <div className="field"><span>{t(k === "energyAm" ? "ctx.energyAm" : "ctx.energyPm")}</span>
+        <div className="field" key={k}><span>{t(k === "energyAm" ? "ctx.energyAm" : "ctx.energyPm")}</span>
           <ChipScale value={day[k] == null ? "" : String(day[k])} onChange={(v) => v && void save({ [k]: Number(v) })} values={[1, 2, 3, 4, 5]} label={t(k === "energyAm" ? "ctx.energyAm" : "ctx.energyPm")} clearable={false} />
         </div>
       );
       return (
-        <Card key="ctx" icon="moon" title={t("ctx.title")} status={done ? ok() : undefined}>
-          {scale("energyAm")}
-          {scale("energyPm")}
-          <label className="field"><span>{t("ctx.dayType")}</span>
+        <Card key="ctx" icon="moon" title={t("ctx.title")} status={all ? ok() : undefined}>
+          {has("energyAm") && scale("energyAm")}
+          {has("energyPm") && scale("energyPm")}
+          {has("dayType") && <label className="field"><span>{t("ctx.dayType")}</span>
             <select value={day.dayType ?? ""} onChange={(e) => e.target.value && void save({ dayType: e.target.value as DayType })}>
               <option value="">{t("ctx.dayType.none")}</option>
               {DAY_TYPES.map((k) => <option key={k} value={k}>{t(`ctx.dayType.${k}` as MessageKey)}</option>)}
             </select>
-          </label>
-          <div className="field"><span>{t("ctx.partner")}</span>
+          </label>}
+          {has("partner") && <div className="field"><span>{t("ctx.partner")}</span>
             <div className="seg full" role="radiogroup" aria-label={t("ctx.partner")}>
               {([true, false] as const).map((v) => (
                 <button key={String(v)} type="button" role="radio" aria-checked={day.partnerHere === v} className={day.partnerHere === v ? "on" : ""} onClick={() => void save({ partnerHere: v })}>{t(v ? "ctx.yes" : "ctx.no")}</button>
               ))}
             </div>
-          </div>
+          </div>}
         </Card>
       );
     }
-    if (it.kind === "diary") {
+    if (it.id === "diary") {
       return (
         <Card key="diary" icon="diary" title={t("diary.title")} status={done ? ok() : undefined}>
           <DiaryList entries={(diaryItems ?? []).filter((x) => x.date === today)} showDate={false} />
@@ -154,22 +161,25 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
         </Card>
       );
     }
-    if (it.kind === "bp") {
-      const full = num(bp.sys) && num(bp.dia), was = day.bp?.e2 ?? day.bp?.e1;
+    if (it.id === "note") return <DueNote key="note" date={today} text={day.note ?? ""} done={done} />;
+    if (it.id === "bpAm" || it.id === "bpPm") {
+      const am = it.id === "bpAm", bp = typed[it.id] ?? NO_BP, setBp = (f: (p: typeof NO_BP) => typeof NO_BP) => setTyped((p) => ({ ...p, [it.id]: f(p[it.id] ?? NO_BP) }));
+      const title = t(am ? "lay.f.bpAm" : "lay.f.bpPm"), full = num(bp.sys) && num(bp.dia), was = am ? day.bp?.m2 ?? day.bp?.m1 : day.bp?.e2 ?? day.bp?.e1;
       // Another "save" here would add a second reading, so a saved one is corrected on the day's page.
-      if (done) return <Card key="bp" icon="heart" title={t("cal.bpAdd")} sub={t("due.bpFix")} status={ok(`${was?.sys ?? "—"}/${was?.dia ?? "—"}`)} />;
+      if (done) return <Card key={it.id} icon="heart" title={title} sub={t("due.bpFix")} status={ok(`${was?.sys ?? "—"}/${was?.dia ?? "—"}`)} />;
       return (
-        <Card key="bp" icon="heart" title={t("cal.bpAdd")}>
+        <Card key={it.id} icon="heart" title={title}>
           <div className="ex-steps">
             <div><span>{t("form.bpSys")}</span><Stepper value={bp.sys} onChange={(v) => setBp((p) => ({ ...p, sys: v }))} step={1} min={60} max={260} start={last?.sys ?? 120} label={t("form.bpSys")} /></div>
             <div><span>{t("form.bpDia")}</span><Stepper value={bp.dia} onChange={(v) => setBp((p) => ({ ...p, dia: v }))} step={1} min={30} max={180} start={last?.dia ?? 80} label={t("form.bpDia")} /></div>
             <div><span>{t("form.bpPulse")}</span><Stepper value={bp.pulse} onChange={(v) => setBp((p) => ({ ...p, pulse: v }))} step={1} min={30} max={220} start={last?.pulse ?? 70} label={t("form.bpPulse")} /></div>
           </div>
-          <div className="pill-row"><button type="button" className="primary compact" disabled={!full} onClick={() => void save({ bp: { ...(day.bp ?? {}), [day.bp?.e1 ? "e2" : "e1"]: { sys: num(bp.sys), dia: num(bp.dia), pulse: num(bp.pulse) } } })}>{t("due.save")}</button></div>
+          <div className="pill-row"><button type="button" className="primary compact" disabled={!full} onClick={() => void save({ bp: { ...(day.bp ?? {}), [am ? (day.bp?.m1 ? "m2" : "m1") : day.bp?.e1 ? "e2" : "e1"]: { sys: num(bp.sys), dia: num(bp.dia), pulse: num(bp.pulse) } } })}>{t("due.save")}</button></div>
         </Card>
       );
     }
-    return <DueHabit key={it.habit.id} habit={it.habit} date={today} done={done} />;
+    // Strength is a list of exercises: it is filled in on the day's page.
+    return <Card key={it.id} icon="strength" title={t("form.strength")} sub={done ? undefined : t("due.onPage")} status={done ? ok() : undefined} />;
   };
 
   return (
@@ -186,6 +196,18 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
         {!finished && <button type="button" onClick={later}>{t("due.later")}</button>}
       </div>
     </div>
+  );
+}
+
+/** A line about the day, saved with the button. */
+function DueNote({ date, text, done }: { date: string; text: string; done: boolean }) {
+  const { t } = useI18n();
+  const [v, setV] = useState(text);
+  return (
+    <Card icon="diary" title={t("form.note")} status={done ? { text: "✓", tone: "ok" } : undefined}>
+      <textarea className="short" maxLength={1000} aria-label={t("form.note")} placeholder={t("form.notePh")} value={v} onChange={(e) => setV(e.target.value)} />
+      <div className="pill-row"><button type="button" className="primary compact" disabled={!v.trim()} onClick={() => void updateDay(date, (d) => ({ ...d, note: v.trim() }))}>{t("due.save")}</button></div>
+    </Card>
   );
 }
 

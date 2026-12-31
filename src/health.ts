@@ -3,6 +3,7 @@ import { changeDays, db, type HealthState, getHealthState, getSettings, saveItem
 import { loadLang, makeT, type MessageKey } from "./i18n";
 import { addDays, iso } from "./lib/date";
 import { activeFromTotal, cleanWorkouts, coveredWorkouts, dayRanges, goneMinutes, type HcAggregate, type HcSample, type HcWorkout, isQuotaError, isSamsung, isWalk, itemKey, type KcalRecord, latestSamsung, mapHealth, MIN_WORKOUT_S, minuteShare, samsungDay, samsungTotal, seenWorkouts, splitByDay, staleWorkouts, type StepDay, type StepRecord, workoutItem } from "./lib/healthMap";
+import { collected } from "./lib/layout";
 import { applySamsung } from "./lib/samsung";
 import type { Settings, SourceKey, WorkoutItem } from "./lib/types";
 import { SOURCE_KEYS } from "./lib/types";
@@ -20,7 +21,7 @@ const RECENT_DAYS = 7;
 const RECENT_MS = 3600 * 1000;
 const FULL_DAYS = 30;
 export const HISTORY_DAYS = 365;
-const wanted = (s: Settings) => SOURCE_KEYS.filter((k) => s.sources[k]).flatMap((k) => TYPES[k]);
+const wanted = (s: Settings) => SOURCE_KEYS.filter((k) => s.sources[k] && collected(s, k)).flatMap((k) => TYPES[k]);
 
 export async function healthAvailable(): Promise<{ ok: boolean; reason?: string }> {
   if (!isNative) return { ok: false };

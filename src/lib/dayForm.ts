@@ -1,5 +1,5 @@
 import { num } from "./format";
-import { hasMovement, movementDetail, statusFromValue } from "./habits";
+import { movementDetail, statusFromValue } from "./habits";
 import { addDays, iso, parseIso } from "./date";
 import { byTime, sickBpReadings, tempReadings } from "./illness";
 import { changes, same, withChanges } from "./merge";
@@ -306,39 +306,6 @@ export function fromFormState(date: string, f: DayFormState, now = new Date(), o
   if (habitLog.length) out.habitLog = habitLog;
   const meaningful = Object.keys(out).some((k) => k !== "date" && k !== "updatedAt");
   return meaningful ? out : null;
-}
-
-export type MissingField = "weight" | "feeling" | "energy" | "dayType" | "partner" | "diary";
-
-/** The questions `missingRequired` can ask. */
-const REQUIRED = 6;
-
-/**
- * Required answers that are still missing; each takes a tap or two to give.
- * A weight that arrived from the watch counts as answered.
- */
-export function missingRequired(f: DayFormState, weightFromWatch = false, hasDiary = true): MissingField[] {
-  const out: MissingField[] = [];
-  if (f.weightChoice === "pending" && !weightFromWatch) out.push("weight");
-  // Answered by the 1–5 rating; older entries answered it with "all good" or a warning sign.
-  if (!f.feel && !f.ok && !f.flags.length) out.push("feeling");
-  if (!f.energyAm || !f.energyPm) out.push("energy");
-  if (!f.dayType) out.push("dayType");
-  if (!f.partnerHere) out.push("partner");
-  if (!hasDiary) out.push("diary");
-  return out;
-}
-
-/** Habits of the day without an answer. Movement logged the usual way answers a movement habit. */
-export function missingHabits(f: DayFormState, habits: Habit[]): Habit[] {
-  const moved = hasMovement({ walkMin: num(f.walk) ?? 0, cardioMin: num(f.cardio) ?? 0 }) || Object.values(f.ex).some(setItem) || f.custom.some((c) => c.name.trim() && setItem(c));
-  return habits.filter((h) => !(f.habits[h.id] && markFromRow(h, f.habits[h.id])) && !(h.autoFrom === "movement" && moved));
-}
-
-/** How much of the day's record is answered: the required questions plus every habit of the day. */
-export function dayAnswers(f: DayFormState, habits: Habit[], weightFromWatch = false, hasDiary = true): { done: number; total: number } {
-  const total = REQUIRED + habits.length;
-  return { done: total - missingRequired(f, weightFromWatch, hasDiary).length - missingHabits(f, habits).length, total };
 }
 
 export const rowFromMark = (m: HabitMark | undefined): HabitRow => ({
