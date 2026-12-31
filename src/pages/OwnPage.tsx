@@ -12,8 +12,10 @@ import { answerText, FAR, kindOf, laterOf, LINKED, meets, optionCounts, ownNumbe
 import { period } from "../lib/periods";
 import type { DaysMap, Habit, Settings } from "../lib/types";
 import { morph } from "../morph";
-import { initialPeriod, PeriodBar, type PeriodState, Tile, WeekdayBars } from "./MetricPage";
-import { type Bag, bag, Quiet, Row, Sec } from "./MorePage";
+import { initialPeriod, type PeriodState } from "./analytics/metrics";
+import { PeriodBar } from "./analytics/PeriodBar";
+import { type Bag, bag, Quiet, Row, Sec, Tile } from "./analytics/rows";
+import { WeekdayBars } from "./analytics/WeekdayBars";
 
 /** How a difference in each measure is told: sleep in minutes, scores to one decimal. */
 const TOLD: Partial<Record<MetricId, { by: number; dec: number; unit: MessageKey | null }>> = {
