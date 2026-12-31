@@ -26,6 +26,9 @@ final class WidgetState {
         return h < 262 ? Kind.WIDE : Kind.TALL;
     }
 
+    /** Less than this share of the goal is no walk yet: BEGUN in src/lib/scene.ts. */
+    private static final float BEGUN = 0.05f;
+
     static final class Goal {
         String metric, label, unit;
         Double value;
@@ -37,6 +40,13 @@ final class WidgetState {
         float share() { return value == null || target <= 0 ? 0 : (float) Math.min(1, value / target); }
     }
 
+    /** Who is on the path: what they do, whether someone is beside them. */
+    static final class Man {
+        final String pose;
+        final boolean pair;
+        Man(String pose, boolean pair) { this.pose = pose; this.pair = pair; }
+    }
+
     /** Steps the phone counted without the app. */
     static final class Fresh {
         final String date;
@@ -46,6 +56,10 @@ final class WidgetState {
     }
 
     String lang = "uk", theme = "auto", none = "—", action, left, over, met, metShort, of, unit, asOf, busy, weekTitle;
+    /** The colours chosen in the app (a part of the day), or "auto"; the phone's date now. */
+    String palette = "auto", today;
+    /** Today's line of `men` in src/lib/widget.ts, null when the app hasn't written about this day. */
+    private JSONObject man;
     /** The app has written something at least once. */
     boolean known;
     /** The main measure: the goal the path stands for, or plain steps without one. */
@@ -69,6 +83,10 @@ final class WidgetState {
         s.known = o.has("main");
         s.lang = o.optString("lang", "uk");
         s.theme = o.optString("theme", "auto");
+        s.palette = o.optString("palette", "auto");
+        s.today = today;
+        JSONObject men = o.optJSONObject("men");
+        s.man = men == null ? null : men.optJSONObject(today);
         s.none = o.optString("none", "—");
         s.action = o.optString("action", null);
         s.left = o.optString("left", "{unit}");
@@ -132,6 +150,18 @@ final class WidgetState {
 
     /** Share of the main goal for the picture; -1 without a goal. */
     float progress() { return hasGoal ? main.share() : -1; }
+
+    /** What the little man does at this hour, with the steps there are now: manNow in src/lib/widget.ts. */
+    Man man(int hour) {
+        float share = Math.max(0, progress());
+        JSONArray poses = man == null ? null : man.optJSONArray(share >= 1 ? "met" : share < BEGUN ? "start" : "way");
+        String pose = hour >= 23 || hour < 5 ? "sleep" : "walk";
+        for (int i = 0; poses != null && i < poses.length(); i++) {
+            JSONArray from = poses.optJSONArray(i);
+            if (from != null && from.optInt(0, 24) <= hour) pose = from.optString(1, pose);
+        }
+        return new Man(pose, man != null && man.optBoolean("pair", false));
+    }
 
     String mainText() { return main.value == null ? none : number(main.value, main.dec); }
 

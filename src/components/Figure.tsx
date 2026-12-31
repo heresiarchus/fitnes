@@ -2,14 +2,14 @@ import type { ReactNode } from "react";
 import type { Pose, Season } from "../lib/scene";
 
 /** Units to the right of the feet that the pose takes up: that far it keeps from the flag. */
-export const REACH: Record<Pose, number> = { walk: 15, look: 14, wave: 15, sit: 15, stretch: 14, coffee: 17, strong: 21, ill: 18, duty: 24, fire: 18, sleep: 25 };
+export const REACH: Record<Pose, number> = { walk: 15, look: 14, wave: 15, sit: 15, stretch: 14, coffee: 17, strong: 21, ill: 18, duty: 24, fire: 18, sleep: 30 };
 /** Poses with something beside the person: on the far half of the path they turn, away from the flag. */
 export const TURNS = new Set<Pose>(["ill", "fire"]);
 /** Too much in them for a companion. */
 const ALONE = new Set<Pose>(["sleep", "duty"]);
 
 const Steam = ({ x, y }: { x: number; y: number }) => (
-  <g className="steam" strokeWidth="1.5" opacity="0.85"><path d={`M${x} ${y}c-2-2.500 2-3.500 0-6`} /><path d={`M${x + 3.6} ${y}c-2-2.500 2-3.500 0-6`} /></g>
+  <g className="steam" stroke="var(--tr)" strokeWidth="1.5" opacity="0.85"><path d={`M${x} ${y}c-2-2.500 2-3.500 0-6`} /><path d={`M${x + 3.6} ${y}c-2-2.500 2-3.500 0-6`} /></g>
 );
 const Cup = ({ x, y }: { x: number; y: number }) => <path d={`M${x} ${y}h6v4.500a1.500 1.500 0 0 1-1.500 1.500h-3a1.500 1.500 0 0 1-1.500-1.500ZM${x + 6} ${y + 1.2}h1.600v2.600h-1.600`} fill="var(--cup)" stroke="var(--cup)" strokeWidth="1.2" />;
 

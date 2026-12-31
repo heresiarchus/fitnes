@@ -63,13 +63,18 @@ export class Account {
         throw new Error(`HTTP ${status}`);
     }
 
-    /** The settings and the days from `since` on. */
-    async rows(since) {
-        const path = `/rest/v1/records?select=kind,id,data&or=(kind.eq.settings,and(kind.eq.day,id.gte.${since}))`;
+    async #get(path) {
         let {status, json} = await this.#call('GET', path, null, await this.#token());
         if (status === 401) ({status, json} = await this.#call('GET', path, null, await this.#token(true)));
         if (status !== 200) throw new Error(`HTTP ${status}`);
         return json;
+    }
+
+    /** The settings and the days from `since` on; of the diary only its dates, never what is written there. */
+    async rows(since) {
+        const rows = await this.#get(`/rest/v1/records?select=kind,id,data&or=(kind.eq.settings,and(kind.eq.day,id.gte.${since}))`);
+        const diary = await this.#get(`/rest/v1/records?select=date:data->>date,deleted:data->>deleted&kind=eq.item&data->>kind=eq.diary&data->>date=gte.${since}`);
+        return [...rows, ...diary.filter(d => d.deleted !== 'true').map(d => ({kind: 'diary', id: d.date, data: {}}))];
     }
 
     async signedIn() { return !!await Secret.password_lookup(SCHEMA, WHO, null); }

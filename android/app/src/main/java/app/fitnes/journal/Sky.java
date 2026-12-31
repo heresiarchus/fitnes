@@ -1,39 +1,58 @@
 package app.fitnes.journal;
 
-/** The time of day and its colours: the same as `.sky-*` in src/styles.css. */
+import java.util.Locale;
+import java.util.Map;
+
+/** The time of day and the season with their colours, those of the app (scene.json). */
 final class Sky {
-    enum Phase { MORNING, DAY, EVENING, NIGHT }
+    enum Phase {
+        MORNING, DAY, EVENING, NIGHT;
 
-    final Phase phase;
-    /** Sky top and bottom, sun, cloud, far and near hill, ground, trail and person, text over the sky, light band. */
-    final int k1, k2, sun, cloud, h1, h2, h3, trail, text, band;
+        /** As the app writes them: morning, day… */
+        String id() { return name().toLowerCase(Locale.ROOT); }
 
-    private Sky(Phase phase, int... c) {
-        this.phase = phase;
-        k1 = c[0]; k2 = c[1]; sun = c[2]; cloud = c[3]; h1 = c[4]; h2 = c[5]; h3 = c[6]; trail = c[7]; text = c[8]; band = c[9];
+        /** The part of the day chosen for good in the app, or null when the colours go by the hour. */
+        static Phase named(String id) {
+            for (Phase p : values()) if (p.id().equals(id)) return p;
+            return null;
+        }
     }
 
-    /** Hours at which the sky changes, and midnight, when the day starts from nothing. */
-    static final int[] CHANGES = {0, 5, 11, 17, 22};
+    final Phase phase;
+    final String season;
+    /** The fir has its lights on. */
+    final boolean lights;
+    final Art art;
+    private final Map<String, Integer> colours;
+    /** Sky top and bottom, sun, cloud, far and near hill, ground, trail, text over the sky. */
+    final int k1, k2, sun, cloud, h1, h2, h3, trail, text;
+    /** The nearest hill, where the goals are: itself, its text, the quieter text, the bright colour. */
+    final int nav, navInk, navDim, lamp;
+
+    /** Hours at which the sky or what the little man does may change, and midnight, when the day starts from nothing. */
+    static final int[] CHANGES = {0, 5, 11, 14, 17, 22, 23};
 
     static Phase phaseAt(int hour) {
         return hour >= 5 && hour < 11 ? Phase.MORNING : hour >= 11 && hour < 17 ? Phase.DAY : hour >= 17 && hour < 22 ? Phase.EVENING : Phase.NIGHT;
     }
 
-    static Sky of(Phase p, boolean dark) {
-        switch (p) {
-            case MORNING:
-                return dark
-                    ? new Sky(p, 0xff4d3352, 0xffd08466, 0xffffb873, 0x4dffe2ce, 0xff85505f, 0xff5a3850, 0xff2f2038, 0xffffeadb, 0xffffffff, 0xffffc79c)
-                    : new Sky(p, 0xffffc89c, 0xfffff0dd, 0xffff9d3c, 0xbfffffff, 0xfff2b597, 0xffc98279, 0xff5e4a66, 0xffffffff, 0xff3a2030, 0xffffdcbf);
-            case DAY:
-                return dark
-                    ? new Sky(p, 0xff0b3452, 0xff3f8fb3, 0xffffd45a, 0x52ffffff, 0xff2f6f66, 0xff1d4f48, 0xff102d2a, 0xffe4fff5, 0xffffffff, 0xffa9e6cf)
-                    : new Sky(p, 0xff86ccff, 0xffe4f5ff, 0xffffce2e, 0xe6ffffff, 0xffa4d5c0, 0xff56a98c, 0xff1a6a5d, 0xffffffff, 0xff0a2d44, 0xffd8f3e6);
-            case EVENING:
-                return new Sky(p, 0xff2f2358, 0xffff8a5e, 0xffffd27a, 0x59ffd6be, 0xffa8526c, 0xff6b345e, 0xff2a1a3b, 0xffffe9d2, 0xffffffff, 0xffffb27d);
-            default:
-                return new Sky(Phase.NIGHT, 0xff07131f, 0xff1e4263, 0xfff3ecce, 0x00000000, 0xff1b3f58, 0xff122d42, 0xff091926, 0xffcfe6ff, 0xffffffff, 0xffbcd9f5);
-        }
+    /** @param date whose season it is, YYYY-MM-DD */
+    Sky(Art art, Phase phase, boolean dark, String date) {
+        this.art = art; this.phase = phase;
+        season = art.season(date); lights = art.lights(date);
+        colours = art.colours(dark, phase.id(), season);
+        k1 = of("k1"); k2 = of("g0"); sun = of("sun"); cloud = of("cl"); h1 = of("g1"); h2 = of("g2"); h3 = of("g3"); trail = of("tr"); text = of("hi");
+        nav = of("nav"); navInk = of("nav-ink"); navDim = of("nav-dim"); lamp = of("lamp");
     }
+
+    /** `#rrggbb` or the name of a colour that depends on the sky. */
+    int of(String name) {
+        Integer c = colours.get(name);
+        return c != null ? c : (int) Long.parseLong("ff" + name.substring(1), 16);
+    }
+
+    boolean night() { return phase == Phase.NIGHT; }
+
+    /** Dark enough for a lantern and a fire to throw light. */
+    boolean lit() { return phase == Phase.NIGHT || phase == Phase.EVENING; }
 }

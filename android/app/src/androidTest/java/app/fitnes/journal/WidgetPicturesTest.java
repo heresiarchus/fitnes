@@ -59,7 +59,7 @@ public class WidgetPicturesTest {
             check(name, box, pw, ph);
             WidgetState.Kind kind = WidgetState.kindOf(w, h);
             View words = box.findViewById(R.id.w_text);
-            float sceneH = kind == WidgetState.Kind.STRIP ? h : kind == WidgetState.Kind.SQUARE ? h - 48 : kind == WidgetState.Kind.WIDE ? h - 58 : Math.max(126, h * 0.46f);
+            float sceneH = WidgetViews.sceneH(kind, h);
             View time = box.findViewById(R.id.w_time);
             float end = words.getBottom() - (time != null && time.getVisibility() == View.VISIBLE ? time.getPaddingBottom() : 0);
             if (end / d > Scene.headTop(sceneH) + 3.5f) faults.add(name + ": words end at " + Math.round(end / d) + ", the person's head is at " + Math.round(Scene.headTop(sceneH)));
@@ -120,9 +120,26 @@ public class WidgetPicturesTest {
         assertEquals(String.join("\n", faults), 0, faults.size());
     }
 
+    /** Every season, and everything the little man does: alone and with someone beside them. */
+    @Test
+    public void everyPose() throws Exception {
+        String[] poses = {"walk", "look", "wave", "sit", "stretch", "coffee", "strong", "ill", "duty", "fire", "sleep"}, dates = {"2026-01-10", "2026-04-10", "2026-07-10", "2026-10-10"};
+        int[] hours = {9, 14, 19, 23}, steps = {120, 3400, 5700, 7300};
+        for (int i = 0; i < poses.length; i++) {
+            String date = dates[i % 4], one = "[[0,\"" + poses[i] + "\"]]";
+            org.json.JSONObject o = new org.json.JSONObject(json());
+            o.put("date", date);
+            o.getJSONObject("main").put("v", steps[i / 2 % 4]);
+            o.put("men", new org.json.JSONObject("{\"" + date + "\":{\"pair\":" + (i % 2 == 0) + ",\"start\":" + one + ",\"way\":" + one + ",\"met\":" + one + "}}"));
+            if (i % 3 == 1) o.put("theme", "dark");
+            for (int[] z : new int[][]{{150, 86}, {160, 190}, {340, 190}, {340, 340}}) picture("pose-" + poses[i] + "-" + z[0] + "x" + z[1], o.toString(), null, date, hours[(i + i / 4) % 4], z[0], z[1], 1);
+        }
+        assertEquals(String.join("\n", faults), 0, faults.size());
+    }
+
     @Test
     public void startScreenColoursExist() {
-        for (String p : new String[]{"mint", "gold", "steel", "sand", "lavender", "forest", "ocean", "rose", "coral", "olive", "indigo", "graphite"})
+        for (String p : new String[]{"morning", "day", "evening", "night"})
             for (String end : new String[]{"", "_light", "_dark"}) {
                 assertTrue(p + end, app.getResources().getIdentifier("Splash_" + p + end, "style", app.getPackageName()) != 0);
                 assertTrue(p + end, app.getResources().getIdentifier("bg_" + p + end, "color", app.getPackageName()) != 0);

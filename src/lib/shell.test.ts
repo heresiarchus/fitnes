@@ -1,6 +1,8 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { dayPhase } from "./date";
+import { poseOf } from "./scene";
 import { type Palette, PALETTES } from "./types";
 
 const read = (f: string) => readFileSync(new URL("../../" + f, import.meta.url), "utf8");
@@ -25,17 +27,9 @@ describe("colours the Android app repeats", () => {
     }
   });
 
-  it("widget: the sky at every time of day", () => {
-    const java = read("android/app/src/main/java/app/fitnes/journal/Sky.java");
-    const hex = (v: string) => {
-      if (v === "transparent") return "0x00000000";
-      if (v.startsWith("#")) { const h = v.slice(1); return "0xff" + (h.length === 3 ? [...h].map((c) => c + c).join("") : h); }
-      const [r, g, b, , a] = v.replace(/^rgb\(|\)$/g, "").split(/[ ]+/).map((x) => (x === "/" ? NaN : Number(x)));
-      return "0x" + [Math.round(a * 255), r, g, b].map((n) => n.toString(16).padStart(2, "0")).join("");
-    };
-    const names = ["--k1", "--k2", "--sun", "--cl", "--h1", "--h2", "--h3", "--tr", "--hi", "--band"];
-    const skies = [...css.matchAll(/^((?::root\[data-theme="dark"\] )?\.sky-(?:morning|day|evening|night)) \{([^}]*)\}/gm)].filter((m) => m[2].includes("--k1"));
-    expect(skies.length).toBe(6);
-    for (const [, name, body] of skies) expect(java, name).toContain(names.map((n) => hex(value(body + ";", n))).join(", "));
+  it("widget: it is drawn anew whenever the sky or the little man changes", () => {
+    const at = /CHANGES = \{([^}]*)\}/.exec(read("android/app/src/main/java/app/fitnes/journal/Sky.java"))![1].split(",").map(Number);
+    const looks = (hour: number) => JSON.stringify([dayPhase(new Date(2026, 8, 16, hour)), ...[{}, { closed: true }, { type: "postduty" as const }, { type: "off" as const }, { afterDuty: true }, { sleepMin: 300 }, { share: 0.5 }, { share: 1 }].flatMap((x) => ["2026-09-16", "2026-09-17", "2026-12-31", "2026-05-02"].map((date) => poseOf({ date, hour, ...x })))]);
+    for (let h = 1; h < 24; h++) if (looks(h) !== looks(h - 1)) expect(at, `${h}:00`).toContain(h);
   });
 });

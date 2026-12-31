@@ -9,8 +9,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {Account, SignedOut, SITE} from './account.js';
-import {draw, skyOf, week} from './scene.js';
-import {dayPhase, summary} from './shared.js';
+import {css, draw, skyOf, week} from './scene.js';
+import {manNow, summary} from './shared.js';
 import {say} from './words.js';
 
 const EVERY_S = 600;
@@ -18,6 +18,7 @@ const SIZES = {small: [300, 150], medium: [300, 262], large: [300, 356]};
 const SCENE = 150;
 /** Moved less than this, a press is a click. */
 const SLIP = 6;
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const FitnesWidget = GObject.registerClass(
 class FitnesWidget extends St.Widget {
@@ -60,9 +61,11 @@ class FitnesWidget extends St.Widget {
         const size = this._settings.get_string('size'), d = this._state.data, scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const [w, h] = SIZES[d ? size : 'small'];
         this.set_size(w * scale, h * scale);
-        this._phase = dayPhase();
-        this._sky = skyOf(this._phase, this._dark);
-        const over = `color: #${this._sky.hi};`, under = `color: #${this._sky.tr};`;
+        const now = new Date(), date = iso(now);
+        this._sky = skyOf(d?.palette, this._dark, date, now);
+        this._share = !d?.goal ? null : d.main.v == null || d.main.target <= 0 ? 0 : d.main.v / d.main.target;
+        this._man = manNow(d?.men ?? {}, date, now.getHours(), this._share ?? 0);
+        const over = `color: ${css(this._sky, 'hi')};`, under = `color: ${css(this._sky, 'nav-dim')};`, bright = `color: ${css(this._sky, 'nav-ink')};`;
         this._box.destroy_all_children();
         if (!d) {
             this._box.add_child(new St.Label({text: 'Fitnes', style_class: 'fitnes-big', style: over}));
@@ -87,7 +90,7 @@ class FitnesWidget extends St.Widget {
             for (const g of d.others.slice(0, 3)) {
                 const done = g.v != null && g.v >= g.target, row = new St.BoxLayout({x_expand: true});
                 row.add_child(new St.Label({text: g.label, style_class: 'fitnes-goal', style: under, x_expand: true}));
-                row.add_child(new St.Label({text: `${done ? '✓ ' : ''}${g.v == null ? d.none : num(g.v, g.dec)} / ${num(g.target, g.dec)}${g.unit ? ` ${g.unit}` : ''}`, style_class: 'fitnes-goal fitnes-num', style: under}));
+                row.add_child(new St.Label({text: `${done ? '✓ ' : ''}${g.v == null ? d.none : num(g.v, g.dec)} / ${num(g.target, g.dec)}${g.unit ? ` ${g.unit}` : ''}`, style_class: 'fitnes-goal fitnes-num', style: bright}));
                 low.add_child(row);
             }
             if (size === 'large') {
@@ -107,10 +110,13 @@ class FitnesWidget extends St.Widget {
     }
 
     _paint(area) {
-        const cr = area.get_context(), [w, h] = area.get_surface_size(), scale = St.ThemeContext.get_for_stage(global.stage).scale_factor, d = this._state.data;
+        const cr = area.get_context(), [w, h] = area.get_surface_size(), scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         cr.scale(scale, scale);
-        const share = !d || !d.goal ? null : d.main.v == null || d.main.target <= 0 ? 0 : d.main.v / d.main.target;
-        draw(cr, cairo, w / scale, h / scale, SCENE, this._sky, this._phase, share, 20);
+        // Where the number and the words under it end. This runs before they are put in their places, so it adds up their sizes.
+        const box = this._box.get_theme_node(), left = box.get_padding(St.Side.LEFT);
+        let y = box.get_padding(St.Side.TOP);
+        const lines = this._box.get_children().slice(0, 2).map(l => [(left + l.get_preferred_width(-1)[1]) / scale, (y += l.get_preferred_height(-1)[1]) / scale]);
+        draw(cr, cairo, w / scale, h / scale, SCENE, this._sky, this._share, this._man, 20, lines);
         cr.$dispose();
     }
 
@@ -190,7 +196,6 @@ export default class FitnesExtension extends Extension {
 
     async _refresh() {
         const account = this._account, turn = this._turn = (this._turn ?? 0) + 1, now = new Date(), since = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
-        const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         let kind = 'empty', rows = null;
         try {
             rows = await account.rows(iso(since));

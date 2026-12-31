@@ -1,6 +1,8 @@
 import type { TFn } from "../i18n";
 import { addDays, daysBetween, iso, parseIso } from "./date";
+import { carriedOver } from "./dayForm";
 import { dayAnswers } from "./layout";
+import type { DayFacts } from "./scene";
 import type { DaysMap, Settings } from "./types";
 
 /** "Вчора", "3 дні тому", "Завтра". */
@@ -14,6 +16,15 @@ export function isClosed(s: Settings, days: DaysMap, date: string, diary: Readon
   if (!diary || !days[date]) return false;
   const { done, total } = dayAnswers(s, date, days[date], diary.has(date));
   return total > 0 && done >= total;
+}
+
+/** What the records tell the little man about a day: everything `poseOf` asks but the hour and the share of the goal. */
+export function dayFacts(s: Settings, days: DaysMap, date: string, today: string, hasDiary: boolean): Omit<DayFacts, "hour" | "share"> {
+  const day = days[date], { done, total } = dayAnswers(s, date, day, hasDiary);
+  return {
+    date, ill: day?.ill ?? (date === today && carriedOver(days, today).ill), type: day?.dayType, afterDuty: days[iso(addDays(parseIso(date), -1))]?.dayType === "duty",
+    closed: total > 0 && done >= total, strength: !!day?.strength?.length, sleepMin: day?.sleepMin,
+  };
 }
 
 /** How many days are in sight at once. */

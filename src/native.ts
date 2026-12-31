@@ -64,7 +64,7 @@ export const widgetBackground = (on: boolean) => Widget.background({ on });
 export const backgroundNow = () => Widget.refresh();
 
 /** Pushes the day to the home-screen widget: `json` for its present form, the rest for older shells (three goals). */
-export async function updateWidget(days: DaysMap, t: TFn, lang: Lang, settings?: Settings) {
+export async function updateWidget(days: DaysMap, t: TFn, lang: Lang, settings?: Settings, diary?: ReadonlySet<string>) {
   if (!isNative || !settings) return;
   const now = new Date(), today = iso(now);
   const none = t("today.none");
@@ -74,7 +74,7 @@ export async function updateWidget(days: DaysMap, t: TFn, lang: Lang, settings?:
     const read = (await getHealthState())?.lastReadAt;
     at = read && iso(new Date(read)) === today ? Date.parse(read) : 0;
   }
-  const data: Record<string, string> = { json: JSON.stringify(widgetData(days, settings, t, lang, now, at)), date: today, title: t("goals.today"), empty: none, action: t("widget.action") };
+  const data: Record<string, string> = { json: JSON.stringify(widgetData(days, settings, t, lang, now, at, diary)), date: today, title: t("goals.today"), empty: none, action: t("widget.action") };
   goalProgress(settings, days[today]).slice(0, 3).forEach((g, i) => {
     const def = GOAL_DEFS.find((d) => d.metric === g.metric)!;
     const f = (v: number) => (def.step < 1 ? fmt(v, lang) : fmtInt(v, lang));

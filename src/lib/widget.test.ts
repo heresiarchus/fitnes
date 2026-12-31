@@ -3,7 +3,8 @@ import { DEFAULT_SETTINGS } from "../db";
 import { makeT } from "../i18n";
 import { samsungDay, type StepRecord } from "./healthMap";
 import type { DayEntry, DaysMap, Settings } from "./types";
-import { widgetData } from "./widget";
+import { poseOf } from "./scene";
+import { manNow, widgetData } from "./widget";
 
 /** Files for the Java tests: what the phone reads must be what the app really writes and counts. */
 const FOR_JAVA = "../../android/app/src/test/resources/";
@@ -38,6 +39,33 @@ describe("the widget's numbers", () => {
     expect(widgetData(days, s, makeT("uk"), "uk", now).auto).toBe(true);
     expect(widgetData(days, { ...s, sources: { ...s.sources, steps: false } }, makeT("uk"), "uk", now).auto).toBe(false);
     expect(widgetData(days, { ...s, healthLinked: false }, makeT("uk"), "uk", now).auto).toBe(false);
+  });
+});
+
+describe("the little man in the widget", () => {
+  const now = new Date(2026, 8, 16, 14, 20), today = "2026-09-16", next = "2026-09-17";
+  const s: Settings = { ...DEFAULT_SETTINGS, healthLinked: true }, t = makeT("uk");
+  const men = (days: DaysMap, diary?: Set<string>, set = s) => widgetData(days, set, t, "uk", now, 0, diary).men;
+
+  it("does what he does in the app, at every hour and with any number of steps", () => {
+    const facts = { date: today, type: "normal" as const, strength: false, sleepMin: 300 };
+    const m = men({ [today]: day(today, { dayType: "normal", sleepMin: 300, partnerHere: true }) });
+    for (let hour = 0; hour < 24; hour++) for (const share of [0, 0.04, 0.06, 0.7, 1, 1.4]) expect(manNow(m, today, hour, share)).toEqual({ pose: poseOf({ ...facts, hour, share }), pair: true });
+  });
+
+  it("knows what tomorrow begins with, and nothing about the days after", () => {
+    const m = men({ [today]: day(today, { dayType: "duty", ill: false, partnerHere: true }) });
+    expect(manNow(m, today, 14, 0.5)).toEqual({ pose: "duty", pair: true });
+    expect(manNow(m, next, 9, 0)).toEqual({ pose: "sleep", pair: false });
+    expect(manNow(men({ [today]: day(today, { ill: true }) }), next, 9, 0).pose).toBe("ill");
+    for (const [hour, pose] of [[4, "sleep"], [9, "walk"], [22, "walk"], [23, "sleep"]] as const) expect(manNow(m, "2026-09-20", hour, 0).pose).toBe(pose);
+  });
+
+  it("lights the fire only when the diary is written too", () => {
+    const only = { ...s, habits: [], layout: Object.fromEntries(["weight", "feel", "energyAm", "energyPm", "dayType", "partner", "note", "strength", "bpAm", "bpPm"].map((id) => [id, { use: "opt" as const }])) };
+    const days = { [today]: day(today, { steps: 3400 }) };
+    expect(manNow(men(days, new Set([today]), only), today, 20, 0.5).pose).toBe("fire");
+    expect(manNow(men(days, new Set(), only), today, 20, 0.5).pose).not.toBe("fire");
   });
 });
 
