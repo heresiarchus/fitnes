@@ -391,6 +391,8 @@ export const en: Record<MessageKey, string> = {
   "day.left": "Left: {list}",
   "day.left.weight": "weight",
   "day.left.feel": "day rating",
+  "stamp.day": "day",
+  "stamp.closed": "closed",
   "day.allDone": "✓ The day is complete",
   "day.morningDone": "✓ All for now. The rest is for the evening.",
   "day.evening": "Evening",

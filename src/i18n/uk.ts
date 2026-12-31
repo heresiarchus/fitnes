@@ -389,6 +389,8 @@ export const uk = {
   "day.left": "Лишилось: {list}",
   "day.left.weight": "вага",
   "day.left.feel": "оцінка дня",
+  "stamp.day": "день",
+  "stamp.closed": "закрито",
   "day.allDone": "✓ День дописано",
   "day.morningDone": "✓ Поки що все. Решту допишеш увечері.",
   "day.evening": "Вечір",

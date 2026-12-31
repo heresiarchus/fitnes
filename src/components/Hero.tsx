@@ -1,21 +1,23 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
-import { useDayPhase, useToday } from "../clock";
+import { useHour, useToday } from "../clock";
 import { useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
-import { dayTitle } from "../lib/date";
+import { addDays, dayTitle, iso, parseIso } from "../lib/date";
+import { carriedOver } from "../lib/dayForm";
 import { dayAnswers } from "../lib/layout";
 import { answeredText } from "./AnswersTrail";
 import { fmt, fmtInt } from "../lib/format";
 import { goalValue } from "../lib/goals";
-import type { DayEntry, GoalMetric, Settings } from "../lib/types";
+import { poseOf } from "../lib/scene";
+import type { DaysMap, GoalMetric, Settings } from "../lib/types";
 import { mainGoal } from "../lib/week";
 import { skyBehindBars } from "../look";
 import { Logo } from "./Brand";
 import { Burst, useCheer } from "./Cheer";
 import { Count } from "./Count";
 import { HealthRefresh, usePull, useRefresh } from "./HealthFreshness";
-import { Landscape } from "./Landscape";
+import { Landscape, useSky } from "./Landscape";
 
 const HOME = { back: "/" };
 /** Of the sky with the hills; `.hero` in the styles keeps the same number. */
@@ -25,10 +27,10 @@ export const METRIC_PAGE: Record<GoalMetric, string> = {
 };
 
 /** Top of the home screen: the day's goal as a walk to the flag, and how much of the day is written down. */
-export function Hero({ day, settings }: { day: DayEntry | undefined; settings: Settings }) {
+export function Hero({ days, settings }: { days: DaysMap; settings: Settings }) {
   const { t, lang } = useI18n();
-  const today = useToday();
-  const phase = useDayPhase();
+  const today = useToday(), hour = useHour(), day = days[today];
+  const { phase, sky } = useSky();
   const diary = useItems("diary");
   const goal = mainGoal(settings);
   const metric = goal?.metric ?? "steps";
@@ -38,6 +40,10 @@ export function Hero({ day, settings }: { day: DayEntry | undefined; settings: S
   const left = goal ? goal.target - (value ?? 0) : 0;
   const unit = t(`hero.u.${metric}` as MessageKey);
   const answers = dayAnswers(settings, today, day, diary === undefined || diary.some((d) => d.date === today));
+  const pose = poseOf({
+    date: today, hour, ill: day?.ill ?? carriedOver(days, today).ill, type: day?.dayType, afterDuty: days[iso(addDays(parseIso(today), -1))]?.dayType === "duty",
+    closed: answers.total > 0 && answers.done >= answers.total, share: share ?? 0, strength: !!day?.strength?.length, sleepMin: day?.sleepMin,
+  });
 
   const refresh = useRefresh();
   const pull = usePull(!!refresh, () => refresh?.run());
@@ -48,8 +54,8 @@ export function Hero({ day, settings }: { day: DayEntry | undefined; settings: S
   useEffect(() => skyBehindBars(phase), [phase, settings.theme, settings.palette]);
 
   return (
-    <section className={"hero sky-" + phase} aria-label={t("today.title")}>
-      <Landscape id={"home:" + today} progress={share} height={HEIGHT} figure={1.25} day={today} />
+    <section className={"hero " + sky} aria-label={t("today.title")}>
+      <Landscape id={"home:" + today} progress={share} height={HEIGHT} figure={1.25} day={today} pose={pose} pair={day?.partnerHere} />
       <header className="hero-h">
         <span className={"hero-mark" + (pull != null ? " pull" : "")} ref={mark} style={pull != null ? { transform: `translateY(${pull * 6}px) scale(${1 + pull * 0.3})` } : undefined}>
           <Logo size={40} progress={pull ?? share ?? undefined} />{cheer && <Burst />}

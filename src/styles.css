@@ -518,7 +518,7 @@ details[open] > summary .chev { transform: rotate(180deg); }
 
 .head-sub { color: var(--muted); font-size: var(--fs-2); font-weight: 500; margin-top: -8px; }
 .day-left small { display: block; font-weight: 500; font-size: var(--fs-2); color: var(--muted); margin-top: 2px; }
-.day-left small.err { color: var(--bad); }
+.day-left.err, .day-left small.err { color: var(--bad); }
 
 /* Settings menu */
 section.block.menu { gap: 0; padding: 8px; }
@@ -635,22 +635,62 @@ button.primary:disabled, .btn.primary:disabled { background: var(--field); color
 /* A dark app at noon: the same hour, without the glare. */
 :root[data-theme="dark"] .sky-morning { --k1: #4d3352; --k2: #d08466; --sun: #ffb873; --cl: rgb(255 226 206 / 0.3); --h1: #85505f; --h2: #5a3850; --h3: #2f2038; --tr: #ffeadb; --hi: #ffffff; --band: #ffc79c; }
 :root[data-theme="dark"] .sky-day { --k1: #0b3452; --k2: #3f8fb3; --sun: #ffd45a; --cl: rgb(255 255 255 / 0.32); --h1: #2f6f66; --h2: #1d4f48; --h3: #102d2a; --tr: #e4fff5; --hi: #ffffff; --band: #a9e6cf; }
-.land { --flag: #f4502f; position: relative; overflow: hidden; pointer-events: none; }
+/* The season tints the hills, the ground and the lower sky, the more the lighter it is outside.
+   `.sky-*` above stay as they are: the widgets on the phone and in GNOME take their colours there. */
+.sky { --m: 40%; --m0: 0%;
+  --g0: color-mix(in oklab, var(--s0) var(--m0), var(--k2)); --g1: color-mix(in oklab, var(--s1) var(--m), var(--h1)); --g2: color-mix(in oklab, var(--s2) var(--m), var(--h2)); --g3: color-mix(in oklab, var(--s3) var(--m), var(--h3)); }
+.sky-morning { --m: 62%; --m0: 25%; }
+.sky-day { --m: 88%; --m0: 60%; }
+.sky-evening { --m: 24%; }
+.sky-night { --m: 14%; }
+:root[data-theme="dark"] .sky-morning { --m: 34%; --m0: 0%; }
+:root[data-theme="dark"] .sky-day { --m: 42%; --m0: 0%; }
+.in-winter { --s0: #f2f7fc; --s1: #dbe7f1; --s2: #b4cbdf; --s3: #f7fbff; --coat: #e5484d; --hat: #e5484d; }
+.in-spring { --s0: #fdf1f4; --s1: #cfe8b4; --s2: #94cd7c; --s3: #2f7d4a; --coat: #f7b32b; --hat: #f7b32b; }
+.in-summer { --s0: #fff3c9; --s1: #f1d774; --s2: #dfb23a; --s3: #2f6f35; --coat: #1f7fe0; --hat: #ffdf8a; }
+.in-autumn { --s0: #ffe2bd; --s1: #e8b06a; --s2: #c8703a; --s3: #6d3a2a; --coat: #1f97a8; --hat: #1f97a8; }
+:root[data-theme="dark"] .in-winter { --s1: #a9c3dd; --s2: #8fadcb; --s3: #b7cfe6; }
+.in-winter.sky-evening { --m: 38%; }
+.in-winter.sky-night { --m: 26%; }
+:root:not([data-theme="dark"]) .in-winter:is(.sky-day, .sky-morning) { --tr: #2f5577; }
+:root:not([data-theme="dark"]) .in-autumn:is(.sky-day, .sky-morning) .cranes { --bird: #5a3d4a; }
+.land { --flag: #f4502f; --skin: #ffe3cd; --leg: var(--tr); --pack: #7a4f36; --cup: #fff7ea; --hair: #6b3f22; --fir: #3c6b6a; --snow: #ffffff; --stem: #7fb84e; --bird: var(--tr); --dim: 0%; position: relative; overflow: hidden; pointer-events: none; }
+.sky-evening .land { --dim: 18%; --snow: #eadfeb; }
+.sky-night .land { --dim: 38%; --snow: #b7cbdf; --fir: #2c4f56; --stem: #4d7a45; }
 .land svg { display: block; }
 .star { fill: #fff; opacity: 0.8; animation: twinkle 3s ease-in-out infinite; }
 .clouds { animation: drift 6s ease-in-out infinite alternate; }
-.walker .leg { transform-box: fill-box; }
-.walker .leg.a { transform-origin: 100% 0; }
-.walker .leg.b { transform-origin: 0 0; }
-.walker.walking .leg.a { animation: step 0.26s ease-in-out infinite alternate; }
-.walker.walking .leg.b { animation: step 0.26s ease-in-out infinite alternate-reverse; }
-.walker.met { animation: jump 0.6s ease-in-out 0.5s 4; }
+/* The joints of the little man are at 0,0 of their own groups. */
+.leg, .waving, .lift, .sway, .flame, .zzz path { transform-origin: 0 0; }
+.p-walking .leg.a { animation: step 0.26s ease-in-out infinite alternate; }
+.p-walking .leg.b { animation: step 0.26s ease-in-out infinite alternate-reverse; }
+.p-walking .him, .p-walking .her { animation: bob 0.26s ease-in-out infinite alternate; }
+.p-met .him, .p-met .her { animation: jump 0.6s ease-in-out 0.5s 4; }
+.p-met .her { animation-delay: 0.62s; }
+.waving { animation: waving 0.5s ease-in-out infinite alternate; }
+.lift { animation: lift 1.1s ease-in-out infinite alternate; }
+.sway { animation: sway 1.6s ease-in-out infinite alternate; }
+.steam path { animation: steam 1.8s ease-in-out infinite alternate; }
+.steam path + path { animation-delay: -0.9s; }
+.flame { animation: flame 0.45s ease-in-out infinite alternate; }
+.glow { animation: twinkle 2.4s ease-in-out infinite alternate; }
+.zzz path { animation: zzz 2.6s ease-in-out infinite alternate; }
+.zzz path + path { animation-delay: -1.2s; }
+.flake { animation: flake 5s linear infinite; }
 .flag { transform-box: fill-box; transform-origin: 0 50%; animation: hoist 0.7s var(--ease) both, wave 0.9s ease-in-out 0.7s infinite alternate; }
 /* Decoration moves for ten seconds after the screen opens, then rests where it is. */
-.land:not(.awake) .star, .land:not(.awake) .clouds, .land:not(.awake) .flag { animation-play-state: paused; }
+.land:not(.awake) :is(.star, .clouds, .flag, .waving, .lift, .sway, .steam path, .flame, .glow, .zzz path, .flake) { animation-play-state: paused; }
 @keyframes drift { from { transform: translateX(-5px); } to { transform: translateX(9px); } }
 @keyframes twinkle { 0%, 100% { opacity: 0.85; } 50% { opacity: 0.25; } }
 @keyframes step { from { transform: rotate(-26deg); } to { transform: rotate(34deg); } }
+@keyframes bob { to { transform: translateY(-1.5px); } }
+@keyframes waving { from { transform: rotate(-8deg); } to { transform: rotate(20deg); } }
+@keyframes lift { 0%, 25% { transform: none; } 75%, 100% { transform: translateY(5px); } }
+@keyframes sway { from { transform: rotate(-5deg); } to { transform: rotate(6deg); } }
+@keyframes steam { from { transform: translateY(1px); opacity: 0.5; } to { transform: translateY(-2px); } }
+@keyframes flame { from { transform: scale(1, 0.92) skewX(-3deg); } to { transform: scale(0.96, 1.06) skewX(3deg); } }
+@keyframes zzz { from { transform: translateY(2px); opacity: 0.45; } to { transform: translateY(-2px); } }
+@keyframes flake { from { transform: translate(0, -26px); opacity: 0; } 15%, 80% { opacity: 1; } to { transform: translate(8px, 30px); opacity: 0; } }
 @keyframes jump { 0%, 100% { transform: none; } 45% { transform: translateY(-11px); } }
 @keyframes hoist { from { transform: translateY(17px); opacity: 0; } }
 @keyframes wave { from { transform: skewY(-5deg); } to { transform: skewY(7deg) scaleX(0.92); } }
@@ -663,7 +703,7 @@ button.primary:disabled, .btn.primary:disabled { background: var(--field); color
   margin: calc(-1 * var(--top)) calc(-1 * max(14px, env(safe-area-inset-right))) 0 calc(-1 * max(14px, env(safe-area-inset-left)));
   padding: calc(env(safe-area-inset-top) + 14px) 16px 16px; min-height: calc(var(--sky) + 84px);
   color: var(--hi); border-radius: 0 0 var(--r-xl) var(--r-xl);
-  background: linear-gradient(180deg, var(--k1), var(--k2)) top / 100% var(--sky) no-repeat, var(--h3);
+  background: linear-gradient(180deg, var(--k1), var(--g0)) top / 100% var(--sky) no-repeat, var(--g3);
 }
 main > .hero { animation-name: fade; }
 .hero .land { position: absolute; z-index: -1; left: 0; right: 0; top: env(safe-area-inset-top); }
@@ -694,8 +734,11 @@ html.pulls { overscroll-behavior-y: none; }
 @media (min-width: 900px) { .hero { margin-bottom: 18px; } }
 
 /* The day's questions as a path: on top of the day form and of the evening check */
-.atrail { position: relative; overflow: hidden; border-radius: var(--r-l); color: var(--hi); background: linear-gradient(180deg, var(--k1), var(--k2)); }
+.atrail { position: relative; overflow: hidden; border-radius: var(--r-l); color: var(--hi); background: linear-gradient(180deg, var(--k1), var(--g0)); }
 .atrail p { position: absolute; left: 14px; top: 10px; margin: 0; font-size: var(--fs-3); }
+.stamp { position: absolute; left: 114px; top: 22px; width: 72px; height: 72px; transform: rotate(-13deg); pointer-events: none; }
+.stamp.fresh { animation: stamp 0.32s cubic-bezier(0.3, 0, 0.7, 1) 0.9s both; }
+@keyframes stamp { from { transform: rotate(-4deg) scale(2.1); opacity: 0; } 70% { transform: rotate(-13deg) scale(0.94); opacity: 1; } }
 .day-top > .atrail { margin: -16px -16px 0; border-radius: var(--r-xl) var(--r-xl) 0 0; }
 
 /* Home tiles: today beside the six days before it */
