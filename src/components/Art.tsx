@@ -1,7 +1,7 @@
 import type { Habit } from "../lib/types";
 import { isHabit } from "../lib/habits";
 
-/** A colour (see .art in styles.css), then a path, a stroke when it has a width, or a circle. */
+/** A colour (see .art in styles/cards.css), then a path, a stroke when it has a width, or a circle. */
 type Shape = [c: string, d: string, width?: number] | [c: string, x: number, y: number, r: number];
 
 /** Drawings of things, 46 by 46. The same few colours as in the day's landscape. */

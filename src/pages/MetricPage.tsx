@@ -5,91 +5,17 @@ import { MetricChart } from "../components/MetricChart";
 import { MonthGrid } from "../components/MonthGrid";
 import { dayMarks, useChartNotes } from "../components/useChartNotes";
 import { updateSettings } from "../db";
-import { type MessageKey, type TFn, useI18n } from "../i18n";
-import {
-  type Bucket, type Grouping, type MetricId, type Vals, VALUE, byWeekday, change, dropSignal, forecast, group, mean, median, present, rolling, series, sleepView, slope,
-  streaks, sum, trendLine, weightView, bpWeek, bpClass,
-} from "../lib/analytics";
-import { dayTitle, ddmm, iso, parseIso } from "../lib/date";
+import { type MessageKey, useI18n } from "../i18n";
+import { bpClass, bpWeek, type Bucket, change, group, type Grouping, mean, present, rolling, series, trendLine, VALUE } from "../lib/analytics";
+import { ddmm, iso, parseIso } from "../lib/date";
 import { fmt, fmtInt, fmtKg, monthName } from "../lib/format";
-import type { Period, Span } from "../lib/periods";
-import { period } from "../lib/periods";
-import { bpSummary } from "../lib/stats";
-import type { DayEntry, DaysMap, Settings } from "../lib/types";
-import { startWeight } from "../lib/weightPath";
-
-export type PageId = "steps" | "active" | "weight" | "sleep" | "pulse" | "bp" | "feel";
-export const PAGE_IDS: PageId[] = ["steps", "active", "weight", "sleep", "pulse", "bp", "feel"];
-export type Area = "move" | "weight" | "sleep" | "health";
-export const AREAS: Area[] = ["move", "weight", "sleep", "health"];
-/** Metrics on each analytics area page, in the order of its switch. */
-export const AREA_METRICS: Record<Area, PageId[]> = { move: ["steps", "active"], weight: ["weight"], sleep: ["sleep"], health: ["bp", "pulse", "feel"] };
-/** Periods in the one row above the chart; a custom range opens from a link under it. */
-const ROW_SPANS: Span[] = ["week", "month", "quarter", "year", "all"];
-
-export interface PeriodState { span: Span; offset: number; custom: { from: string; to: string } }
-// Three months by default: enough days for the links below the chart (they need 21+).
-export const initialPeriod = (): PeriodState => ({ span: "quarter", offset: 0, custom: { from: iso(new Date(Date.now() - 29 * 864e5)), to: iso(new Date()) } });
-
-interface Cfg { metric: MetricId; second?: MetricId; kind: "bar" | "line"; agg: "sum" | "mean"; up: boolean; area: Area; unit: MessageKey; zero: boolean }
-export const CFG: Record<PageId, Cfg> = {
-  steps: { metric: "steps", kind: "bar", agg: "sum", up: true, area: "move", unit: "an.u.steps", zero: true },
-  active: { metric: "active", kind: "bar", agg: "sum", up: true, area: "move", unit: "an.u.min", zero: true },
-  weight: { metric: "weight", kind: "line", agg: "mean", up: false, area: "weight", unit: "an.u.kg", zero: false },
-  sleep: { metric: "sleep", kind: "bar", agg: "mean", up: true, area: "sleep", unit: "an.u.h", zero: true },
-  pulse: { metric: "pulse", kind: "line", agg: "mean", up: false, area: "health", unit: "an.u.bpm", zero: false },
-  bp: { metric: "bpSys", second: "bpDia", kind: "line", agg: "mean", up: false, area: "health", unit: "an.u.mmhg", zero: false },
-  feel: { metric: "feel", kind: "line", agg: "mean", up: true, area: "health", unit: "an.u.of5", zero: false },
-};
-
-/** Days with something worth a star on the chart: illness, pain, warning signs, pressure episodes, a bad night. */
-export const hasEvent = (d: DayEntry | undefined) =>
-  !!d && (!!d.ill || !!d.flags?.length || Object.values(d.pain ?? {}).some((p) => (p ?? 0) > 0) || !!d.bpEpisodes?.length || !!d.nightEpisode);
-
-/** What exactly happened that day, for the star's explanation. */
-export function eventText(t: TFn, d: DayEntry | undefined): string {
-  if (!d) return "";
-  const parts: string[] = [];
-  if (d.ill) parts.push(t("ev.ill"));
-  d.flags?.forEach((f) => parts.push(t(`flag.${f}` as MessageKey)));
-  const pain = Math.max(0, ...Object.values(d.pain ?? {}).map((p) => p ?? 0));
-  if (pain > 0) parts.push(t("ev.pain", { n: pain }));
-  if (d.bpEpisodes?.length) parts.push(t("ev.bp"));
-  if (d.nightEpisode) parts.push(t("ev.night"));
-  return parts.join(", ");
-}
-
-export function Tile({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "good" | "bad" }) {
-  return (
-    <div className={"mtile" + (tone ? " " + tone : "")}>
-      <span>{label}</span><b>{value}</b>{sub && <small>{sub}</small>}
-    </div>
-  );
-}
-
-/** One day at a glance (tap a day in the calendar view). */
-function DayCard({ date, entry, lang, onOpen }: { date: string; entry: DayEntry | undefined; lang: "uk" | "en"; onOpen: () => void }) {
-  const { t } = useI18n();
-  const b = bpSummary(entry);
-  const rows: [string, string | null][] = [
-    [t("an.m.steps"), entry?.steps != null ? fmtInt(entry.steps, lang) : null],
-    [t("an.m.active"), VALUE.active(entry) != null ? `${VALUE.active(entry)} ${t("an.u.min")}` : null],
-    [t("an.m.weight"), VALUE.weight(entry) != null ? `${fmtKg(VALUE.weight(entry), lang)} ${t("an.u.kg")}` : null],
-    [t("an.m.sleep"), entry?.sleepMin != null ? `${fmt(entry.sleepMin / 60, lang)} ${t("an.u.h")}` : null],
-    [t("an.m.pulse"), entry?.restingHr != null ? `${entry.restingHr} ${t("an.u.bpm")}` : null],
-    [t("an.m.bp"), b.morning || b.evening ? [b.morning, b.evening].filter(Boolean).map((x) => `${x!.sys}/${x!.dia}`).join(" · ") : null],
-    [t("an.m.feel"), entry?.feel != null ? `${entry.feel} / 5` : null],
-  ];
-  const have = rows.filter((r) => r[1] != null);
-  return (
-    <div className="daycard">
-      <b>{dayTitle(date, lang)}</b>
-      {have.length ? <dl>{have.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl> : <p className="status" style={{ margin: 0 }}>{t("an.noDay")}</p>}
-      {hasEvent(entry) && <small>★ {eventText(t, entry)}</small>}
-      <button type="button" className="compact primary" onClick={onOpen}>{t("an.open.day")}</button>
-    </div>
-  );
-}
+import type { Period } from "../lib/periods";
+import type { DaysMap, Settings } from "../lib/types";
+import { DayCard } from "./analytics/DayCard";
+import { CFG, hasEvent, PAGE_IDS, type PageId, type PeriodState } from "./analytics/metrics";
+import { metricTiles } from "./analytics/metricTiles";
+import { Tile } from "./analytics/rows";
+import { WeekdayBars } from "./analytics/WeekdayBars";
 
 /** Old /m/:id links (home, goals, notifications) open the metric inside its area. */
 export function MetricRedirect() {
@@ -97,54 +23,6 @@ export function MetricRedirect() {
   const state = useLocation().state;
   const pid = (PAGE_IDS.includes(id as PageId) ? id : "steps") as PageId;
   return <Navigate replace to={`/more/${CFG[pid].area}?m=${pid}`} state={state} />;
-}
-
-/** The one period row: week, month, 3 months, year, all; arrows step back; a custom range from a link. */
-export function PeriodBar({ st, p, onChange }: { st: PeriodState; p: Period; onChange: (s: PeriodState) => void }) {
-  const { t, lang } = useI18n();
-  const loc = lang === "uk" ? "uk-UA" : "en-GB";
-  const [rangeMonth, setRangeMonth] = useState(() => iso(new Date()).slice(0, 7) + "-01");
-  const [rangeStart, setRangeStart] = useState<string | null>(null);
-  const { span, offset, custom } = st;
-  const label = span === "week" ? `${ddmm(p.from)}–${ddmm(p.to)}` : span === "month" ? monthName(p.from, lang)
-    : span === "quarter" ? `${parseIso(p.from).toLocaleDateString(loc, { month: "short" })} – ${parseIso(p.to).toLocaleDateString(loc, { month: "short" })} ${p.to.slice(0, 4)}`
-    : span === "year" ? p.from.slice(0, 4) : span === "all" ? t("an.allTime") : `${ddmm(p.from)}–${ddmm(p.to)}`;
-  return (
-    <section className="block mperiod">
-      <div className="seg full spans" role="radiogroup" aria-label={t("an.period")}>
-        {ROW_SPANS.map((s) => <button key={s} type="button" role="radio" aria-checked={span === s} className={span === s ? "on" : ""} onClick={() => onChange({ ...st, span: s, offset: 0 })}>{t(`an.span.${s}` as MessageKey)}</button>)}
-      </div>
-      {span === "custom" && (
-        <div className="rangepick">
-          <div className="pnav">
-            <button type="button" aria-label={t("an.older")} onClick={() => setRangeMonth(iso(new Date(+rangeMonth.slice(0, 4), +rangeMonth.slice(5, 7) - 2, 1)))}>‹</button>
-            <div className="pnav-mid"><h2>{monthName(rangeMonth, lang)}</h2></div>
-            <button type="button" aria-label={t("an.newer")} onClick={() => setRangeMonth(iso(new Date(+rangeMonth.slice(0, 4), +rangeMonth.slice(5, 7), 1)))}>›</button>
-          </div>
-          <MonthGrid month={rangeMonth} lang={lang} disabled={(d) => d > iso(new Date())}
-            render={(d) => {
-              const a = rangeStart ?? custom.from, b = rangeStart ? rangeStart : custom.to;
-              const lo = a < b ? a : b, hi = a < b ? b : a;
-              return { className: d === lo || d === hi ? "r-end" : d > lo && d < hi ? "r-in" : "" };
-            }}
-            onPick={(d) => {
-              if (!rangeStart) { setRangeStart(d); onChange({ ...st, custom: { from: d, to: d } }); return; }
-              const [from, to] = d < rangeStart ? [d, rangeStart] : [rangeStart, d];
-              setRangeStart(null); onChange({ span: "custom", offset: 0, custom: { from, to } });
-            }} />
-          <p className="status" style={{ margin: 0 }}>{rangeStart ? t("an.pickEnd") : t("an.rangeIs", { from: ddmm(custom.from), to: ddmm(custom.to) })}</p>
-        </div>
-      )}
-      {span !== "all" && (
-        <div className="pnav">
-          <button type="button" aria-label={t("an.older")} onClick={() => onChange({ ...st, offset: offset + 1 })}>‹</button>
-          <div className="pnav-mid"><h2>{label}</h2>{offset > 0 && <button type="button" className="link" onClick={() => onChange({ ...st, offset: 0 })}>{t("an.now")}</button>}</div>
-          <button type="button" aria-label={t("an.newer")} disabled={offset === 0} onClick={() => onChange({ ...st, offset: offset - 1 })}>›</button>
-        </div>
-      )}
-      {span !== "custom" && <button type="button" className="link range-link" onClick={() => onChange({ ...st, span: "custom", offset: 0 })}>{t("an.customRange")}</button>}
-    </section>
-  );
 }
 
 interface ViewProps {
@@ -198,81 +76,8 @@ export function MetricView({ days, settings, pid, p, st, onChange, view, setView
     ? headline != null && prevHead != null ? Math.abs(headline - prevHead) < 0.05 ? { text: t("an.same"), good: null } : { text: `${headline - prevHead > 0 ? "+" : "−"}${fmtKg(Math.abs(headline - prevHead), lang)} ${unit}`, good: better(headline - prevHead) } : null
     : pct != null ? Math.abs(pct) < 0.5 ? { text: t("an.same"), good: null } : { text: `${pct > 0 ? "+" : "−"}${fmt(Math.abs(pct), lang, 0)}%`, good: better(pct) } : null;
 
-  const tiles = useMemo(() => tilesFor(), // eslint-disable-next-line react-hooks/exhaustive-deps
+  const tiles = useMemo(() => metricTiles({ t, lang, days, settings, pid, p, offset, v, goal, num, unit }), // eslint-disable-next-line react-hooks/exhaustive-deps
     [pid, p.from, p.to, days, settings, lang]);
-  function tilesFor() {
-    const out: { label: string; value: string; sub?: string; tone?: "good" | "bad" }[] = [];
-    const longDates = Object.keys(days).sort();
-    if (pid === "steps") {
-      const goalV = goal ?? 7000;
-      const met = xs.filter((x) => x >= goalV).length;
-      out.push({ label: t("an.t.median"), value: num(median(xs)), sub: `${t("an.t.total")}: ${fmtInt(sum(xs), lang)}` });
-      out.push({ label: t("an.t.goalDays", { g: fmtInt(goalV, lang) }), value: xs.length ? `${met} / ${xs.length}` : "—", sub: xs.length ? `${Math.round((met / xs.length) * 100)}%` : undefined });
-      const all = series(days, "steps", longDates);
-      const sg = streaks(longDates, all, (x) => x >= goalV), s7 = streaks(longDates, all, (x) => x >= 7000);
-      out.push({ label: t("an.t.streakGoal"), value: t("an.t.days", { n: sg.current }), sub: t("an.t.longest", { n: sg.longest.length }) });
-      out.push({ label: t("an.t.streak7k"), value: t("an.t.days", { n: s7.current }), sub: t("an.t.longest", { n: s7.longest.length }) });
-      const sl = slope(v);
-      if (sl && sl.n >= 14) out.push({ label: t("an.t.trend"), value: `${sl.perDay > 0 ? "+" : "−"}${fmtInt(Math.abs(sl.perDay * 7), lang)}`, sub: t("an.t.perWeek"), tone: sl.perDay > 0 ? "good" : "bad" });
-      const drop = dropSignal(series(days, "steps", longDates.slice(-35)));
-      if (drop && offset === 0) out.push({ label: t("an.t.drop"), value: `${fmt(drop.pct, lang, 0)}%`, sub: t("an.t.dropV"), tone: "bad" });
-    } else if (pid === "active") {
-      const wk = period("week", 0).dates, wsum = sum(present(series(days, "active", wk)));
-      const wGoal = settings.activeWeekGoal ?? 150;
-      out.push({ label: t("an.t.week"), value: `${fmtInt(wsum, lang)} / ${wGoal} ${unit}`, sub: t("an.t.who"), tone: wsum >= wGoal ? "good" : undefined });
-      if (goal) { const met = xs.filter((x) => x >= goal).length; out.push({ label: t("an.t.dayGoal", { g: goal }), value: xs.length ? `${met} / ${xs.length}` : "—" }); }
-      out.push({ label: t("an.t.median"), value: `${num(median(xs))} ${unit}`, sub: `${t("an.t.total")}: ${fmtInt(sum(xs), lang)} ${unit}` });
-    } else if (pid === "weight") {
-      const allW = series(days, "weight", longDates);
-      const w = weightView(allW);
-      const z = w.kgWeek28 == null ? null : w.kgWeek28 > 0.05 ? "gain" : w.kgWeek28 > -0.5 ? "slow" : w.kgWeek28 >= -1 ? "good" : "fast";
-      if (w.kgWeek14 != null || w.kgWeek28 != null) out.push({ label: t("an.t.pace"), value: `${fmt(w.kgWeek28 ?? w.kgWeek14, lang, 2)} ${t("an.u.kgWeek")}`, sub: z ? t(`an.zone.${z}` as MessageKey) : undefined, tone: z === "good" ? "good" : z === "gain" ? "bad" : undefined });
-      const trend = present(w.trend), cur = trend.at(-1), start = startWeight(settings, days), max = Math.max(...present(allW));
-      if (cur != null && start != null) {
-        const lostPct = ((start - cur) / start) * 100;
-        const reached = [3, 5, 10].filter((m) => lostPct >= m);
-        out.push({ label: t("an.t.lost"), value: `${fmtKg(start - cur, lang)} ${unit}`, sub: `${fmt(lostPct, lang, 1)}% · ${t("an.t.fromMax")} ${fmtKg(max - cur, lang)}`, tone: lostPct > 0 ? "good" : undefined });
-        out.push({ label: t("an.t.milestones"), value: [3, 5, 10].map((m) => (reached.includes(m) ? `✓−${m}%` : `−${m}%`)).join("  "), sub: reached.length < 3 ? t("an.t.nextMilestone", { kg: fmtKg(start * (1 - [3, 5, 10].find((m) => !reached.includes(m))! / 100), lang) }) : undefined });
-      }
-      if (settings.weightGoal) {
-        const f = forecast(allW, settings.weightGoal);
-        const d = (x: string) => parseIso(x).toLocaleDateString(loc, { day: "numeric", month: "short", year: "numeric" });
-        out.push({ label: t("an.t.forecast"), value: f ? d(f.date) : "—", sub: f ? t("an.t.between", { a: d(f.early), b: d(f.late) }) : t("an.t.noForecast") });
-      }
-      if (w.plateau) out.push({ label: t("an.t.plateau"), value: "≈", sub: t("an.t.plateauV"), tone: "bad" });
-    } else if (pid === "sleep") {
-      const ok = xs.filter((x) => x >= 7).length;
-      out.push({ label: t("an.t.sleep7"), value: xs.length ? `${ok} / ${xs.length}` : "—", sub: xs.length ? `${Math.round((ok / xs.length) * 100)}%` : undefined, tone: xs.length && ok / xs.length >= 0.7 ? "good" : undefined });
-      const s = sleepView(days, p.dates);
-      if (s.bedSd != null) {
-        const lvl = s.bedSd <= 30 ? "good" : s.bedSd <= 60 ? "ok" : "bad";
-        out.push({ label: t("an.t.regular"), value: t(`an.reg.${lvl}` as MessageKey), sub: t("an.t.regularV", { b: Math.round(s.bedSd), w: Math.round(s.wakeSd ?? 0) }), tone: lvl === "good" ? "good" : lvl === "bad" ? "bad" : undefined });
-      }
-      out.push({ label: t("an.t.median"), value: `${num(median(xs))} ${unit}` });
-    } else if (pid === "pulse") {
-      const all = series(days, "pulse", longDates);
-      const last2 = all.slice(-2), base = mean(present(all.slice(-32, -2)));
-      if (base != null && last2.every((x) => x != null && x >= base + 7)) out.push({ label: t("an.t.alert"), value: `+${fmtInt(last2[1]! - base, lang)}`, sub: t("an.t.alertV"), tone: "bad" });
-      const s = slope(v);
-      if (s && s.n >= 10) out.push({ label: t("an.t.trend"), value: `${s.perDay > 0 ? "+" : "−"}${fmt(Math.abs(s.perDay * 30), lang)} ${unit}`, sub: t("an.t.per30"), tone: s.perDay < 0 ? "good" : "bad" });
-      const r = Math.min(...xs);
-      if (xs.length) out.push({ label: t("an.t.lowest"), value: `${fmtInt(r, lang)} ${unit}` });
-    } else if (pid === "bp") {
-      const wk = bpWeek(days, p.dates[p.dates.length - 1] ?? iso(new Date()));
-      if (wk.morning) out.push({ label: t("an.t.morning"), value: `${wk.morning.sys}/${wk.morning.dia}`, sub: t("an.t.readings", { n: wk.morning.n }) });
-      if (wk.evening) out.push({ label: t("an.t.evening"), value: `${wk.evening.sys}/${wk.evening.dia}`, sub: t("an.t.readings", { n: wk.evening.n }) });
-      const cls = { ok: 0, elevated: 0, high: 0 };
-      p.dates.forEach((d) => { const s = bpSummary(days[d]); [s.morning, s.evening].forEach((a) => { if (a) cls[bpClass(a.sys, a.dia)]++; }); });
-      const total = cls.ok + cls.elevated + cls.high;
-      if (total) out.push({ label: t("an.t.cats"), value: `${Math.round((cls.ok / total) * 100)}% · ${Math.round((cls.elevated / total) * 100)}% · ${Math.round((cls.high / total) * 100)}%`, sub: t("an.t.catsV") });
-    } else if (pid === "feel") {
-      const good = xs.filter((x) => x >= 4).length;
-      out.push({ label: t("an.t.goodDays"), value: xs.length ? `${good} / ${xs.length}` : "—", tone: xs.length && good / xs.length >= 0.5 ? "good" : undefined });
-      const s = slope(v);
-      if (s && s.n >= 10) out.push({ label: t("an.t.trend"), value: s.perDay > 0.005 ? "↑" : s.perDay < -0.005 ? "↓" : "→", sub: t("an.t.per30v", { v: fmt(s.perDay * 30, lang) }), tone: s.perDay > 0.005 ? "good" : s.perDay < -0.005 ? "bad" : undefined });
-    }
-    return out;
-  }
 
   const openCal = () => { if (span !== "month") onChange({ ...st, span: "month", offset: 0 }); setView(view === "cal" ? "chart" : "cal"); setPicked(null); };
 
@@ -347,31 +152,5 @@ export function MetricView({ days, settings, pid, p, st, onChange, view, setView
 
       <WeekdayBars dates={p.dates} v={v} say={num} up={c.up} zero={c.zero} />
     </>
-  );
-}
-
-/** The mean of each weekday, Monday first, with the best and the worst told apart. */
-export function WeekdayBars({ dates, v, say, up, zero }: { dates: string[]; v: Vals; say: (x: number) => string; /** More is better; null when neither is. */ up: boolean | null; zero: boolean }) {
-  const { t, lang } = useI18n();
-  const wd = byWeekday(dates, v), real = present(wd);
-  if (!real.length) return null;
-  const hi = Math.max(...real), lo = Math.min(...real), best = up == null ? null : up ? hi : lo, worst = up == null ? null : up ? lo : hi;
-  const name = (i: number) => new Date(2024, 0, 1 + i).toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", { weekday: "short" });
-  return (
-    <section className="block">
-      <span className="sub-h">{t("an.weekday")}</span>
-      <div className="wdbars">
-        {wd.map((x, i) => {
-          const h = x == null ? 0 : zero ? x / (hi || 1) : 0.25 + (0.75 * (x - lo)) / (hi - lo || 1);
-          return (
-            <div key={i} className={"wd" + (x != null && x === best ? " best" : x != null && x === worst ? " worst" : "")}>
-              <small>{x == null ? "—" : say(x)}</small>
-              <i style={{ height: `${Math.round(h * 100)}%` }} />
-              <span>{name(i)}</span>
-            </div>
-          );
-        })}
-      </div>
-    </section>
   );
 }
