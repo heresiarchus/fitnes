@@ -5,6 +5,7 @@ import { useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { dayTitle } from "../lib/date";
 import { dayAnswers } from "../lib/layout";
+import { answeredText } from "./AnswersTrail";
 import { fmt, fmtInt } from "../lib/format";
 import { goalValue } from "../lib/goals";
 import type { DayEntry, GoalMetric, Settings } from "../lib/types";
@@ -65,7 +66,7 @@ export function Hero({ day, settings }: { day: DayEntry | undefined; settings: S
       </Link>
       {!goal && <Link className="hero-goal" to="/settings/goals">{t("hero.setGoal")}</Link>}
       <div className="hero-day">
-        <span><b>{t("today.title")}</b><small>{answers.done >= answers.total ? t("day.allAnswered") : t("day.answered", { n: answers.done, of: answers.total })}</small></span>
+        <span><b>{t("today.title")}</b><small>{answeredText(t, answers.done, answers.total)}</small></span>
         <Link className={"btn" + (day ? "" : " invite")} to="/log">{t(!day ? "today.fill" : answers.done >= answers.total ? "today.open" : "today.more")}</Link>
       </div>
     </section>

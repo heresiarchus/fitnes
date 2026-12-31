@@ -1,5 +1,6 @@
 import { parseIso } from "./date";
 import { activeHabits, habitAnswered, isHabit } from "./habits";
+import { forDay, inSomeMode } from "./modes";
 import type { BuiltInField, DayEntry, FieldId, FieldRule, Habit, Item, Settings, SourceKey } from "./types";
 
 /*
@@ -78,10 +79,11 @@ export const layoutCount = (s: Settings) => blocksOf(s).flatMap((b) => b.fields)
 
 /** Whether the watch is read for this: not for what was put away, except the numbers a goal still counts. */
 export function collected(s: Settings, k: SourceKey): boolean {
-  if (k === "steps") return shown(s, "steps") || s.goals.some((g) => g.on && (g.metric === "steps" || g.metric === "distanceKm" || g.metric === "activeMin"));
-  if (k === "exercise") return shown(s, "workouts") || s.goals.some((g) => g.on && (g.metric === "activeKcal" || g.metric === "activeMin"));
-  if (k === "sleep") return shown(s, "sleep") || shown(s, "restingHr") || s.goals.some((g) => g.on && g.metric === "sleepH");
-  return k === "bp" ? shown(s, "bpAm") || shown(s, "bpPm") : shown(s, "weight");
+  const some = (id: FieldId) => shown(s, id) || inSomeMode(s, id);
+  if (k === "steps") return some("steps") || s.goals.some((g) => g.on && (g.metric === "steps" || g.metric === "distanceKm" || g.metric === "activeMin"));
+  if (k === "exercise") return some("workouts") || s.goals.some((g) => g.on && (g.metric === "activeKcal" || g.metric === "activeMin"));
+  if (k === "sleep") return some("sleep") || some("restingHr") || s.goals.some((g) => g.on && g.metric === "sleepH");
+  return k === "bp" ? some("bpAm") || some("bpPm") : some("weight");
 }
 
 /** The answer is due on this day. A field asked for by the kind of day waits until the kind is chosen. */
@@ -110,9 +112,9 @@ export function answered(id: BuiltInField, d: DayEntry | undefined, hasDiary: bo
   }
 }
 
-/** Everything due on this day, and what of it is still without an answer. */
-export function dayAsks(s: Settings, date: string, day: DayEntry | undefined, hasDiary: boolean): { asked: FieldId[]; missing: FieldId[] } {
-  const asked: FieldId[] = [], missing: FieldId[] = [];
+/** Everything due on this day, by its set too, and what of it is still without an answer. */
+export function dayAsks(usual: Settings, date: string, day: DayEntry | undefined, hasDiary: boolean): { asked: FieldId[]; missing: FieldId[] } {
+  const s = forDay(usual, date, day), asked: FieldId[] = [], missing: FieldId[] = [];
   const own = new Map(activeHabits(s.habits, date).map((h) => [habitField(h), h]));
   // The habits come last, whatever their place on the page.
   const blocks = blocksOf(s), ids = [...blocks.filter((b) => b.id !== "habits"), ...blocks.filter((b) => b.id === "habits")].flatMap((b) => b.fields);

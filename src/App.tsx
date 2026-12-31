@@ -90,7 +90,7 @@ function Shell({ ready }: { /** The settings are read. */ ready: boolean }) {
     void updateWidget(days, t, lang, settings);
     void syncReminders(settings, days, t, new Set(diaryKey ? diaryKey.split(",") : []));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [days, diaryKey, readAt, settings.reminders, settings.habits, settings.layout, settings.goals, settings.theme, settings.sources, settings.healthLinked, lang, notifOk, snoozed, today]);
+  }, [days, diaryKey, readAt, settings.reminders, settings.habits, settings.layout, settings.modes, settings.modeFrom, settings.modeDay, settings.goals, settings.theme, settings.sources, settings.healthLinked, lang, notifOk, snoozed, today]);
 
   return (
     <>

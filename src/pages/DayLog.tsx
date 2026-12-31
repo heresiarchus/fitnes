@@ -11,6 +11,7 @@ import { SamsungLine } from "../components/SamsungLine";
 import { ScaleButton } from "../components/ScaleButton";
 import { ChipScale as Scale } from "../components/ChipScale";
 import { HabitMarker } from "../components/HabitMarker";
+import { ModePicker } from "../components/ModePicker";
 import { Stepper } from "../components/Stepper";
 import { WeightPicker } from "../components/WeightPicker";
 import { YesterdayCard } from "../components/Yesterday";
@@ -18,13 +19,14 @@ import { useHour, useOpenedDay, useToday } from "../clock";
 import { deleteDay, deleteItem, saveItem, updateDay, useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { addDays, ddmm, iso, parseIso } from "../lib/date";
-import { applyForm, carriedOver, type DayFormState, emptySickBp, emptyTemp, fromFormState, rowFromMark, storedForm, takeStored, type SetRow, sickBpOf, stampRow, tempOf, toFormState } from "../lib/dayForm";
+import { applyForm, carriedOver, type DayFormState, emptySickBp, emptyTemp, fromFormState, markFromRow, rowFromMark, storedForm, takeStored, type SetRow, sickBpOf, stampRow, tempOf, toFormState } from "../lib/dayForm";
 import { byTime } from "../lib/illness";
 import { sameDay } from "../lib/merge";
 import { fmtKg, num } from "../lib/format";
 import { activeHabits, habitAnswered, markOf } from "../lib/habits";
 import { type Block, type BlockId, blocksOf, dayAsks, habitField, required, shown, written } from "../lib/layout";
 import { dueName } from "../lib/due";
+import { forDay } from "../lib/modes";
 import { lastStrengthFor, previousBp, previousWeight, previousWorkout } from "../lib/stats";
 import type { BpSlot, BuiltInField, DayEntry, DaysMap, FieldId, Flag, Habit, PainArea, Settings, SourceKey, Symptom } from "../lib/types";
 import { fromWatch, SOURCE_KEYS } from "../lib/types";
@@ -95,16 +97,18 @@ function useGoTo(part: string | null) {
   }, [part]);
 }
 
-function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: FormProps) {
+function DayForm({ date, today, entry, days, settings: usual, rolled, goTo, onDate }: FormProps) {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
   useGoTo(goTo);
   const prevW = previousWeight(days, date);
   // The person's own questions: those asked on this day, and those put away since but answered on it.
-  const active = new Set(activeHabits(settings.habits, date));
-  const habits = settings.habits.filter((h) => active.has(h) || (!h.gone && markOf(entry, h.id)));
+  // The record as this day's set has it. What was answered stays on the page, whatever the set.
+  const questions = (s: Settings, given: (h: Habit) => boolean) => { const active = new Set(activeHabits(s.habits, date)); return s.habits.filter((h) => active.has(h) || (!h.gone && given(h))); };
   const diary = useItems("diary");
-  const [f, setF] = useState<DayFormState>(() => toFormState(entry, settings.phase === "1" ? "light" : "moderate", prevW?.weight ?? null, habits, carriedOver(days, date)));
+  const [f, setF] = useState<DayFormState>(() => toFormState(entry, usual.phase === "1" ? "light" : "moderate", prevW?.weight ?? null, questions(forDay(usual, date, entry), (h) => !!markOf(entry, h.id)), carriedOver(days, date)));
+  const settings = forDay(usual, date, { dayType: f.dayType || undefined });
+  const habits = questions(settings, (h) => !!markOf(entry, h.id) || !!(f.habits[h.id] && markFromRow(h, f.habits[h.id])));
   const nowHm = () => new Date().toTimeString().slice(0, 5);
   /** Confirms the weight; for today's entry also notes the time of the weigh-in. */
   const weighed = (p: DayFormState, weight: string): DayFormState => ({ ...p, weight, weightChoice: "yes", weightTime: p.weightTime || (date === today ? nowHm() : "") });
@@ -174,7 +178,7 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
   const draft = fromFormState(date, f, new Date(), { ...opt, keep: entry }) ?? undefined;
   // While the diary is loading it isn't counted as missing.
   // The same things the evening check and the morning after ask about: "all done" here means nothing is asked later.
-  const { asked, missing } = dayAsks(settings, date, draft, diary === undefined || hasDiary);
+  const { asked, missing } = dayAsks(usual, date, draft, diary === undefined || hasDiary);
   const left = missing.filter((id) => evening || id === "weight" || id === "bpAm")
     .map((id) => (id.startsWith("habit:") ? `«${habits.find((h) => habitField(h) === id)?.title}»` : dueName({ kind: "field", id: id as BuiltInField }, t)));
   /** A field put away in the settings is still shown on a day that has it written down. */
@@ -523,7 +527,7 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
 
   return (
     <>
-      {date === today && <YesterdayCard days={days} settings={settings} />}
+      {date === today && <YesterdayCard days={days} settings={usual} />}
       <section className="block day-top">
         <AnswersTrail date={date} {...answers} />
         {rolled && (
@@ -552,6 +556,7 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
         <SamsungLine entry={entry} settings={settings} onNoWeight={() => set("weightChoice", "no")} />
       </section>
       <AccountWarning />
+      {!!usual.modes?.length && <section className="block"><ModePicker settings={usual} date={date} day={draft} /></section>}
 
       {blocks.map((b) => {
         if (b.title == null) return <Fragment key={b.id}>{block[b.id as BlockId]}</Fragment>;
