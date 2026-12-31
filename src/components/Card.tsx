@@ -9,6 +9,7 @@ const ICONS = {
   heart: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10zM5 12h3l2-3 2 5 2-2h5",
   moon: "M20 14a8 8 0 1 1-10-10 6 6 0 0 0 10 10z",
   diary: "M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM9 9h6M9 13h6",
+  own: "M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0",
   sync: "M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 4v5h-5M4 20v-5h5",
@@ -49,7 +50,7 @@ export function Card({ icon, title, sub, status, fold, open, children, id }: Pro
       <span className="card-ic"><Icon name={icon} /></span>
       <span className="card-t"><h2>{title}</h2>{sub && <small>{sub}</small>}</span>
       {status && <span className={"card-st" + (status.tone ? " " + status.tone : "")}>{status.text}</span>}
-      {fold && <svg className="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>}
+      {fold && <Chevron />}
     </div>
   );
   if (fold) {
@@ -64,3 +65,6 @@ export function Card({ icon, title, sub, status, fold, open, children, id }: Pro
   }
   return <section className="block" id={id} data-c={icon}>{head}{children}</section>;
 }
+
+/** Marks what unfolds; turns over when it is open. */
+export const Chevron = () => <svg className="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>;

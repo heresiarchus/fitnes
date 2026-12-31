@@ -5,7 +5,7 @@ import { Head } from "../components/Head";
 import { AccountCard } from "../components/AccountCard";
 import { EveningDays } from "../components/EveningDays";
 import { HabitEditor } from "../components/HabitEditor";
-import { RecordLayout } from "../components/RecordLayout";
+import { isOwn, RecordLayout } from "../components/RecordLayout";
 import { useOf } from "../lib/layout";
 import { Stepper } from "../components/Stepper";
 import { WidgetSettings } from "../components/WidgetSettings";
@@ -23,7 +23,8 @@ import sheetsScript from "../../docs/google-sheets-script.gs?raw";
 import { type MessageKey, useI18n } from "../i18n";
 import { iso } from "../lib/date";
 import { isSamsung } from "../lib/healthMap";
-import { defaultMeasure } from "../lib/habits";
+import { defaultMeasure, isHabit } from "../lib/habits";
+import { withoutOwn } from "../lib/layout";
 import { makeBackup, parseBackup } from "../lib/backup";
 import { downloadFile } from "../lib/download";
 import { num } from "../lib/format";
@@ -422,14 +423,14 @@ export function SettingsPage({ days, settings }: { days: DaysMap; settings: Sett
         <>
       <section className="block">
         <div className="ex-list">
-          {settings.habits.map((h) => (
+          {settings.habits.filter((h) => isHabit(h) && !h.gone).map((h) => (
             <details className="ex-card" key={h.id}>
               <summary>
                 <span className="ex-name"><b>{h.title || t("habit.name")}</b></span>
                 <span className={"ex-sum" + (h.enabled ? " set" : "")}>{t(h.enabled ? "habit.on" : "habit.off")}</span>
               </summary>
-              <HabitEditor habit={h} onSave={(nh) => updateSettings({ habits: settings.habits.map((x) => (x.id === h.id ? nh : x)) })}
-                onDelete={h.id.startsWith("habit-") ? () => updateSettings({ habits: settings.habits.filter((x) => x.id !== h.id) }) : undefined} />
+              <HabitEditor habit={h} onSave={(nh) => updateSettings((s) => ({ habits: s.habits.map((x) => (x.id === h.id ? nh : x)) }))}
+                onDelete={isOwn(h) ? () => void liveDays().then((ds) => updateSettings((s) => withoutOwn(s, h.id, ds))) : undefined} />
             </details>
           ))}
         </div>

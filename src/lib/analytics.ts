@@ -153,8 +153,8 @@ export function group(dates: string[], v: Vals, g: Grouping, agg: "mean" | "sum"
 /** Percent change; null when either side is missing or the base is zero. */
 export const change = (cur: number | null, prev: number | null) => (cur == null || prev == null || prev === 0 ? null : ((cur - prev) / Math.abs(prev)) * 100);
 
-/** Spearman rank correlation over days where both are present. */
-export function spearman(a: Vals, b: Vals, minN = 21): { rho: number; n: number; sure: boolean } | null {
+/** Spearman rank correlation over days where both are present; `t` is how far it is from chance. */
+export function spearman(a: Vals, b: Vals, minN = 21): { rho: number; n: number; t: number; sure: boolean } | null {
   const pairs = a.map((x, i) => [x, b[i]] as const).filter((p): p is readonly [number, number] => p[0] != null && p[1] != null);
   if (pairs.length < minN) return null;
   const rank = (xs: number[]) => {
@@ -175,16 +175,16 @@ export function spearman(a: Vals, b: Vals, minN = 21): { rho: number; n: number;
   if (!den) return null;
   const rho = cov / den, n = pairs.length;
   const t = Math.abs(rho) < 1 ? rho * Math.sqrt((n - 2) / (1 - rho * rho)) : Infinity;
-  return { rho, n, sure: Math.abs(t) >= 2 };
+  return { rho, n, t: Math.abs(t), sure: Math.abs(t) >= 2 };
 }
 export const linkStrength = (rho: number) => (Math.abs(rho) < 0.15 ? "none" : Math.abs(rho) < 0.3 ? "weak" : Math.abs(rho) < 0.5 ? "moderate" : "strong");
 
 /** Difference of means (a − b) with an approximate 95% interval; `sure` when it excludes zero. */
-export function diffMeans(a: number[], b: number[], minN = 5): { diff: number; lo: number; hi: number; sure: boolean; na: number; nb: number } | null {
+export function diffMeans(a: number[], b: number[], minN = 5): { diff: number; lo: number; hi: number; t: number; sure: boolean; na: number; nb: number } | null {
   if (a.length < minN || b.length < minN) return null;
   const va = sd(a)! ** 2, vb = sd(b)! ** 2;
   const diff = mean(a)! - mean(b)!, half = 1.96 * Math.sqrt(va / a.length + vb / b.length);
-  return { diff, lo: diff - half, hi: diff + half, sure: diff - half > 0 || diff + half < 0, na: a.length, nb: b.length };
+  return { diff, lo: diff - half, hi: diff + half, t: half ? (1.96 * Math.abs(diff)) / half : Infinity, sure: diff - half > 0 || diff + half < 0, na: a.length, nb: b.length };
 }
 
 /** Pairs "value on day d" with "value on day d + lag" of another metric. */

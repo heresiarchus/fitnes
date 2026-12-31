@@ -29,7 +29,7 @@ export function daysToCsv(days: DayEntry[], t: TFn): string {
     d.note,
     d.weightTime, d.dayType, d.partnerHere == null ? "" : d.partnerHere ? "yes" : "no", d.nightEpisode == null ? "" : d.nightEpisode ? "yes" : "no",
     d.energyAm, d.energyPm,
-    (d.habitLog ?? []).map((m) => m.habitId + "=" + m.status + (m.reasonIfNo ? " (" + m.reasonIfNo + ")" : "")).join("; "),
+    (d.habitLog ?? []).map((m) => m.habitId + "=" + m.status + (m.value != null ? " " + m.value : "") + (m.reasonIfNo ? " (" + m.reasonIfNo + ")" : "")).join("; "),
     d.feel, d.positive,
     d.ill == null ? "" : d.ill ? "yes" : "no", tempsText(tempReadings(d)), sickBpsText(sickBpReadings(d)),
     (d.symptoms ?? []).join(" "), d.symptomsOther,

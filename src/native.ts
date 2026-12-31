@@ -7,7 +7,8 @@ import { GOAL_DEFS, goalProgress } from "./lib/goals";
 import { iso } from "./lib/date";
 import { fmt, fmtInt } from "./lib/format";
 import { dueName, eveningDay, eveningMissing } from "./lib/due";
-import { EVENING_ID, EVENINGS_AHEAD, type PlannedReminder, planReminders, styleOf } from "./lib/reminders";
+import { habitField } from "./lib/layout";
+import { EVENING_ID, EVENINGS_AHEAD, PING_ID, pingIsOver, type PlannedReminder, planPings, planReminders, styleOf } from "./lib/reminders";
 import { getSnooze, setSnooze } from "./lib/snooze";
 import type { DaysMap, Lang, ReminderStyle, Settings } from "./lib/types";
 import { fromWatch } from "./lib/types";
@@ -175,24 +176,28 @@ async function replan(settings: Settings, days: DaysMap, t: TFn, diary?: Readonl
     const delivered = await LocalNotifications.getDeliveredNotifications();
     // Old habit reminders (1000–4999) are no longer used; evening ones go once the evening is complete
     // (or always, when the reminder module now shows them).
-    const stale = delivered.notifications.filter((n) => (n.id >= EVENING_ID && (done || native)) || (n.id >= 1000 && n.id < EVENING_ID));
+    const stale = delivered.notifications.filter((n) => (n.id >= PING_ID ? pingIsOver(n.id, settings, days, iso(new Date())) : (n.id >= EVENING_ID && (done || native)) || (n.id >= 1000 && n.id < EVENING_ID)));
     if (stale.length) await LocalNotifications.removeDeliveredNotifications({ notifications: stale });
     if (native && done) await Reminders.clearShown();
     const plan: PlannedReminder[] = planReminders(settings, days, new Date(), EVENINGS_AHEAD, diary);
+    const pings = planPings(settings, days, new Date(), EVENINGS_AHEAD);
     const text = (p: PlannedReminder) => eveningText(p, settings, days, t, diary);
     const allowed = await notificationsAllowed();
     // Asked for an exact time without the right to it, the plugin opens Android's settings by itself, at every start.
     const exact = !native || (await Reminders.permissions()).exact;
-    const key = JSON.stringify([allowed, exact, getSnooze(), settings.reminders.evening.style, settings.reminders.evening.sound, plan.map((p) => [p.id, p.at.getTime(), text(p)])]);
+    const key = JSON.stringify([allowed, exact, getSnooze(), settings.reminders.evening.style, settings.reminders.evening.sound, plan.map((p) => [p.id, p.at.getTime(), text(p)]), pings.map((p) => [p.id, p.at.getTime(), p.habit.title])]);
     if (key === planned) return;
     planned = "";
     const pending = await LocalNotifications.getPending();
     if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
     if (native) await armEvenings(plan, settings, days, t, diary);
     const local = plan.filter((p) => p.kind === "review" || !native);
-    if (!allowed || !local.length) { planned = key; return; }
+    if (!allowed || !(local.length + pings.length)) { planned = key; return; }
     await LocalNotifications.schedule({
-      notifications: local.map((p) => {
+      notifications: [...pings.map((p) => ({
+        id: p.id, title: p.habit.title, body: t("own.pingBody"), isExactNotification: exact, schedule: { at: p.at, allowWhileIdle: true },
+        extra: { route: `/log?date=${p.date}&at=${encodeURIComponent(habitField(p.habit))}` },
+      })), ...local.map((p) => {
         if (p.kind === "review") {
           return { id: p.id, title: t("remind.review.title"), body: t("remind.review.body"), isExactNotification: exact, schedule: { at: p.at, allowWhileIdle: true }, extra: { route: "/" } };
         }
@@ -204,7 +209,7 @@ async function replan(settings: Settings, days: DaysMap, t: TFn, diary?: Readonl
           autoCancel: false,
           extra: { route: `/log?date=${p.date}` },
         };
-      }),
+      })],
     });
     planned = key;
   } catch {

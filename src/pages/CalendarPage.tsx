@@ -9,6 +9,8 @@ import { updateDay } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { addDays, ddmm, iso, monthDates, parseIso } from "../lib/date";
 import { fmt, fmtInt, fmtKg, monthName, num } from "../lib/format";
+import { isPlain } from "../lib/habits";
+import { answerText } from "../lib/own";
 import { exerciseName } from "../lib/report";
 import { type BpAvg, bpIsHigh, bpPeriod, bpSummary, morningWeight, nextBpSlot, previousBp } from "../lib/stats";
 import type { DayEntry, DaysMap, Settings } from "../lib/types";
@@ -201,12 +203,11 @@ function DayDetail({ date, day, settings }: { date: string; day: DayEntry | unde
     if (day.bpEpisodes?.length) rows.push([t("cal.day.bpEpisodes"), (
       <ul className="plain">{day.bpEpisodes.map((v, i) => <li key={i}>{v.time}: <span className="num">{v.sys ?? "?"}/{v.dia ?? "?"}</span>{v.pulse != null ? " · " + t("cal.pulse", { p: v.pulse }) : ""}</li>)}</ul>
     )]);
-    if (day.habitLog?.length) rows.push([t("cal.day.habits"), (
-      <ul className="plain">{day.habitLog.map((m) => {
-        const h = settings.habits.find((x) => x.id === m.habitId);
-        return <li key={m.habitId}>{h?.title ?? m.habitId}: {t(`habit.status.${m.status}`)}{m.detail ? ` · ${m.detail}` : ""}{m.reasonIfNo ? ` · ${m.reasonIfNo}` : ""}</li>;
-      })}</ul>
+    const own = (day.habitLog ?? []).map((m) => ({ m, h: settings.habits.find((x) => x.id === m.habitId) })), habits = own.filter(({ h }) => !h || !isPlain(h));
+    if (habits.length) rows.push([t("cal.day.habits"), (
+      <ul className="plain">{habits.map(({ m, h }) => <li key={m.habitId}>{h?.title ?? m.habitId}: {answerText(h, m, t, lang)}{m.detail ? ` · ${m.detail}` : ""}{m.reasonIfNo ? ` · ${m.reasonIfNo}` : ""}</li>)}</ul>
     )]);
+    for (const { m, h } of own) if (h && isPlain(h)) rows.push([h.title, answerText(h, m, t, lang)]);
     const ctx = [
       day.dayType ? t(`ctx.dayType.${day.dayType}` as MessageKey) : "",
       day.partnerHere != null ? `${t("ctx.partner").toLowerCase()}: ${t(day.partnerHere ? "ctx.yes" : "ctx.no")}` : "",
@@ -224,7 +225,7 @@ function DayDetail({ date, day, settings }: { date: string; day: DayEntry | unde
     <section className="block">
       <Head title={<span className="num-h">{ddmm(date)}.{date.slice(0, 4)}</span>} />
       {rows.length ? (
-        <dl className="detail">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        <dl className="detail">{rows.map(([k, v], i) => <div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       ) : <p className="empty">{t("cal.noEntry")}</p>}
       <Link className="btn block" to={`/log?date=${date}`}>{day ? t("cal.openDay") : t("cal.addEntry")}</Link>
     </section>

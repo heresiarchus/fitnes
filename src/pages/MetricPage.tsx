@@ -7,7 +7,7 @@ import { MonthGrid } from "../components/MonthGrid";
 import { updateSettings } from "../db";
 import { type MessageKey, type TFn, useI18n } from "../i18n";
 import {
-  type Bucket, type Grouping, type MetricId, VALUE, byWeekday, change, dropSignal, forecast, group, mean, median, present, rolling, series, sleepView, slope,
+  type Bucket, type Grouping, type MetricId, type Vals, VALUE, byWeekday, change, dropSignal, forecast, group, mean, median, present, rolling, series, sleepView, slope,
   streaks, sum, trendLine, weightView, bpWeek, bpClass,
 } from "../lib/analytics";
 import { dayTitle, ddmm, iso, parseIso } from "../lib/date";
@@ -59,7 +59,7 @@ export function eventText(t: TFn, d: DayEntry | undefined): string {
   return parts.join(", ");
 }
 
-function Tile({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "good" | "bad" }) {
+export function Tile({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "good" | "bad" }) {
   return (
     <div className={"mtile" + (tone ? " " + tone : "")}>
       <span>{label}</span><b>{value}</b>{sub && <small>{sub}</small>}
@@ -273,13 +273,6 @@ export function MetricView({ days, settings, pid, p, st, onChange, view, setView
     return out;
   }
 
-  const wd = byWeekday(p.dates, v);
-  const wdPresent = present(wd);
-  const best = wdPresent.length ? (c.up ? Math.max : Math.min)(...wdPresent) : null;
-  const worst = wdPresent.length ? (c.up ? Math.min : Math.max)(...wdPresent) : null;
-  const monday = new Date(2024, 0, 1);
-  const wdName = (i: number) => new Date(monday.getTime() + i * 864e5).toLocaleDateString(loc, { weekday: "short" });
-
   const openCal = () => { if (span !== "month") onChange({ ...st, span: "month", offset: 0 }); setView(view === "cal" ? "chart" : "cal"); setPicked(null); };
 
   return (
@@ -350,24 +343,33 @@ export function MetricView({ days, settings, pid, p, st, onChange, view, setView
         </section>
       )}
 
-      {xs.length > 0 && (
-        <section className="block">
-          <span className="sub-h">{t("an.weekday")}</span>
-          <div className="wdbars">
-            {wd.map((x, i) => {
-              const h = x == null || !wdPresent.length ? 0 : c.zero ? x / Math.max(...wdPresent) : 0.25 + (0.75 * (x - Math.min(...wdPresent))) / ((Math.max(...wdPresent) - Math.min(...wdPresent)) || 1);
-              return (
-                <div key={i} className={"wd" + (x != null && x === best ? " best" : x != null && x === worst ? " worst" : "")}>
-                  <small>{x == null ? "—" : num(x)}</small>
-                  <i style={{ height: `${Math.round(h * 100)}%`, background: `linear-gradient(${c.hue[0]}, ${c.hue[1]})` }} />
-                  <span>{wdName(i)}</span>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
+      <WeekdayBars dates={p.dates} v={v} say={num} up={c.up} zero={c.zero} hue={c.hue} />
     </>
+  );
+}
+
+/** The mean of each weekday, Monday first, with the best and the worst told apart. */
+export function WeekdayBars({ dates, v, say, up, zero, hue }: { dates: string[]; v: Vals; say: (x: number) => string; /** More is better; null when neither is. */ up: boolean | null; zero: boolean; hue: [string, string] }) {
+  const { t, lang } = useI18n();
+  const wd = byWeekday(dates, v), real = present(wd);
+  if (!real.length) return null;
+  const hi = Math.max(...real), lo = Math.min(...real), best = up == null ? null : up ? hi : lo, worst = up == null ? null : up ? lo : hi;
+  const name = (i: number) => new Date(2024, 0, 1 + i).toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", { weekday: "short" });
+  return (
+    <section className="block">
+      <span className="sub-h">{t("an.weekday")}</span>
+      <div className="wdbars">
+        {wd.map((x, i) => {
+          const h = x == null ? 0 : zero ? x / (hi || 1) : 0.25 + (0.75 * (x - lo)) / (hi - lo || 1);
+          return (
+            <div key={i} className={"wd" + (x != null && x === best ? " best" : x != null && x === worst ? " worst" : "")}>
+              <small>{x == null ? "—" : say(x)}</small>
+              <i style={{ height: `${Math.round(h * 100)}%`, background: `linear-gradient(${hue[0]}, ${hue[1]})` }} />
+              <span>{name(i)}</span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }

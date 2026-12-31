@@ -39,4 +39,6 @@ export const HUES: Record<string, [string, string]> = {
   activeKcal: ["#fb923c", "#ea580c"],
   distanceKm: ["#2dd4bf", "#0d9488"],
   sleepH: ["#a5b4fc", "#4f46e5"],
+  own: ["#f0abfc", "#c026d3"],
+  habits: ["#fcd34d", "#d97706"],
 };

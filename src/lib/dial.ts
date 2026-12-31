@@ -18,8 +18,8 @@ export function minutesOf(hhmm: string | undefined): number | null {
   return v >= 0 && v < 1440 ? v : null;
 }
 
-/** Everything of the day that has a time, in the order it happened: the night first. */
-export function dialEvents(d: DayEntry | undefined, workouts: WorkoutItem[]): DialEvent[] {
+/** Everything of the day that has a time, in the order it happened: the night first. `isDone` leaves out marks that say nothing about when something was done. */
+export function dialEvents(d: DayEntry | undefined, workouts: WorkoutItem[], isDone: (habitId: string) => boolean = () => true): DialEvent[] {
   const out: DialEvent[] = [];
   const bed = minutesOf(d?.sleepStart), up = minutesOf(d?.sleepEnd);
   if (d?.sleepMin && bed != null && up != null) out.push({ kind: "sleep", from: bed, to: up, min: d.sleepMin });
@@ -32,7 +32,7 @@ export function dialEvents(d: DayEntry | undefined, workouts: WorkoutItem[]): Di
   if (d?.weight != null && at != null) rest.push({ kind: "weight", from: at, kg: d.weight });
   for (const m of d?.habitLog ?? []) {
     const t = minutesOf(m.at);
-    if (t != null && (m.status === "done" || m.status === "min")) rest.push({ kind: "habit", from: t, id: m.habitId, status: m.status });
+    if (t != null && (m.status === "done" || m.status === "min") && isDone(m.habitId)) rest.push({ kind: "habit", from: t, id: m.habitId, status: m.status });
   }
   if (d) {
     for (const r of tempReadings(d)) { const t = minutesOf(r.time); if (t != null) rest.push({ kind: "temp", from: t, value: r.value }); }

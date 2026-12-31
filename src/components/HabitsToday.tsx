@@ -3,7 +3,7 @@ import { useToday } from "../clock";
 import { updateDay } from "../db";
 import { useI18n } from "../i18n";
 import { type HabitRow, markFromRow, rowFromMark, stampRow } from "../lib/dayForm";
-import { activeHabits, markOf, withMark } from "../lib/habits";
+import { activeHabits, isHabit, markOf, withMark } from "../lib/habits";
 import type { DaysMap, Settings } from "../lib/types";
 import { HabitMarker } from "./HabitMarker";
 import { Head } from "./Head";
@@ -12,7 +12,7 @@ import { Head } from "./Head";
 export function HabitsToday({ days, settings }: { days: DaysMap; settings: Settings }) {
   const { t } = useI18n();
   const today = useToday();
-  const habits = activeHabits(settings.habits, today);
+  const habits = activeHabits(settings.habits, today).filter(isHabit);
   if (!habits.length) return null;
   const day = days[today];
 

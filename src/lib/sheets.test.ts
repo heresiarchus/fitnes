@@ -47,8 +47,8 @@ describe("buildSheets", () => {
     expect(p.sheets["Силова"].rows).toEqual([["2026-11-11", "chair", 1, 15, ""], ["2026-11-11", "Планка", 1, 3, 0]]);
     expect(p.sheets["Тиск"].rows).toEqual([["2026-11-11", "m1", "", 132, 84, "", ""], ["2026-11-11", "", "03:10", 150, 95, 110, "yes"]]);
     const h = p.sheets["Звички"];
-    expect(h.header).toEqual(["date", "habitId", "status", "detail", "reasonIfNo", "kind", "minutes", "what", "atPc", "value", "unit"]);
-    expect(h.rows).toEqual([["2026-11-11", "eat_before_pc", "no", "", "пізно", "", "", "", "з упаковки", "", ""]]);
+    expect(h.header).toEqual(["date", "habitId", "status", "detail", "reasonIfNo", "kind", "minutes", "what", "atPc", "value", "unit", "text"]);
+    expect(h.rows).toEqual([["2026-11-11", "eat_before_pc", "no", "", "пізно", "", "", "", "з упаковки", "", "", ""]]);
   });
   it("lists every illness reading: temperatures in their own sheet, pressure with the rest", () => {
     const sick: DayEntry[] = [

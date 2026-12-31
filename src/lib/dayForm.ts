@@ -1,5 +1,5 @@
 import { num } from "./format";
-import { movementDetail, statusFromValue } from "./habits";
+import { movementDetail, statusFromValue, valueOf } from "./habits";
 import { addDays, iso, parseIso } from "./date";
 import { byTime, sickBpReadings, tempReadings } from "./illness";
 import { changes, same, withChanges } from "./merge";
@@ -330,10 +330,9 @@ export function markFromRow(h: Habit, row: HabitRow): Omit<HabitMark, "habitId">
   let status = row.status;
   let value: number | string | undefined;
   if (measured && row.value !== "" && status !== "rest") {
-    const numeric = !["yesno", "choice"].includes(h.measure!.type);
-    value = numeric ? Number(row.value) : row.value;
-    if (numeric && !Number.isFinite(value as number)) value = undefined;
-    else status = statusFromValue(h.measure!, value!);
+    value = valueOf(h.measure!, row.value);
+    // Half an answer (only when it began) is not one yet.
+    status = value === undefined ? "" : statusFromValue(h.measure!, value);
   }
   if (!status) return null;
   const mark: Omit<HabitMark, "habitId"> = { status };

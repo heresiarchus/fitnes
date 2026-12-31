@@ -18,15 +18,15 @@ import { useHour, useOpenedDay, useToday } from "../clock";
 import { deleteDay, deleteItem, saveItem, updateDay, useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { addDays, ddmm, iso, parseIso } from "../lib/date";
-import { applyForm, carriedOver, type DayFormState, emptySickBp, emptyTemp, fromFormState, storedForm, takeStored, type SetRow, sickBpOf, stampRow, tempOf, toFormState } from "../lib/dayForm";
+import { applyForm, carriedOver, type DayFormState, emptySickBp, emptyTemp, fromFormState, rowFromMark, storedForm, takeStored, type SetRow, sickBpOf, stampRow, tempOf, toFormState } from "../lib/dayForm";
 import { byTime } from "../lib/illness";
 import { sameDay } from "../lib/merge";
 import { fmtKg, num } from "../lib/format";
-import { activeHabits, habitAnswered } from "../lib/habits";
-import { type BlockId, blocksOf, dayAsks, habitField, required, shown, written } from "../lib/layout";
+import { activeHabits, habitAnswered, markOf } from "../lib/habits";
+import { type Block, type BlockId, blocksOf, dayAsks, habitField, required, shown, written } from "../lib/layout";
 import { dueName } from "../lib/due";
 import { lastStrengthFor, previousBp, previousWeight, previousWorkout } from "../lib/stats";
-import type { BpSlot, BuiltInField, DayEntry, DaysMap, FieldId, Flag, PainArea, Settings, SourceKey, Symptom } from "../lib/types";
+import type { BpSlot, BuiltInField, DayEntry, DaysMap, FieldId, Flag, Habit, PainArea, Settings, SourceKey, Symptom } from "../lib/types";
 import { fromWatch, SOURCE_KEYS } from "../lib/types";
 import { BP_SLOTS, DAY_TYPES, EXERCISES, FLAGS, HEART_FLAGS, PAIN_AREAS, SYMPTOMS } from "../lib/types";
 
@@ -100,7 +100,9 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
   const navigate = useNavigate();
   useGoTo(goTo);
   const prevW = previousWeight(days, date);
-  const habits = activeHabits(settings.habits, date);
+  // The person's own questions: those asked on this day, and those put away since but answered on it.
+  const active = new Set(activeHabits(settings.habits, date));
+  const habits = settings.habits.filter((h) => active.has(h) || (!h.gone && markOf(entry, h.id)));
   const diary = useItems("diary");
   const [f, setF] = useState<DayFormState>(() => toFormState(entry, settings.phase === "1" ? "light" : "moderate", prevW?.weight ?? null, habits, carriedOver(days, date)));
   const nowHm = () => new Date().toTimeString().slice(0, 5);
@@ -176,9 +178,10 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
   const left = missing.filter((id) => evening || id === "weight" || id === "bpAm")
     .map((id) => (id.startsWith("habit:") ? `«${habits.find((h) => habitField(h) === id)?.title}»` : dueName({ kind: "field", id: id as BuiltInField }, t)));
   /** A field put away in the settings is still shown on a day that has it written down. */
-  const vis = (id: BuiltInField) => shown(settings, id) || written(id, entry);
+  const own = new Map<FieldId, Habit>(habits.map((h) => [habitField(h), h]));
+  const vis = (id: FieldId) => (id.startsWith("habit:") ? own.has(id) : shown(settings, id) || written(id as BuiltInField, entry));
   // The evening's own answers, whatever the time: the card's tick shows only when all are given.
-  const blocks = blocksOf(settings), eveningIds = blocks.find((b) => b.id === "evening")!.fields as BuiltInField[];
+  const blocks = blocksOf(settings), eveningIds = blocks.find((b) => b.id === "evening")!.fields;
   const eveningAsked = eveningIds.some((id) => asked.includes(id)), eveningLeft = eveningIds.some((id) => missing.includes(id));
 
   const [openEx, setOpenEx] = useState<string | null>(null);
@@ -315,12 +318,21 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
   })();
 
   const todayDiary = (diary ?? []).filter((x) => x.date === date);
-  const habitsDone = habits.filter((h) => habitAnswered(draft, h)).length;
+  const ownIn = (b: Block | undefined) => (b?.fields ?? []).map((id) => own.get(id)).filter((h) => h != null);
+  const habitList = ownIn(blocks.find((b) => b.id === "habits")), habitsDone = habitList.filter((h) => habitAnswered(draft, h)).length;
   const answers = { done: asked.length - missing.length, total: asked.length };
   const strengthDone = EXERCISES.filter((id) => f.ex[id].reps).length + f.custom.filter((c) => c.reps).length;
   const bpCount = BP_SLOTS.filter((sl) => f.bp[sl].sys && f.bp[sl].dia).length;
   const okChip = (text: string) => ({ text, tone: "ok" as const });
   const todoChip = (text: string) => ({ text, tone: "todo" as const });
+
+  /** One of the person's own questions, wherever on the page it is. */
+  const ownField = (h: Habit) => (
+    <div key={h.id} id={`day-${habitField(h)}`} className="own-field">
+      <HabitMarker habit={h} row={f.habits[h.id] ?? rowFromMark(undefined)} skip={asked.includes(habitField(h))}
+        onChange={(row) => setF((p) => ({ ...p, habits: { ...p.habits, [h.id]: stampRow(p.habits[h.id], row, date) } }))} />
+    </div>
+  );
 
   const eveningField: Partial<Record<FieldId, ReactNode>> = {
     feel: <>
@@ -392,12 +404,9 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
           </div>
         </Card>
       ),
-    habits: habits.length > 0 && (
-        <Card icon="habits" title={t("habit.title")} status={habitsDone === habits.length ? okChip("✓") : todoChip(`${habitsDone}/${habits.length}`)}>
-          {habits.map((h) => (
-            <HabitMarker key={h.id} habit={h} row={f.habits[h.id] ?? { status: "", detail: "", reason: "", extra: {} }}
-              onChange={(row) => setF((p) => ({ ...p, habits: { ...p.habits, [h.id]: stampRow(p.habits[h.id], row, date) } }))} />
-          ))}
+    habits: habitList.length > 0 && (
+        <Card icon="habits" title={t("habit.title")} status={habitsDone === habitList.length ? okChip("✓") : todoChip(`${habitsDone}/${habitList.length}`)}>
+          {habitList.map(ownField)}
         </Card>
       ),
     watch: (manualSteps || manualMoves) && (
@@ -505,9 +514,9 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
         </Card>
       ),
     evening: eveningIds.some(vis) && (
-        <Card id="day-evening" icon="moon" title={t("day.evening")} fold open={evening || goTo === "evening" || !!f.feel || todayDiary.length > 0 || f.ill || f.painOn}
+        <Card id="day-evening" icon="moon" title={t("day.evening")} fold open={evening || goTo === "evening" || eveningIds.includes(goTo as FieldId) || !!f.feel || todayDiary.length > 0 || f.ill || f.painOn}
         status={eveningAsked && !eveningLeft ? okChip("✓") : evening && eveningLeft ? todoChip(t("form.required")) : undefined}>
-        {eveningIds.filter(vis).map((id) => <Fragment key={id}>{eveningField[id]}</Fragment>)}
+        {eveningIds.filter(vis).map((id) => (own.has(id) ? ownField(own.get(id)!) : <Fragment key={id}>{eveningField[id]}</Fragment>))}
       </Card>
       ),
   };
@@ -544,7 +553,15 @@ function DayForm({ date, today, entry, days, settings, rolled, goTo, onDate }: F
       </section>
       <AccountWarning />
 
-      {blocks.map((b) => <Fragment key={b.id}>{block[b.id]}</Fragment>)}
+      {blocks.map((b) => {
+        if (b.title == null) return <Fragment key={b.id}>{block[b.id as BlockId]}</Fragment>;
+        const list = ownIn(b);
+        return list.length > 0 && (
+          <Card key={b.id} icon="own" title={b.title} status={b.fields.some((id) => missing.includes(id)) ? (evening ? todoChip(t("form.required")) : undefined) : list.every((h) => habitAnswered(draft, h)) ? okChip("✓") : undefined}>
+            {list.map(ownField)}
+          </Card>
+        );
+      })}
 
       {f.ill && (
         <Card icon="ill" title={t("ill.title")} sub={t("ill.sub")}>

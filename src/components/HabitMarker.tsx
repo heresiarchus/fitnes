@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n";
 import { type HabitRow, markFromRow } from "../lib/dayForm";
-import { fmt } from "../lib/format";
+import { fmt, hmin } from "../lib/format";
+import { isPlain, joinSpan, optionsOf, spanEnds } from "../lib/habits";
+import { spanMinutes } from "../lib/own";
 import type { Habit } from "../lib/types";
 import { HABIT_STATUSES } from "../lib/types";
 import { ChipScale } from "./ChipScale";
@@ -17,10 +19,14 @@ interface Props {
   note?: string;
   /** Home screen: just the answer buttons; details (fields, reason, feedback) are filled on the day page. */
   compact?: boolean;
+  /** A plain question that is asked for can also be left without an answer; a habit always has its "rest". */
+  skip?: boolean;
+  /** Its name already stands above, as the title of the card. */
+  untitled?: boolean;
 }
 
-/** One habit, answered with the control chosen in the habit builder. No streaks, no counters. */
-export function HabitMarker({ habit, row, onChange: save, note, compact = false }: Props) {
+/** One habit or own field, answered with the control chosen in the builder. No streaks, no counters. */
+export function HabitMarker({ habit, row, onChange: save, note, compact = false, skip = false, untitled = false }: Props) {
   const { t, lang } = useI18n();
   // The tick draws itself only for the tap that earned it, not every time the screen opens.
   const [drawn, setDrawn] = useState(false);
@@ -29,8 +35,9 @@ export function HabitMarker({ habit, row, onChange: save, note, compact = false 
   const onChange = (r: HabitRow) => { const now = counts(r); if (now !== ticked) setDrawn(now); save(r); };
   const m = habit.measure;
   const type = m?.type ?? "status";
-  const did = row.status === "done" || row.status === "min";
-  const setValue = (v: string) => onChange({ ...row, value: v, status: row.status === "rest" ? "" : row.status });
+  const did = row.status === "done" || row.status === "min", plain = isPlain(habit);
+  // The status follows the answer: without one it is gone too, or the day would still count it as given.
+  const setValue = (v: string) => onChange({ ...row, value: v, status: "" });
   const unit = m?.unit ? ` ${m.unit}` : "";
   const min = m?.min ?? 0, max = m?.max ?? 10, step = m?.step || 1;
 
@@ -77,6 +84,27 @@ export function HabitMarker({ habit, row, onChange: save, note, compact = false 
   } else if (type === "scale") {
     const n = Math.max(2, Math.min(10, m?.max ?? 5));
     control = <ChipScale value={row.value} onChange={setValue} values={Array.from({ length: n }, (_, i) => i + 1)} label={habit.title} />;
+  } else if (type === "text") {
+    control = <Words value={row.value} onChange={setValue} label={habit.title} />;
+  } else if (type === "time") {
+    control = (
+      <div className="time-row">
+        <input type="time" aria-label={habit.title} value={row.value} onChange={(e) => setValue(e.target.value)} />
+        <button type="button" className="pill" onClick={() => setValue(new Date().toTimeString().slice(0, 5))}>{t("own.now")}</button>
+      </div>
+    );
+  } else if (type === "span") {
+    // Skipping the question empties both ends.
+    control = <Span key={row.status === "rest" ? "skipped" : "given"} value={row.value} onChange={setValue} label={habit.title} />;
+  } else if (type === "multi") {
+    const on = optionsOf(row.value), all = [...(m?.options ?? []), ...on.filter((o) => !m?.options?.includes(o))];
+    control = (
+      <div className="choice-row" role="group" aria-label={habit.title}>
+        {all.map((o) => (
+          <button key={o} type="button" aria-pressed={on.includes(o)} className={"chip" + (on.includes(o) ? " on" : "")} onClick={() => setValue(all.filter((x) => (x === o ? !on.includes(o) : on.includes(x))).join(", "))}>{o}</button>
+        ))}
+      </div>
+    );
   } else {
     control = (
       <div className="choice-row" role="radiogroup" aria-label={habit.title}>
@@ -89,15 +117,15 @@ export function HabitMarker({ habit, row, onChange: save, note, compact = false 
 
   return (
     <div className={"habit" + (row.status ? " marked s-" + row.status : "")}>
-      <Head as="label" title={<b className="habit-title">{habit.title}{habit.title && <svg className={"tick" + (ticked ? " on" : "") + (drawn ? " draw" : "")} viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12.5l5.500 5.500L20 7" /></svg>}</b>} help={habit.minVersion ? t("habit.min", { min: habit.minVersion }) : undefined} />
+      <Head as="label" title={<b className="habit-title">{!untitled && habit.title}{!untitled && !plain && <svg className={"tick" + (ticked ? " on" : "") + (drawn ? " draw" : "")} viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12.5l5.500 5.500L20 7" /></svg>}</b>} help={habit.minVersion && !plain ? t("habit.min", { min: habit.minVersion }) : undefined} />
       {control}
-      {type !== "status" && (
+      {type !== "status" && (!plain || skip || row.status === "rest" || !!m?.target) && (
         <div className="pill-row">
-          <button type="button" className={"pill" + (row.status === "rest" ? " on" : "")} onClick={() => onChange({ ...row, value: "", status: row.status === "rest" ? "" : "rest" })}>{t("habit.status.rest")}</button>
-          {m?.target ? <span className="status">{t("habit.target", { n: m.target, unit })}</span> : null}
+          {(!plain || skip || row.status === "rest") && <button type="button" className={"pill" + (row.status === "rest" ? " on" : "")} aria-pressed={row.status === "rest"} onClick={() => onChange({ ...row, value: "", status: row.status === "rest" ? "" : "rest" })}>{t(plain ? "own.skip" : "habit.status.rest")}</button>}
+          {m?.target ? <span className="status">{t(m.atMost ? "own.limit" : "habit.target", { n: fmt(m.target, lang, m.target % 1 ? 1 : 0), unit })}</span> : null}
         </div>
       )}
-      {compact ? null : row.status === "rest" ? <span className="status">{t("habit.say.rest")}</span> : type === "status" && row.status ? <span className="status">{t(`habit.say.${row.status}`)}</span> : note ? <span className="status">{note}</span> : null}
+      {compact || plain ? null : row.status === "rest" ? <span className="status">{t("habit.say.rest")}</span> : type === "status" && row.status ? <span className="status">{t(`habit.say.${row.status}`)}</span> : note ? <span className="status">{note}</span> : null}
       {!compact && did && type === "status" && !!habit.fields?.length && (
         <div className="fields two">
           {habit.fields.map((f) => (
@@ -114,6 +142,38 @@ export function HabitMarker({ habit, row, onChange: save, note, compact = false 
         <input key="r" type="text" maxLength={120} placeholder={t("habit.reason")} aria-label={t("habit.reason")}
           defaultValue={row.reason} onBlur={(e) => e.target.value !== row.reason && onChange({ ...row, reason: e.target.value })} />
       )}
+    </div>
+  );
+}
+
+/**
+ * An answer in words. What is being typed is shown from here: the saved copy comes back a moment
+ * later and without the space at the end, and would pull the cursor along.
+ */
+function Words({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  const { t } = useI18n();
+  const [text, setText] = useState(value), typing = useRef(false);
+  useEffect(() => { if (!typing.current) setText(value); }, [value]);
+  return (
+    <textarea className="short" maxLength={1000} aria-label={label} placeholder={t("own.textPh")} value={text}
+      onFocus={() => { typing.current = true; }} onBlur={() => { typing.current = false; setText(value); }}
+      onChange={(e) => { setText(e.target.value); onChange(e.target.value); }} />
+  );
+}
+
+/** From one time to another; it counts as an answer once both are there. */
+function Span({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  const { t } = useI18n();
+  // One end alone isn't stored, so it waits here for the other.
+  const [ends, setEnds] = useState(() => spanEnds(value));
+  useEffect(() => { if (value) setEnds(spanEnds(value)); }, [value]);
+  const set = (i: 0 | 1, v: string) => { const next: [string, string] = i ? [ends[0], v] : [v, ends[1]]; setEnds(next); onChange(next[0] && next[1] ? joinSpan(...next) : ""); };
+  const len = ends[0] && ends[1] ? spanMinutes(joinSpan(...ends)) : null;
+  return (
+    <div className="time-row">
+      <label><span>{t("own.from")}</span><input type="time" aria-label={`${label}: ${t("own.from")}`} value={ends[0]} onChange={(e) => set(0, e.target.value)} /></label>
+      <label><span>{t("own.to")}</span><input type="time" aria-label={`${label}: ${t("own.to")}`} value={ends[1]} onChange={(e) => set(1, e.target.value)} /></label>
+      {len != null && <span className="status">{hmin(len)} {t("an.u.h")}</span>}
     </div>
   );
 }

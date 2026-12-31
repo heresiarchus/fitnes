@@ -1,6 +1,8 @@
 import { addDays, iso } from "./date";
 import { eveningMissing, eveningOf, hm } from "./due";
-import type { DayEntry, DaysMap, ReminderStyle, Settings } from "./types";
+import { activeHabits, habitAnswered } from "./habits";
+import { shown, habitField } from "./layout";
+import type { DayEntry, DaysMap, Habit, ReminderStyle, Settings } from "./types";
 
 export interface PlannedReminder {
   id: number;
@@ -66,6 +68,36 @@ export function planReminders(s: Settings, days: DaysMap, now: Date, daysAhead: 
     }
   }
   return out.sort((a, b) => a.at.getTime() - b.at.getTime());
+}
+
+/** Reminders of single habits and fields: one id for a day and a place in the list, so a shown one can be told by its id. */
+export const PING_ID = 10000;
+const PING_DAYS = 100, PER_DAY = 100;
+/** Together with the evenings this stays under the number of alarms Android allows. */
+const MAX_PINGS = 80;
+const dayNumber = (date: string) => Math.round(Date.parse(date + "T00:00:00Z") / 864e5) % PING_DAYS;
+export const pingId = (date: string, place: number) => PING_ID + dayNumber(date) * PER_DAY + (place % PER_DAY);
+
+export interface PlannedPing { id: number; at: Date; date: string; habit: Habit }
+/** Each question's own reminder over the next days, on the days it is set for and not answered yet. */
+export function planPings(s: Settings, days: DaysMap, now: Date, daysAhead: number): PlannedPing[] {
+  const out: PlannedPing[] = [];
+  for (let i = 0; i < daysAhead; i++) {
+    const day = addDays(now, i), date = iso(day);
+    for (const h of activeHabits(s.habits, date)) {
+      const at = hm(h.ping?.time);
+      if (at == null || !shown(s, habitField(h)) || (h.ping!.days?.length && !h.ping!.days.includes(day.getDay())) || habitAnswered(days[date], h)) continue;
+      const when = atMinutes(day, at);
+      if (when.getTime() > now.getTime()) out.push({ id: pingId(date, s.habits.indexOf(h)), at: when, date, habit: h });
+    }
+  }
+  return out.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, MAX_PINGS);
+}
+
+/** A shown reminder of a question that has its answer by now, or of a day that is over. */
+export function pingIsOver(id: number, s: Settings, days: DaysMap, today: string): boolean {
+  const n = id - PING_ID, h = s.habits[n % PER_DAY];
+  return Math.floor(n / PER_DAY) !== dayNumber(today) || !h?.enabled || !h.ping || habitAnswered(days[today], h);
 }
 
 /** The way one evening repeat appears: "escalate" starts with two banners, then the full screen. */

@@ -16,6 +16,8 @@ import { bpSummary } from "../lib/stats";
 import type { DaysMap, DiaryItem, PainArea, Settings } from "../lib/types";
 import { startWeight } from "../lib/weightPath";
 import { workoutLabel } from "../lib/workoutName";
+import { isHabit, markOf } from "../lib/habits";
+import { ownValue } from "../lib/own";
 import { period } from "../lib/periods";
 import { SleepRibbon } from "../components/SleepRibbon";
 import { WeightTrail } from "../components/WeightTrail";
@@ -28,19 +30,19 @@ const AREA_ICON: Record<Area, [IconName, string]> = { move: ["move", "move"], we
 const TRIPS: [number, MessageKey][] = [[180, "trip.sumyKharkiv"], [330, "trip.sumyKyiv"], [475, "trip.kyivOdesa"], [540, "trip.kyivLviv"], [790, "trip.kyivWarsaw"], [1340, "trip.kyivBerlin"], [2400, "trip.kyivParis"], [40075, "trip.equator"]];
 
 type Tone = "good" | "bad" | undefined;
-function Row({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: Tone }) {
+export function Row({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: Tone }) {
   // Long text values (e.g. "ходьба до Києва") go on their own line instead of squeezing the label.
   const long = typeof value === "string" && value.length > 14;
   return <div className={"mrow" + (tone ? " " + tone : "") + (long ? " long" : "")}><span>{label}</span><b>{value}</b>{sub && <small>{sub}</small>}</div>;
 }
-function Sec({ title, c, help, children }: { title: string; c: string; help?: ReactNode; children: ReactNode }) {
+export function Sec({ title, c, help, children }: { title: string; c: string; help?: ReactNode; children: ReactNode }) {
   return <section className="block" data-c={c}><Head title={title} help={help} /><div className="mrows">{children}</div></section>;
 }
 
 /** Links that showed nothing (or have too few days yet), gathered into one line each instead of a row apiece. */
-interface Bag { none: string[]; few: string[] }
-const bag = (): Bag => ({ none: [], few: [] });
-function Quiet({ b }: { b: Bag }) {
+export interface Bag { none: string[]; few: string[] }
+export const bag = (): Bag => ({ none: [], few: [] });
+export function Quiet({ b }: { b: Bag }) {
   const { t } = useI18n();
   return (
     <>
@@ -53,6 +55,9 @@ function Quiet({ b }: { b: Bag }) {
 /** Analytics start: this week, then the four areas, then calendar, list and reports. */
 export function MorePage({ days, settings }: { days: DaysMap; settings: Settings }) {
   const { t } = useI18n();
+  // Those put away stay reachable while there is something to see.
+  const own = settings.habits.filter((h) => !h.gone && (h.enabled || Object.values(days).some((d) => markOf(d, h.id))));
+  const last30 = datesBetween(iso(addDays(new Date(), -29)), iso(new Date()));
   return (
     <>
       <header className="page-head"><h1>{t("more.allTitle")}</h1></header>
@@ -65,6 +70,17 @@ export function MorePage({ days, settings }: { days: DaysMap; settings: Settings
           </Link>
         ))}
       </section>
+      {own.length > 0 && (
+        <section className="block menu">
+          <Head title={t("own.pageTitle")} />
+          {own.map((h) => (
+            <Link key={h.id} className="menu-row" to={`/more/own/${encodeURIComponent(h.id)}`} data-c={isHabit(h) ? "habits" : "own"}>
+              <span className="card-ic"><Icon name={isHabit(h) ? "habits" : "own"} /></span>
+              <span className="menu-t"><b>{h.title}</b><small>{t("own.answers30", { n: last30.filter((d) => ownValue(h, days[d]) != null).length })}</small></span><span className="menu-go" aria-hidden="true">›</span>
+            </Link>
+          ))}
+        </section>
+      )}
       <section className="block menu">
         <Link className="menu-row" to="/history" data-c="table">
           <span className="card-ic"><Icon name="calendar" /></span>
