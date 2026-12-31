@@ -150,7 +150,7 @@ export async function updateDay(date: string, change: (d: DayEntry) => DayEntry 
     const cur = await db.days.get(date), now = new Date().toISOString();
     const next = change(cur && !cur.deleted ? cur : { date, updatedAt: "" });
     if ((!next || !flat(next).size) && (!cur || cur.deleted)) return undefined;
-    const put: DayEntry = next ? stamped(cur, { ...next, date, updatedAt: now }) : { date, deleted: true, updatedAt: now };
+    const put = stamped(cur, next ? { ...next, date, updatedAt: now } : { date, deleted: true, updatedAt: now });
     if (cur && sameDay(cur, put)) return cur.deleted ? undefined : cur;
     await db.days.put(put);
     wrote = true;
@@ -173,7 +173,7 @@ export async function changeDays(make: (days: DaysMap) => DayEntry[]): Promise<D
 }
 
 export async function deleteDay(date: string) {
-  await db.days.put({ date, deleted: true, updatedAt: new Date().toISOString() });
+  await db.transaction("rw", db.days, async () => { await db.days.put(stamped(await db.days.get(date), { date, deleted: true, updatedAt: new Date().toISOString() })); });
   changed();
 }
 

@@ -105,8 +105,10 @@ function after(a: string, b: string): string {
 
 const equal = (x: Flat, y: Flat) => x.size === y.size && [...x].every(([k, v]) => y.has(k) && same(v, y.get(k)));
 
-function stampedBy<T extends Stamped>({ split }: Parts<T>, prev: T | undefined, next: T, now: string): T {
+function stampedBy<T extends Stamped>({ split }: Parts<T>, prev: T | undefined, next: T, time: string): T {
   const { stamps: _, ...rest } = next;
+  // A clock set back (or two writes in one millisecond) must not make the newer version look old or already sent.
+  const now = prev && prev.updatedAt >= time ? after(prev.updatedAt, time) : time;
   const out = { ...rest, updatedAt: now } as T;
   if (out.deleted) return out;
   const was = split(prev), is = split(next);
