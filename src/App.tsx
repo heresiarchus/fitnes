@@ -22,6 +22,7 @@ const pages = {
   settings: () => import("./pages/SettingsPage"),
   metric: () => import("./pages/MetricPage"),
   more: () => import("./pages/MorePage"),
+  own: () => import("./pages/OwnPage"),
 };
 const DiaryPage = lazy(() => pages.diary().then((m) => ({ default: m.DiaryPage })));
 const CalendarPage = lazy(() => pages.calendar().then((m) => ({ default: m.CalendarPage })));
@@ -29,6 +30,7 @@ const Reports = lazy(() => pages.reports().then((m) => ({ default: m.Reports }))
 const SettingsPage = lazy(() => pages.settings().then((m) => ({ default: m.SettingsPage })));
 const MetricRedirect = lazy(() => pages.metric().then((m) => ({ default: m.MetricRedirect })));
 const MorePage = lazy(() => pages.more().then((m) => ({ default: m.MorePage })));
+const OwnPage = lazy(() => pages.own().then((m) => ({ default: m.OwnPage })));
 const AreaPage = lazy(() => pages.more().then((m) => ({ default: m.AreaPage })));
 const preload = () => Object.values(pages).forEach((load) => void load());
 import { askNotifications, isNative, listenNativeOpens, syncReminders, updateWidget } from "./native";
@@ -88,7 +90,7 @@ function Shell({ ready }: { /** The settings are read. */ ready: boolean }) {
     void updateWidget(days, t, lang, settings);
     void syncReminders(settings, days, t, new Set(diaryKey ? diaryKey.split(",") : []));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [days, diaryKey, readAt, settings.reminders, settings.habits, settings.goals, settings.theme, settings.sources, settings.healthLinked, lang, notifOk, snoozed, today]);
+  }, [days, diaryKey, readAt, settings.reminders, settings.habits, settings.layout, settings.goals, settings.theme, settings.sources, settings.healthLinked, lang, notifOk, snoozed, today]);
 
   return (
     <>
@@ -108,6 +110,7 @@ function Shell({ ready }: { /** The settings are read. */ ready: boolean }) {
             <Route path="/settings/:cat" element={<SettingsPage days={days} settings={settings} />} />
             <Route path="/m/:id" element={<MetricRedirect />} />
             <Route path="/more" element={<MorePage days={days} settings={settings} />} />
+            <Route path="/more/own/:id" element={<OwnPage days={days} settings={settings} />} />
             <Route path="/more/:area" element={<AreaPage days={days} settings={settings} />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

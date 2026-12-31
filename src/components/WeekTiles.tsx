@@ -2,9 +2,12 @@ import { type MouseEvent, type ReactNode, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useToday } from "../clock";
 import { type MessageKey, useI18n } from "../i18n";
-import { ddmm } from "../lib/date";
+import { addDays, ddmm, iso, parseIso } from "../lib/date";
 import { fmt, fmtInt, fmtKg, hmin } from "../lib/format";
-import type { DaysMap, Settings } from "../lib/types";
+import { isHabit, markOf } from "../lib/habits";
+import { mean, present, sum } from "../lib/analytics";
+import { answerText, kindOf, meets, ownNumber, ownSeries } from "../lib/own";
+import type { DaysMap, Habit, Settings } from "../lib/types";
 import { mainGoal, type Tile, type TileId, weekTiles } from "../lib/week";
 import { morph } from "../morph";
 import { Burst, useCheer } from "./Cheer";
@@ -52,21 +55,42 @@ export function WeekTiles({ days, settings }: { days: DaysMap; settings: Setting
       <div className="head-row"><h2>{t("tile.title")}</h2><Link className="link" to="/settings/goals">{t("tile.goals")}</Link></div>
       <div className="tile-grid">
         {tiles.map((x) => (
-          <TileLink key={x.id} id={x.id} done={x.done} cheers={x.done && x.id !== main} today={today}>
+          <TileLink key={x.id} id={x.id} hue={x.id} to={PAGE[x.id]} done={x.done} cheers={x.done && x.id !== main} today={today}>
             <span>{t(NAME[x.id])}</span>
             {value(x)}
             {x.id === "weight" ? <Dots week={x.week} /> : <Bars week={x.week} top={x.goal ?? 0} />}
             <small>{note(x)}</small>
           </TileLink>
         ))}
+        {settings.habits.filter((h) => h.tile && h.enabled).map((h) => <OwnTile key={h.id} h={h} days={days} today={today} />)}
       </div>
       <WeekWeather days={days} />
     </section>
   );
 }
 
+/** A question of the person's own: today's answer, and the week by days. */
+function OwnTile({ h, days, today }: { h: Habit; days: DaysMap; today: string }) {
+  const { t, lang } = useI18n();
+  const dates = Array.from({ length: 7 }, (_, i) => iso(addDays(parseIso(today), i - 6)));
+  const week = ownSeries(h, days, dates), mark = markOf(days[today], h.id), kind = kindOf(h), goal = kind === "number" ? h.measure?.target : undefined, atMost = !!h.measure?.atMost;
+  const now = week[6], before = present(week.slice(0, 6)), done = !!goal && !atMost && now != null && meets(h, now);
+  const g = goal ? fmt(goal, lang, goal % 1 ? 1 : 0) : "";
+  const note = goal ? (now == null ? t(atMost ? "own.limit" : "habit.target", { n: g, unit: "" }) : atMost ? t(meets(h, now) ? "own.within" : "own.over", { g }) : done ? t("tile.met", { g }) : t("tile.of", { g, p: Math.round((now / goal) * 100) }))
+    : kind === "number" || kind === "time" || kind === "span" ? (before.length ? t("tile.avg", { v: ownNumber(h, mean(before)!, t, lang, kind === "time") }) : "")
+    : t("own.weekDays", { n: sum(present(week)) });
+  return (
+    <TileLink id={h.id} hue={isHabit(h) ? "habits" : "own"} to={`/more/own/${encodeURIComponent(h.id)}`} done={done} cheers={done} today={today}>
+      <span className="clip">{h.title}</span>
+      <b className="clip">{mark ? answerText(h, mark, t, lang) : "—"}</b>
+      {kind === "time" ? <Dots week={week} /> : <Bars week={week} top={goal ?? 0} />}
+      <small>{note}</small>
+    </TileLink>
+  );
+}
+
 /** One tile. It grows into its page on a tap, and its goal, once reached, is celebrated on it. */
-function TileLink({ id, done, cheers, today, children }: { id: TileId; done: boolean; /** The main goal has its celebration on the logo above. */ cheers: boolean; today: string; children: ReactNode }) {
+function TileLink({ id, hue, to, done, cheers, today, children }: { id: string; hue: string; to: string; done: boolean; /** The main goal has its celebration on the logo above. */ cheers: boolean; today: string; children: ReactNode }) {
   const navigate = useNavigate();
   const box = useRef<HTMLAnchorElement>(null);
   const cheer = useCheer(box, id, cheers, today);
@@ -74,9 +98,9 @@ function TileLink({ id, done, cheers, today, children }: { id: TileId; done: boo
   const open = (e: MouseEvent) => {
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    morph(box.current, () => navigate(PAGE[id], { state }), ".mmain");
+    morph(box.current, () => navigate(to, { state }), ".mmain");
   };
-  return <Link ref={box} className={"tile" + (done ? " done" : "")} data-c={id} to={PAGE[id]} state={state} onClick={open}>{children}{cheer && <Burst />}</Link>;
+  return <Link ref={box} className={"tile" + (done ? " done" : "")} data-c={hue} data-tile={id} to={to} state={state} onClick={open}>{children}{cheer && <Burst />}</Link>;
 }
 
 const H = 44;

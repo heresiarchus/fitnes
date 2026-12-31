@@ -1,4 +1,5 @@
 import { addDays, iso } from "./date";
+import { isPlain } from "./habits";
 import { periodSummaries } from "./summaries";
 import { sickBpReadings, sickBpsText, tempReadings, tempsText } from "./illness";
 import type { BpEpisode, BpReading, DayEntry, DayType, DiaryItem, Flag, Habit, HabitStatus, Item, MonthItem, PainArea, Symptom, WorkoutItem } from "./types";
@@ -62,12 +63,16 @@ export function daySummary(d: DayEntry, workouts: WorkoutItem[], habits: Habit[]
   if (d.feel != null) p.push(`самопочуття ${d.feel}/5`);
   const energy = [d.energyAm != null ? `зранку ${d.energyAm}/5` : "", d.energyPm != null ? `увечері ${d.energyPm}/5` : ""].filter(Boolean);
   if (energy.length) p.push(`енергія ${energy.join(", ")}`);
-  const marks = (d.habitLog ?? []).map((m) => {
-    const h = habits.find((x) => x.id === m.habitId);
+  const marks: string[] = [], own: string[] = [];
+  for (const m of d.habitLog ?? []) {
+    const h = habits.find((x) => x.id === m.habitId), name = h?.title ?? m.habitId;
+    if (h && isPlain(h)) { if (m.status !== "rest") own.push(`${name}: ${m.value === "yes" ? "так" : m.value === "no" ? "ні" : m.value ?? STATUS[m.status]}${h.measure?.unit ? ` ${h.measure.unit}` : ""}`); continue; }
     const val = m.value != null ? ` ${m.value}${h?.measure?.unit ? ` ${h.measure.unit}` : ""}` : "";
-    return `${h?.title ?? m.habitId} — ${STATUS[m.status] ?? m.status}${val}${m.reasonIfNo ? ` (${m.reasonIfNo})` : ""}`;
-  });
+    marks.push(`${name} — ${STATUS[m.status] ?? m.status}${val}${m.reasonIfNo ? ` (${m.reasonIfNo})` : ""}`);
+  }
   if (marks.length) p.push(`звички: ${marks.join(", ")}`);
+  // Its own words may hold commas, so each stands apart like the app's fields do.
+  p.push(...own);
   if (d.dayType) p.push(`тип дня: ${DAY[d.dayType] ?? d.dayType}`);
   if (d.note) p.push(`нотатка: ${d.note}`);
   return p.join("; ");
@@ -119,8 +124,10 @@ export function buildSheets(days: DayEntry[], items: Item[], habits: Habit[], no
     for (const v of sickBpReadings(d)) bp.push([d.date, "ill", v.time, c(v.sys), c(v.dia), c(v.pulse), ""]);
     for (const r of tempReadings(d)) temps.push([d.date, r.time, r.value]);
     for (const m of d.habitLog ?? []) {
-      const unit = habits.find((h) => h.id === m.habitId)?.measure?.unit;
-      habitRows.push([d.date, m.habitId, m.status, c(m.detail), c(m.reasonIfNo), ...extraKeys.map((k) => c(m.extra?.[k])), c(m.value), c(unit)]);
+      const q = habits.find((h) => h.id === m.habitId)?.measure;
+      // Words and times go to a plain-text column: a table would turn "07:30" into a date and "=…" into a formula.
+      const words = q && ["text", "time", "span", "multi"].includes(q.type);
+      habitRows.push([d.date, m.habitId, m.status, c(m.detail), c(m.reasonIfNo), ...extraKeys.map((k) => c(m.extra?.[k])), words ? "" : c(m.value), c(q?.unit), words ? c(m.value) : ""]);
     }
   }
 
@@ -159,9 +166,9 @@ export function buildSheets(days: DayEntry[], items: Item[], habits: Habit[], no
       "Силова": table(["date", "exercise", "sets", "reps", "kg"], ["date", "exercise"], strength),
       "Тиск": table(["date", "slot", "time", "sys", "dia", "pulse", "episode"], ["date", "time"], bp),
       "Температура": table(["date", "time", "temp"], ["date", "time"], temps),
-      "Звички": table(["date", "habitId", "status", "detail", "reasonIfNo", ...extraKeys, "value", "unit"], ["date", "detail", "reasonIfNo", ...extraKeys, "unit"], habitRows),
-      "Довідник звичок": table(["id", "title", "minVersion", "enabled", "activeFrom", "activeTo"], ["id", "title", "minVersion", "activeFrom", "activeTo"],
-        habits.map((h) => [h.id, h.title, h.minVersion, h.enabled ? "yes" : "no", c(h.activeFrom), c(h.activeTo)])),
+      "Звички": table(["date", "habitId", "status", "detail", "reasonIfNo", ...extraKeys, "value", "unit", "text"], ["date", "detail", "reasonIfNo", ...extraKeys, "unit", "text"], habitRows),
+      "Довідник звичок": table(["id", "title", "minVersion", "enabled", "activeFrom", "activeTo", "kind"], ["id", "title", "minVersion", "activeFrom", "activeTo"],
+        habits.map((h) => [h.id, h.title, h.minVersion, h.enabled ? "yes" : "no", c(h.activeFrom), c(h.activeTo), isPlain(h) ? "field" : "habit"])),
       "Щоденник": table(["id", "date", "event", "feeling", "tag", "createdAt", "rating"], ["id", "date", "event", "feeling", "createdAt"],
         diary.filter((e) => e.share).map((e) => [e.id, e.date, e.event, c(e.feeling), c(e.tag), e.createdAt, c(e.rating)])),
       "Щоденник-лічильник": table(["date", "entries"], ["date"], [...counts.entries()].map(([d, k]) => [d, k])),

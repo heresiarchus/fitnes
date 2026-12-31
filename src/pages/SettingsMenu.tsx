@@ -8,6 +8,7 @@ import { QUOTA } from "../health";
 import { useCloudStatus } from "../cloud/sync";
 import { useOldCopy } from "../sync/oldCopy";
 import { useSession } from "../cloud/client";
+import { isHabit } from "../lib/habits";
 import { layoutCount } from "../lib/layout";
 import { cloudConfigured } from "../cloud/config";
 
@@ -32,7 +33,7 @@ export function SettingsMenu({ settings, oldCopy, sheets }: { settings: Settings
     { cat: "reminders", icon: "bell", state: !ev.on ? no : `${ev.time}–${ev.until ?? ""}${ev.duty?.on || Object.values(ev.days ?? {}).some(Boolean) ? ` · ${t("menu.ownDays")}` : ""}` },
     { cat: "widget", icon: "widget", state: "" },
     { cat: "layout", icon: "edit", state: t("menu.layout", { n: layoutCount(settings) }) },
-    { cat: "habits", icon: "habits", state: t("menu.habits", { n: settings.habits.filter((h) => h.enabled).length }) },
+    { cat: "habits", icon: "habits", state: t("menu.habits", { n: settings.habits.filter((h) => h.enabled && isHabit(h)).length }) },
     { cat: "look", icon: "palette", state: t(`pal.${settings.palette}` as MessageKey) },
     { cat: "program", icon: "strength", state: t(`phase.${settings.phase}` as MessageKey) },
     { cat: "data", icon: "data", state: "" },

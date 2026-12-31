@@ -4,7 +4,7 @@ import { useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { type DialEvent, dialEvents } from "../lib/dial";
 import { fmt, fmtInt, fmtKg, hmin } from "../lib/format";
-import { markOf } from "../lib/habits";
+import { isPlain, markOf } from "../lib/habits";
 import type { DayEntry, Settings } from "../lib/types";
 import { workoutLabel } from "../lib/workoutName";
 import { Head } from "./Head";
@@ -37,7 +37,9 @@ export function DayDial({ day, date, today, settings, canEdit, onTime }: {
   const { t, lang } = useI18n();
   const now = useMinutes();
   const workouts = (useItems("workout") ?? []).filter((w) => w.date === date);
-  const events = dialEvents(day, workouts);
+  // When a plain question was answered says nothing about when something happened.
+  const isDone = (id: string) => { const h = settings.habits.find((x) => x.id === id); return !h || !isPlain(h); };
+  const events = dialEvents(day, workouts, isDone);
   // Clearing the only time must not take away the place where it can be set again.
   const shown = useRef(false);
   if (events.length) shown.current = true;
@@ -69,7 +71,7 @@ export function DayDial({ day, date, today, settings, canEdit, onTime }: {
   if (day?.weight != null && !have.has("weight") && canEdit({ kind: "weight" })) lines.push({ key: "weight", cls: "mark", time: "", name: t("cal.day.weight"), value: `${fmtKg(day.weight, lang)} ${t("common.kg")}`, of: { kind: "weight" } });
   for (const m of day?.habitLog ?? []) {
     const of = { kind: "habit" as const, id: m.habitId };
-    if ((m.status === "done" || m.status === "min") && !have.has("h:" + m.habitId) && canEdit(of)) lines.push({ key: "h:" + m.habitId, cls: "mark", time: "", name: title(m.habitId), value: answer(m.habitId), of });
+    if (isDone(m.habitId) && (m.status === "done" || m.status === "min") && !have.has("h:" + m.habitId) && canEdit(of)) lines.push({ key: "h:" + m.habitId, cls: "mark", time: "", name: title(m.habitId), value: answer(m.habitId), of });
   }
   // A line doesn't jump away from under the finger while its time is being changed.
   const editing = !!list.current?.contains(document.activeElement);

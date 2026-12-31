@@ -1,5 +1,5 @@
 import { addDays, iso, parseIso } from "./date";
-import type { DayEntry, DaysMap, Habit, HabitMark, HabitMeasure, HabitStatus, Lang } from "./types";
+import type { DayEntry, DaysMap, Habit, HabitMark, HabitMeasure, HabitStatus, Lang, MeasureType } from "./types";
 
 export const EAT_WHAT = ["гаряча страва", "бутерброд / перекус", "фрукти / йогурт", "інше"];
 export const EAT_AT_PC = ["ні", "так, порцію в тарілці", "так, з пачки"];
@@ -77,11 +77,38 @@ export function migrateHabits(habits: Habit[]): Habit[] {
   });
 }
 
+/** Asked among the habits, not in another block of the page. */
+export const isHabit = (h: Pick<Habit, "block">) => !h.block;
+/** A plain question of the person's own: outside the habits and with an answer of its own, so there is nothing to praise, rest from or do at the least. */
+export const isPlain = (h: Pick<Habit, "block" | "measure">) => !isHabit(h) && (h.measure?.type ?? "status") !== "status";
+
+/** Answers kept as they were written; the rest are numbers. */
+const IN_WORDS = new Set<MeasureType>(["yesno", "choice", "multi", "text", "time", "span"]);
+export const isNumber = (m: HabitMeasure | undefined) => !!m && m.type !== "status" && !IN_WORDS.has(m.type);
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** "22:15–06:40" → its two ends; an end not chosen yet is empty. */
+export const spanEnds = (v: string): [string, string] => { const [a = "", b = ""] = v.split("–"); return [a, b]; };
+export const joinSpan = (from: string, to: string) => (from || to ? `${from}–${to}` : "");
+/** Several options in one line; an option never holds a comma (they are listed through commas). */
+export const optionsOf = (v: string): string[] => v.split(", ").filter(Boolean);
+
+/** What was given as an answer, ready to be stored, or undefined while it isn't one yet. */
+export function valueOf(m: HabitMeasure, raw: string): number | string | undefined {
+  const v = raw.trim();
+  if (!v) return undefined;
+  if (isNumber(m)) { const n = Number(v); return Number.isFinite(n) ? n : undefined; }
+  if (m.type === "time") return TIME.test(v) ? v : undefined;
+  if (m.type === "span") return spanEnds(v).every((x) => TIME.test(x)) ? v : undefined;
+  return v;
+}
+
 /** Turns a measured answer into the common status, so reports and reminders treat all habits alike. */
 export function statusFromValue(m: HabitMeasure, value: number | string): HabitStatus {
   if (m.type === "yesno") return value === "yes" ? "done" : "no";
-  if (m.type === "choice" || m.type === "scale") return "done";
+  if (!isNumber(m) || m.type === "scale") return "done";
   const n = Number(value);
+  if (m.atMost && m.target != null) return n <= m.target ? "done" : "no";
   if (!Number.isFinite(n) || n <= 0) return "no";
   if (m.target != null && m.target > 0) return n >= m.target ? "done" : "min";
   return "done";
@@ -95,7 +122,7 @@ export function defaultMeasure(type: HabitMeasure["type"], lang: Lang = "uk"): H
     case "slider": return { type, unit: uk ? "хв" : "min", min: 0, max: 60, step: 5 };
     case "drum": return { type, unit: uk ? "км" : "km", min: 0, max: 20, step: 0.5 };
     case "scale": return { type, max: 5 };
-    case "choice": return { type, options: uk ? ["варіант 1", "варіант 2"] : ["option 1", "option 2"] };
+    case "choice": case "multi": return { type, options: [] };
     default: return { type };
   }
 }

@@ -1,5 +1,5 @@
 import { parseIso } from "./date";
-import { activeHabits, habitAnswered } from "./habits";
+import { activeHabits, habitAnswered, isHabit } from "./habits";
 import type { BuiltInField, DayEntry, FieldId, FieldRule, Habit, Item, Settings, SourceKey } from "./types";
 
 /*
@@ -8,6 +8,7 @@ import type { BuiltInField, DayEntry, FieldId, FieldRule, Habit, Item, Settings,
  * touches what is already written.
  */
 
+/** The blocks that come with the app; the person's own ones have an id of their own. */
 export type BlockId = "weight" | "habits" | "watch" | "strength" | "bp" | "evening";
 /** The fields by block, in the usual order of the day's page. The person's habits are the fields of theirs. */
 const BLOCKS: { id: BlockId; fields: BuiltInField[] }[] = [
@@ -32,15 +33,29 @@ function inOrder<T>(list: T[], key: (x: T) => string, order: string[] | undefine
   return list.map((x) => { const i = order.indexOf(key(x)); if (i >= 0) last = i; return { x, at: i >= 0 ? i : last + 0.5 }; }).sort((a, b) => a.at - b.at).map(({ x }) => x);
 }
 
+/** Where a habit or an own field is asked. One left without its block (it was removed on another device) joins the evening. */
+export const blockOf = (s: Settings, h: Habit): string => (isHabit(h) ? "habits" : s.blocks?.some((b) => b.id === h.block) ? h.block! : "evening");
+
+export interface Block { id: string; fields: FieldId[]; /** Own blocks only; the others are named by the app. */ title?: string }
 /** The day's page: its blocks and their fields, in order. Habits keep the order of their own list. */
-export const blocksOf = (s: Settings): { id: BlockId; fields: FieldId[] }[] =>
-  inOrder(BLOCKS, (b) => b.id, s.layoutOrder).map((b) => ({ id: b.id, fields: b.id === "habits" ? s.habits.map(habitField) : inOrder<FieldId>(b.fields, (f) => f, s.layoutOrder) }));
+export const blocksOf = (s: Settings): Block[] =>
+  inOrder<Block>([...BLOCKS, ...(s.blocks ?? []).map((b) => ({ ...b, fields: [] }))], (b) => b.id, s.layoutOrder).map((b) => {
+    const own = s.habits.filter((h) => !h.gone && blockOf(s, h) === b.id).map(habitField);
+    return { ...b, fields: b.id === "habits" ? own : inOrder([...b.fields, ...own], (f) => f, s.layoutOrder) };
+  });
 
 /** One step up (-1) or down (1) for a block or a field within its block: what to save, or null at the edge. */
 export function moved(s: Settings, id: string, by: -1 | 1): Partial<Settings> | null {
   const swap = <T,>(list: T[], i: number): T[] | null => { const j = i + by; if (i < 0 || j < 0 || j >= list.length) return null; const out = [...list]; [out[i], out[j]] = [out[j], out[i]]; return out; };
-  if (id.startsWith("habit:")) { const habits = swap(s.habits, s.habits.findIndex((h) => habitField(h) === id)); return habits && { habits }; }
   const all = blocksOf(s), b = all.findIndex((x) => x.id === id);
+  const list = all.find((x) => x.id === "habits")!.fields, h = list.indexOf(id as FieldId);
+  if (h >= 0) {
+    const next = swap(list, h), at = (f: FieldId) => s.habits.findIndex((x) => habitField(x) === f);
+    if (!next) return null;
+    const habits = [...s.habits], a = at(list[h]), z = at(list[h + by]);
+    [habits[a], habits[z]] = [habits[z], habits[a]];
+    return { habits };
+  }
   const flat = (list: typeof all) => list.flatMap((x) => [x.id as string, ...(x.id === "habits" ? [] : x.fields)]);
   // A block with one field of the same name is moved as a block.
   if (b >= 0) { const next = swap(all, b); return next && { layoutOrder: [...new Set(flat(next))] }; }
@@ -49,10 +64,10 @@ export function moved(s: Settings, id: string, by: -1 | 1): Partial<Settings> | 
   return fields && { layoutOrder: [...new Set(flat(all.map((x, i) => (i === own ? { ...x, fields } : x))))] };
 }
 
-/** How a field is used. A habit is put away with its own switch; evening pressure used to be asked for by a reminder's. */
+/** How a field is used. Own ones are put away with their own switch: habits are asked for, other fields only when told so. Evening pressure used to be asked for by a reminder's. */
 export function useOf(s: Settings, id: FieldId): "req" | "opt" | "off" {
   const own = s.layout?.[id]?.use;
-  if (id.startsWith("habit:")) return s.habits.find((h) => habitField(h) === id)?.enabled ? (own === "opt" ? "opt" : "req") : "off";
+  if (id.startsWith("habit:")) { const h = s.habits.find((x) => habitField(x) === id); return !h?.enabled ? "off" : own === "opt" || own === "req" ? own : isHabit(h) ? "req" : "opt"; }
   if (own) return own === "req" && NEVER_ASKED.has(id) ? "opt" : own;
   return REQUIRED.has(id) || (id === "bpPm" && s.reminders.bp.on) ? "req" : "opt";
 }
@@ -98,8 +113,15 @@ export function answered(id: BuiltInField, d: DayEntry | undefined, hasDiary: bo
 /** Everything due on this day, and what of it is still without an answer. */
 export function dayAsks(s: Settings, date: string, day: DayEntry | undefined, hasDiary: boolean): { asked: FieldId[]; missing: FieldId[] } {
   const asked: FieldId[] = [], missing: FieldId[] = [];
-  for (const id of blocksOf(s).flatMap((b) => (b.id === "habits" ? [] : b.fields)) as BuiltInField[]) if (required(s, id, date, day)) { asked.push(id); if (!answered(id, day, hasDiary)) missing.push(id); }
-  for (const h of activeHabits(s.habits, date)) if (required(s, habitField(h), date, day)) { asked.push(habitField(h)); if (!habitAnswered(day, h)) missing.push(habitField(h)); }
+  const own = new Map(activeHabits(s.habits, date).map((h) => [habitField(h), h]));
+  // The habits come last, whatever their place on the page.
+  const blocks = blocksOf(s), ids = [...blocks.filter((b) => b.id !== "habits"), ...blocks.filter((b) => b.id === "habits")].flatMap((b) => b.fields);
+  for (const id of ids) {
+    const h = own.get(id);
+    if ((!h && id.startsWith("habit:")) || !required(s, id, date, day)) continue;
+    asked.push(id);
+    if (h ? !habitAnswered(day, h) : !answered(id as BuiltInField, day, hasDiary)) missing.push(id);
+  }
   return { asked, missing };
 }
 
@@ -140,6 +162,21 @@ export function withGoogle(r: FieldRule | undefined, on: boolean, today: string)
   return next.length ? { ...rest, kept: next } : rest;
 }
 const isKept = (r: FieldRule | undefined, date: string) => !!r?.kept?.some(([from, to]) => date >= from && (!to || date < to));
+
+/**
+ * A habit or field of the person's own taken away. While some day still has its answer, only its
+ * name is kept, so that old days can say what was asked.
+ */
+export const withoutOwn = (s: Settings, id: string, days: DayEntry[]): Partial<Settings> => ({
+  habits: days.some((d) => d.habitLog?.some((m) => m.habitId === id))
+    ? s.habits.map((h) => (h.id === id ? { ...h, enabled: false, gone: true as const, tile: undefined, ping: undefined } : h))
+    : s.habits.filter((h) => h.id !== id),
+});
+
+/** An own block taken away; its fields move to the evening. */
+export const withoutBlock = (s: Settings, id: string): Partial<Settings> => ({
+  blocks: s.blocks?.filter((b) => b.id !== id), habits: s.habits.map((h) => (h.block === id ? { ...h, block: "evening" } : h)),
+});
 
 /** Back to the usual record. The days a field was kept out of the table stay out of it: they were private. */
 export function usualLayout(s: Settings, today: string): Partial<Settings> {

@@ -23,6 +23,8 @@ export interface ChartProps {
   minSpan?: number;
   /** Break the line after this many empty buckets; otherwise it joins across them. */
   breakAfter?: number;
+  /** Words for the value axis; numbers by default. */
+  axisText?: (v: number) => string;
   /** What the window over the picked bucket says. */
   pop?: (b: Bucket, i: number) => ReactNode;
 }
@@ -33,7 +35,7 @@ export const stars = (n: number) => (n <= 0 ? "" : n <= 2 ? "â˜…" : n <= 4 ? "â˜
 const POP = 82;
 
 /** Bars or a line over day / week / month buckets. Tap a bar or point to pick it. */
-export function MetricChart({ buckets, kind, second, smooth, goal, events, hue, label, tick, picked, onPick, zeroBase, minSpan, breakAfter, pop }: ChartProps) {
+export function MetricChart({ buckets, kind, second, smooth, goal, events, hue, label, tick, picked, onPick, zeroBase, minSpan, breakAfter, axisText, pop }: ChartProps) {
   const id = useId();
   const n = buckets.length;
   const real = (vs: (number | null | undefined)[]) => vs.filter((v): v is number => v != null);
@@ -53,7 +55,7 @@ export function MetricChart({ buckets, kind, second, smooth, goal, events, hue, 
 
   return (
     <div className="mchart">
-      <Plot n={n} scale={scale} labels={buckets.map((b, i) => ({ i, text: tick(b) })).filter((x) => x.text)} top={events?.some((c) => c > 0) ? 26 : 12} name={buckets.map(label).join("; ")} onBlank={() => onPick(null)}
+      <Plot n={n} scale={scale} axisText={axisText} labels={buckets.map((b, i) => ({ i, text: tick(b) })).filter((x) => x.text)} top={events?.some((c) => c > 0) ? 26 : 12} name={buckets.map(label).join("; ")} onBlank={() => onPick(null)}
         over={(f) => has && pop && <div className="mpop" role="dialog" aria-label={label(buckets[picked!])} style={{ left: Math.min(f.w - POP, Math.max(POP, f.X(picked!))) }}>{pop(buckets[picked!], picked!)}</div>}>
         {(f) => {
           const { X, Y, slot } = f;

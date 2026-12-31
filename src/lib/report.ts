@@ -1,6 +1,8 @@
 import type { MessageKey, TFn } from "../i18n";
 import { ddmm } from "./date";
 import { fmt, fmtInt } from "./format";
+import { isPlain } from "./habits";
+import { answerText } from "./own";
 import { periodStats } from "./stats";
 import type { DaysMap, Habit, Lang, Phase } from "./types";
 import { BP_SLOTS } from "./types";
@@ -49,7 +51,7 @@ export function buildReport(days: DaysMap, dates: string[], prevDates: string[],
     const x = days[d];
     if (x?.nightEpisode) episodes += 1;
     if (!x?.habitLog?.length) continue;
-    hl.push("  " + ddmm(d) + ": " + x.habitLog.map((m) => (habits.find((h) => h.id === m.habitId)?.title ?? m.habitId) + " — " + t(`habit.status.${m.status}`).toLowerCase() + (m.reasonIfNo ? " (" + m.reasonIfNo + ")" : "")).join("; "));
+    hl.push("  " + ddmm(d) + ": " + x.habitLog.map((m) => { const h = habits.find((y) => y.id === m.habitId); return (h?.title ?? m.habitId) + " — " + (h && isPlain(h) ? answerText(h, m, t, lang) : t(`habit.status.${m.status}`).toLowerCase()) + (m.reasonIfNo ? " (" + m.reasonIfNo + ")" : ""); }).join("; "));
   }
   if (hl.length) lines.push(t("habit.title") + ":", ...hl);
   if (episodes) lines.push(t("ctx.episode") + ": " + episodes);

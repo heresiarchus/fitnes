@@ -141,6 +141,8 @@ export interface Settings {
   layout?: Partial<Record<FieldId, FieldRule>>;
   /** The blocks and fields of the day's page in the person's own order; what isn't listed keeps its usual place. */
   layoutOrder?: string[];
+  /** Blocks of the day's page the person added; their fields are habits with this `block`. */
+  blocks?: { id: string; title: string }[];
   /** Monday summary already closed for this week (Monday's date). */
   summarySeen?: string;
   updatedAt: string;
@@ -251,15 +253,27 @@ export interface Habit {
   autoFrom?: "movement";
   /** How the answer is given; absent = the four statuses. */
   measure?: HabitMeasure;
+  /**
+   * The block of the day's page it is asked in: "evening" or one of the person's own. Absent = the
+   * habits. Outside the habits it is a plain question: the same answers, but nothing to praise or rest from.
+   */
+  block?: string;
+  /** Its own reminder on the phone, on every day or only some weekdays (0 = Sunday), unless answered by then. */
+  ping?: { time: string; days?: number[] };
+  /** Has a tile on the home screen. */
+  tile?: true;
+  /** Deleted, but days still hold its answers: kept for its name, shown nowhere else. */
+  gone?: true;
 }
 
 /**
  * Answer types from the habit builder:
  * status — done / minimum / rest / no; yesno — two buttons; count — − / + stepper;
- * slider; drum — scroll wheel; scale — 1…N buttons; choice — one of the user's options.
+ * slider; drum — scroll wheel; scale — 1…N buttons; choice — one of the user's options;
+ * multi — several of them; text — in words; time — a moment (HH:MM); span — from one to another.
  */
-export type MeasureType = "status" | "yesno" | "count" | "slider" | "drum" | "scale" | "choice";
-export const MEASURE_TYPES: MeasureType[] = ["status", "yesno", "count", "slider", "drum", "scale", "choice"];
+export type MeasureType = "status" | "yesno" | "count" | "slider" | "drum" | "scale" | "choice" | "multi" | "text" | "time" | "span";
+export const MEASURE_TYPES: MeasureType[] = ["status", "yesno", "count", "slider", "drum", "scale", "choice", "multi", "text", "time", "span"];
 export interface HabitMeasure {
   type: MeasureType;
   /** What is counted: раз, хв, км, склянок… */
@@ -270,12 +284,14 @@ export interface HabitMeasure {
   options?: string[];
   /** For numbers: at or above → done, above zero → minimum. */
   target?: number;
+  /** The target is the most that is fine (cups of coffee): up to it → done, over it → no. */
+  atMost?: true;
 }
 
 export interface HabitMark {
   habitId: string;
   status: HabitStatus;
-  /** The answer itself for habits with a measure (number, scale point or chosen option). */
+  /** The answer itself for habits with a measure: number, scale point, option, "a, b" for several, text, "07:30", "22:15–06:40". */
   value?: number | string;
   /** When it was marked (HH:MM), if that was on the day itself. */
   at?: string;
