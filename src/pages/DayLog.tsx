@@ -38,6 +38,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function DayLog({ days, settings }: { days: DaysMap; settings: Settings }) {
   const [params, setParams] = useSearchParams();
+  const { lang } = useI18n();
   const today = useToday();
   const { day: opened, follow } = useOpenedDay();
   const scene = useScene();
@@ -56,9 +57,10 @@ export function DayLog({ days, settings }: { days: DaysMap; settings: Settings }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked, opened, today]);
   // Keyed by date: switching dates remounts the form with that day's data,
-  // while live DB updates for the same date don't wipe unsaved edits.
+  // while live DB updates for the same date don't wipe unsaved edits. By language too: the kind of
+  // cardio is told by its name, and the names may come a moment after the page.
   return (
-    <DayForm key={date} date={date} today={today} entry={days[date]} days={days} settings={settings}
+    <DayForm key={`${date} ${lang}`} date={date} today={today} entry={days[date]} days={days} settings={settings}
       rolled={rolled === date && date !== today} goTo={params.get("at")}
       onDate={(d) => { setRolled(null); if (d === today) follow(); setParams(d === today ? {} : { date: d }, { replace: true }); }} />
   );

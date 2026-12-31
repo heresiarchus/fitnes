@@ -8,7 +8,7 @@ import { MonthBloom } from "../components/MonthBloom";
 import { PeriodNav } from "../components/PeriodNav";
 import { SparkRows } from "../components/SparkRows";
 import { MetricChart } from "../components/MetricChart";
-import { useI18n } from "../i18n";
+import { type MessageKey, useI18n } from "../i18n";
 import { daysToCsv } from "../lib/csv";
 import { ddmm, iso, monthDates, parseIso, weekDates } from "../lib/date";
 import { type Bucket, group, series } from "../lib/analytics";
@@ -24,7 +24,7 @@ export function Reports({ days, settings }: { days: DaysMap; settings: Settings 
   const { t, lang } = useI18n();
   const [kind, setKind] = useState<Kind>("week");
   const [offset, setOffset] = useState(0);
-  const [copyLabel, setCopyLabel] = useState(t("reports.copy"));
+  const [copyLabel, setCopyLabel] = useState<MessageKey>("reports.copy");
   const dates = kind === "week" ? weekDates(offset) : monthDates(offset);
   const prev = kind === "week" ? weekDates(offset - 1) : monthDates(offset - 1);
   const label = kind === "week"
@@ -55,14 +55,14 @@ export function Reports({ days, settings }: { days: DaysMap; settings: Settings 
   async function copy() {
     try {
       await navigator.clipboard.writeText(report);
-      setCopyLabel(t("reports.copied"));
+      setCopyLabel("reports.copied");
     } catch {
       const ta = document.getElementById("report-text") as HTMLTextAreaElement | null;
       ta?.focus();
       ta?.select();
-      setCopyLabel(t("reports.copyManual"));
+      setCopyLabel("reports.copyManual");
     }
-    setTimeout(() => setCopyLabel(t("reports.copy")), 2000);
+    setTimeout(() => setCopyLabel("reports.copy"), 2000);
   }
 
   function exportCsv() {
@@ -112,7 +112,7 @@ export function Reports({ days, settings }: { days: DaysMap; settings: Settings 
       <section className="block">
         <Head title={t("reports.text")} />
         <textarea id="report-text" className="report" readOnly value={report} aria-label={t("reports.text")} rows={Math.min(30, report.split("\n").length + 1)} />
-        <div className="actions no-print"><button type="button" className="primary" onClick={copy}>{copyLabel}</button></div>
+        <div className="actions no-print"><button type="button" className="primary" onClick={copy}>{t(copyLabel)}</button></div>
       </section>
 
       </>)}
