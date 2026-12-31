@@ -87,10 +87,11 @@ function Shell({ ready }: { /** The settings are read. */ ready: boolean }) {
   // Keep the widget and the reminder schedule in step with the data.
   useEffect(() => {
     if (!days || diaryKey == null) return;
-    void updateWidget(days, t, lang, settings);
-    void syncReminders(settings, days, t, new Set(diaryKey ? diaryKey.split(",") : []));
+    const diary = new Set(diaryKey ? diaryKey.split(",") : []);
+    void updateWidget(days, t, lang, settings, diary);
+    void syncReminders(settings, days, t, diary);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [days, diaryKey, readAt, settings.reminders, settings.habits, settings.layout, settings.modes, settings.modeFrom, settings.modeDay, settings.goals, settings.theme, settings.sources, settings.healthLinked, lang, notifOk, snoozed, today]);
+  }, [days, diaryKey, readAt, settings.reminders, settings.habits, settings.layout, settings.modes, settings.modeFrom, settings.modeDay, settings.goals, settings.theme, settings.palette, settings.sources, settings.healthLinked, lang, notifOk, snoozed, today]);
 
   return (
     <>

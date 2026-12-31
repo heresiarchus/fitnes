@@ -21,8 +21,8 @@ async function show() {
   const [settings, list] = await Promise.all([getSettings(), liveDays()]);
   await loadLang(settings.lang);
   const t = makeT(settings.lang), days = Object.fromEntries(list.map((d) => [d.date, d]));
-  await updateWidget(days, t, settings.lang, settings);
   const diary = new Set((await db.items.where("kind").equals("diary").toArray()).filter((i) => !i.deleted).map((i) => (i as { date: string }).date));
+  await updateWidget(days, t, settings.lang, settings, diary);
   await syncEvening(settings, days, t, diary);
 }
 

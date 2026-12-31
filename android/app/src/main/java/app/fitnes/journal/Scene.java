@@ -20,7 +20,7 @@ final class Scene {
     private static final int STARS = 8;
     private static final float[] STAR_X = {0.72f, 0.78f, 0.95f, 0.9f, 0.67f, 0.74f, 0.93f, 0.97f}, STAR_Y = {0.05f, 0.14f, 0.27f, 0.06f, 0.27f, 0.42f, 0.44f, 0.13f};
 
-    private final float w, h;
+    private final float w, h, words;
     private final Sky sky;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -35,13 +35,17 @@ final class Scene {
     /** Where the sun begins, dp from the left: the number ends before it. */
     static float sunLeft(float w, float h) { return sunX(w, h) - sunR(w, h); }
 
-    private static float figure(float h) { return Math.max(0.7f, Math.min(1.25f, h / 130f)); }
+    /** The app's figure is 1 at this height of the picture. */
+    private static float figure(float h) { return Math.max(0.6f, Math.min(1.1f, h / 156f)); }
+
+    /** From the feet to the top of the hat. Someone with raised hands is drawn a little smaller, not taller. */
+    private static final float TALL = 34.5f;
 
     /** The top of the person's head in the left half of the path, dp: words end above it. */
-    static float headTop(float h) { return h * 0.85f - 28.5f * figure(h); }
+    static float headTop(float h) { return h * 0.85f - TALL * figure(h); }
 
-    private Scene(float w, float h, Sky sky) {
-        this.w = w; this.h = h; this.sky = sky;
+    private Scene(float w, float h, Sky sky, float words) {
+        this.w = w; this.h = h; this.sky = sky; this.words = words;
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeCap(Paint.Cap.ROUND);
         line.setStrokeJoin(Paint.Join.ROUND);
@@ -50,11 +54,13 @@ final class Scene {
     /**
      * @param w        the widget's width, dp
      * @param h        its height, dp
-     * @param sceneH   height of the sky with the hills; below it the ground goes on as a panel
+     * @param sceneH   height of the sky with the hills; below it is the nearest hill with the goals
      * @param progress 0–1, or a negative number when there is no goal: then only the view
+     * @param man      who walks there
+     * @param words    where the lowest line over the sky ends, dp from the left
      * @param radius   of the corners, dp
      */
-    static Bitmap draw(float w, float h, float sceneH, float density, Sky sky, float progress, float radius) {
+    static Bitmap draw(float w, float h, float sceneH, float density, Sky sky, float progress, WidgetState.Man man, float words, float radius) {
         float scale = Math.min(density, (float) Math.sqrt(MAX_PIXELS / (w * h)));
         Bitmap b = Bitmap.createBitmap(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)), Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
@@ -62,19 +68,21 @@ final class Scene {
         // Rounded by painting: older launchers don't clip a widget.
         Path round = new Path();
         round.addRoundRect(new RectF(0, 0, w, h), radius, radius, Path.Direction.CW);
-        new Scene(w, sceneH, sky).paint(c, progress, round, h);
+        new Scene(w, sceneH, sky, words).paint(c, progress, man, round, h);
         return b;
     }
 
-    private void paint(Canvas c, float progress, Path round, float full) {
+    private void paint(Canvas c, float progress, WidgetState.Man man, Path round, float full) {
         // The corners stay smooth because each big shape is painted within the rounded outline.
         Path skyShape = cut(round, rect(0, 0, w, h));
         fill.setShader(new LinearGradient(0, 0, 0, h, sky.k1, sky.k2, Shader.TileMode.CLAMP));
         c.drawPath(skyShape, fill);
         fill.setShader(null);
 
-        boolean night = sky.phase == Sky.Phase.NIGHT, small = w < SMALL;
-        float fig = figure(h), sx = sunX(w, h), sr = sunR(w, h), sy = small ? 12 + sr : h * (night || sky.phase == Sky.Phase.DAY ? 0.32f : 0.45f);
+        boolean night = sky.night(), small = w < SMALL, low = h < 150;
+        // The app's own picture is about twice as high: what grows there is this much smaller here.
+        float fig = figure(h), k = low ? 1 : Math.max(0.6f, Math.min(1, h / 260f));
+        float sx = sunX(w, h), sr = sunR(w, h), sy = small ? 12 + sr : h * (night || sky.phase == Sky.Phase.DAY ? 0.32f : 0.45f);
         if (night) {
             fill.setColor(0xffffffff);
             for (int i = 0; i < STARS; i++) c.drawCircle(STAR_X[i] * w, STAR_Y[i] * h, 1.1f, fill);
@@ -92,23 +100,35 @@ final class Scene {
         float len = Math.max(w, 320);
         fill.setColor(sky.h1); c.drawPath(cut(round, hill(0.62f, h * 0.09f, len * 0.13f, 1f)), fill);
         fill.setColor(sky.h2); c.drawPath(cut(round, hill(0.72f, h * 0.07f, len * 0.17f, 3.4f)), fill);
+        c.save(); c.clipPath(round);
+        for (Art.Place a : sky.art.hill(sky.season, low, sky.lights)) {
+            float x = a.x * w, foot = Math.min(hillY(x, 0.72f, h * 0.07f, len * 0.17f, 3.4f), y(x)) + a.y, high = -top(a.art) * a.size * k;
+            // Under the words it grows no higher than they end; too small, it isn't there.
+            float less = x - 14 * a.size * k < words ? Math.min(1, (foot - headTop(h) - 3) / high) : 1;
+            if (less > 0.55f) put(c, a, x, foot, k * less);
+        }
+        c.restore();
         Path ground = new Path();
-        ground.moveTo(0, full);
+        // Not under the nearest hill as well: it would shine out at the round corners.
+        float floor = Math.min(full, h + 6);
+        ground.moveTo(0, floor);
         for (float x = 0; x < w; x += 4) ground.lineTo(x, y(x));
-        ground.lineTo(w, y(w)); ground.lineTo(w, full); ground.close();
+        ground.lineTo(w, y(w)); ground.lineTo(w, floor); ground.close();
         fill.setColor(sky.h3); c.drawPath(cut(round, ground), fill);
 
+        c.save(); c.clipPath(round);
+        if (!low) for (Art.Place a : sky.art.front(sky.season)) put(c, a, a.x * w, y(a.x * w) + a.y * k, k);
         boolean goal = progress >= 0, met = progress >= 1;
         float p = Math.max(0, Math.min(1, progress));
         float fx = x(1), fy = y(fx);
         if (goal) {
             line.setColor(sky.trail);
-            line.setAlpha(178); line.setStrokeWidth(2.4f * fig);
-            line.setPathEffect(new DashPathEffect(new float[]{0.1f, 6.5f * fig}, 0));
+            line.setAlpha(178); line.setStrokeWidth(2.6f * fig);
+            line.setPathEffect(new DashPathEffect(new float[]{0.1f, 7.5f * fig}, 0));
             c.drawPath(walked(1), line);
-            line.setPathEffect(null); line.setAlpha(255); line.setStrokeWidth(3.2f * fig);
+            line.setPathEffect(null); line.setAlpha(255); line.setStrokeWidth(3.6f * fig);
             if (p > 0) c.drawPath(walked(p), line);
-            line.setStrokeWidth(2.6f * fig);
+            line.setStrokeWidth(3 * fig);
             c.drawLine(fx, fy, fx, fy - 36 * fig, line);
             c.save(); c.translate(fx, fy); c.scale(fig, fig);
             Path flag = new Path();
@@ -118,25 +138,79 @@ final class Scene {
                 flag.moveTo(1.5f, -36); flag.cubicTo(7, -35, 9, -31, 8.5f, -25); flag.cubicTo(8, -20, 10, -18, 8, -15); flag.cubicTo(5, -17, 3, -19, 1.5f, -20);
             }
             flag.close();
-            fill.setColor(0xfff4502f); c.drawPath(flag, fill);
+            fill.setColor(sky.of("flag")); c.drawPath(flag, fill);
             c.restore();
         }
-        // By the flag, not inside its pole.
-        float px = met ? fx - 15 * fig : x(p);
-        person(c, px, y(px), fig, met);
+        person(c, man, p, goal ? fx : -1, fig);
+        for (Art.Place a : sky.art.air(sky.season, low, night)) {
+            // On a narrow widget the number is where the cranes would fly.
+            if (small && a.name.equals("crane")) continue;
+            put(c, a, a.x * w, a.y * h, k);
+        }
+        c.restore();
+
+        if (full > h) { fill.setColor(sky.nav); c.drawPath(cut(round, ridge(full)), fill); }
     }
 
-    private void person(Canvas c, float x, float y, float fig, boolean met) {
-        c.save(); c.translate(x, y); c.scale(fig, fig);
-        line.setColor(sky.trail); line.setAlpha(255); line.setStrokeWidth(3.5f);
-        fill.setColor(sky.trail);
-        c.drawCircle(0, -23, 5.5f, fill);
-        Path b = new Path();
-        b.moveTo(0, -15); b.lineTo(0, -7);
-        b.moveTo(-5, 0); b.lineTo(0, -7); b.lineTo(5, 0);
-        if (met) { b.moveTo(-8, -21); b.lineTo(0, -14); b.lineTo(8, -21); } else { b.moveTo(-6, -11); b.lineTo(0, -14); b.lineTo(6, -10); }
-        c.drawPath(b, line);
+    /** The same places as in the app (Picture in Landscape.tsx). `flag` is -1 when there is none. */
+    private void person(Canvas c, WidgetState.Man man, float p, float flag, float fig) {
+        boolean up = flag >= 0 && p >= 1 && man.pose.equals("walk"), turned = p > 0.5f && sky.art.turns(man.pose);
+        String name = up ? "met" : man.pose;
+        Art.Shape[] beside = man.pair ? sky.art.figure(sky.season, name + "+") : null, him = sky.lit() ? sky.art.figure(sky.season, name + "Lit") : null;
+        if (him == null) him = sky.art.figure(sky.season, name);
+        if (him == null) him = sky.art.figure(sky.season, "walk");
+        fig *= Math.min(1, TALL / -top(him));
+        // By the flag, not inside its pole; a companion at the very start is still in the picture.
+        float reach = (turned && beside != null ? 32 : sky.art.reach(name)) * fig, x = flag >= 0 ? Math.min(x(p), flag - reach) : x(p);
+        // On a small widget there is no room for two at the end of the words.
+        if (beside != null && x - 25 * fig < words && y(x) - TALL * fig < headTop(h) - 2) beside = null;
+        if (!turned) x = Math.max(x, (beside != null ? 30 : name.equals("sleep") ? 30 : 0) * fig);
+        c.save(); c.translate(x, y(x)); c.scale(turned ? -fig : fig, fig);
+        if (beside != null) paint(c, beside);
+        paint(c, him);
         c.restore();
+    }
+
+    /** The highest point of a drawing that stands at 0, a negative number. */
+    private static float top(Art.Shape[] shapes) {
+        float top = -1;
+        for (Art.Shape s : shapes) for (int i = 1; i < s.at.length; i += 2) top = Math.min(top, s.at[i]);
+        return top;
+    }
+
+    private void put(Canvas c, Art.Place a, float x, float y, float k) {
+        c.save(); c.translate(x, y); c.scale(a.size * k, a.size * k); c.rotate(a.turn);
+        paint(c, a.art);
+        c.restore();
+    }
+
+    private void paint(Canvas c, Art.Shape[] shapes) {
+        for (Art.Shape s : shapes) {
+            Path d = new Path();
+            int i = 0;
+            for (char op : s.ops.toCharArray()) {
+                if (op == 'M') { d.moveTo(s.at[i], s.at[i + 1]); i += 2; } else if (op == 'L') { d.lineTo(s.at[i], s.at[i + 1]); i += 2; } else if (op == 'Z') d.close();
+                else { d.cubicTo(s.at[i], s.at[i + 1], s.at[i + 2], s.at[i + 3], s.at[i + 4], s.at[i + 5]); i += 6; }
+            }
+            if (!s.fill.isEmpty()) { colour(fill, s.fill, s.alpha); c.drawPath(d, fill); }
+            if (!s.stroke.isEmpty()) { colour(line, s.stroke, s.alpha); line.setStrokeWidth(s.width); c.drawPath(d, line); }
+        }
+    }
+
+    private void colour(Paint p, String name, float alpha) {
+        int c = sky.of(name);
+        p.setColor(c);
+        p.setAlpha(Math.round((c >>> 24) * alpha));
+    }
+
+    /** The nearest hill, on it are the goals and the button: a gentle rise under the picture. */
+    private Path ridge(float full) {
+        Path d = new Path();
+        d.moveTo(0, full); d.lineTo(0, h + 2);
+        d.cubicTo(w * 0.2f, h + 1.5f, w * 0.3f, h - 4, w * 0.52f, h - 4);
+        d.cubicTo(w * 0.72f, h - 4, w * 0.82f, h + 1.5f, w, h + 1);
+        d.lineTo(w, full); d.close();
+        return d;
     }
 
     private float x(float p) { return w * 0.07f + w * 0.79f * p; }
@@ -150,12 +224,14 @@ final class Scene {
         return d;
     }
 
+    private float hillY(float x, float base, float amp, float len, float ph) { return h * base - amp * (float) Math.sin(x / len + ph) - amp * 0.4f * (float) Math.sin((x / len) * 2.3f + ph * 2); }
+
     private Path hill(float base, float amp, float len, float ph) {
         Path d = new Path();
         d.moveTo(0, h);
         for (float x = 0; ; x += 4) {
             float at = Math.min(x, w);
-            d.lineTo(at, h * base - amp * (float) Math.sin(at / len + ph) - amp * 0.4f * (float) Math.sin((at / len) * 2.3f + ph * 2));
+            d.lineTo(at, hillY(at, base, amp, len, ph));
             if (at >= w) break;
         }
         d.lineTo(w, h); d.close();
@@ -198,12 +274,12 @@ final class Scene {
         for (int i = 0; i < v.length; i++) {
             if (v[i] == null) continue;
             float bh = Math.max(3, (float) (v[i] / top) * (h - 2)), x = step * i + (step - bar) / 2;
-            p.setColor(sky.band);
-            p.setAlpha(i == v.length - 1 ? 255 : 120);
+            p.setColor(i == v.length - 1 ? sky.lamp : sky.navDim);
+            p.setAlpha(i == v.length - 1 ? 255 : 140);
             c.drawRoundRect(new RectF(x, h - bh, x + bar, h), r, r, p);
         }
         if (target > 0) {
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.4f); p.setColor(sky.trail); p.setAlpha(210);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.4f); p.setColor(sky.navInk); p.setAlpha(210);
             p.setPathEffect(new DashPathEffect(new float[]{4, 4}, 0));
             float y = h - (float) (target / top) * (h - 2);
             Path d = new Path(); d.moveTo(0, y); d.lineTo(w, y);

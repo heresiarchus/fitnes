@@ -59,6 +59,9 @@ App for fitness tracking and reports — an offline-first PWA, Ukrainian/English
 - Набори кольорів лежать на початку `src/styles.css`, по одному на пору для світлої й темної теми: `:root[data-scene="evening"]`.
   Яка пора зараз, вирішують `dayPhase()` у `lib/date.ts` і `applyLook()` у `src/look.ts`; `index.html` ставить її ще до першого малюнка.
 - Заставка Android має ті самі тла в `android/app/src/main/res/values*/colors.xml`; `shell.test.ts` стежить, щоб вони збігалися.
+- Чоловічок (`Figure.tsx`), рослини, сніг і листя (`Seasons.tsx`, місця в `lib/seasons.ts`) та кольори намальовані лише раз, у застосунку.
+  Для віджетів `src/lib/widgetArt.tsx` перекладає їх у прості контури: файл `android/app/src/main/res/raw/scene.json` читають
+  і телефон (`Art.java`, `Scene.java`), і GNOME (`scene.js`). Після зміни малюнка чи кольору: `npx vitest run --update`.
 
 ## Синхронізація
 
@@ -91,7 +94,8 @@ App for fitness tracking and reports — an offline-first PWA, Ukrainian/English
 ставиться поверх старого, бо підписаний тим самим ключем.
 
 - **Віджет** (`FitnesWidget`, `WidgetViews`, `Scene`) — той самий краєвид у розмірах 2×1, 2×2, 3×2, 4×2, 4×3;
-  розтягнутий, перебудовується під новий розмір. Числа й тексти передає `src/lib/widget.ts`.
+  розтягнутий, перебудовується під новий розмір. Числа, тексти, обрані кольори й те, що чоловічок робить щогодини
+  сьогодні та завтра, передає `src/lib/widget.ts`.
 - **Оновлення у фоні** — приблизно раз на пів години, з дозволом Android 14+: `RefreshJob` відкриває
   `background.html` без екрана (`BackgroundPage`), і код самого додатка (`src/refresh.ts`) читає годинник, оновлює віджет,
   акаунт, вечірні нагадування й таблицю; без мережі лишаються самі кроки (`StepsJob`, `HealthSteps`);
@@ -106,7 +110,7 @@ App for fitness tracking and reports — an offline-first PWA, Ukrainian/English
 ## Віджет для GNOME
 
 `desktop/gnome/` — розширення GNOME Shell 45+: маленьке вікно на робочому столі з кроками, цілями й тижнем.
-Лише читає рядки акаунта. Підрахунок, тексти й кольори неба бере з коду додатка (`shared.ts`, `build.mjs`), тому числа
+Лише читає рядки акаунта, а зі щоденника самі дати. Підрахунок, тексти, малюнки й кольори бере з коду додатка (`shared.ts`, `build.mjs`), тому числа
 збігаються. `npm run build && npm run build:gnome` кладе `fitnes-gnome.zip` поруч із сайтом; встановлення описане
 в додатку: Налаштування → Віджет (у браузері). Вхід іде через браузер: сайт передає одноразовий код віджету
 на цей самий комп'ютер (`src/desktop.ts`).

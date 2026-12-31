@@ -4,6 +4,7 @@ import { useScene } from "../look";
 import { whenSeen } from "../launch";
 import type { DayPhase } from "../lib/date";
 import { holidays, type Pose, type Season, seasonOf } from "../lib/scene";
+import { LOW } from "../lib/seasons";
 import { lastSeen, setSeen } from "../lib/seen";
 import { trail } from "../lib/trail";
 import { Figure, REACH, TURNS } from "./Figure";
@@ -79,7 +80,7 @@ export interface PictureProps {
 
 /** Everything that stays where it is while the person walks. */
 const Backdrop = memo(function Backdrop({ w, h, phase, season, lights, bare }: Pick<PictureProps, "w" | "h" | "phase" | "season" | "lights" | "bare">) {
-  const t = trail(w, h), low = h < 150, night = phase === "night";
+  const t = trail(w, h), low = h < LOW, night = phase === "night";
   // On a low strip the sun keeps away from the flag and the person beside it.
   const sun = { x: w * (low ? 0.66 : 0.8), y: h * SUN[phase], r: low ? 11 : 24 };
   return (
@@ -108,9 +109,9 @@ const Backdrop = memo(function Backdrop({ w, h, phase, season, lights, bare }: P
 export function Picture({ w, h, phase, season, p, goal, walking = false, figure = 1, pose = "walk", pair, lights, bare }: PictureProps) {
   const t = trail(w, h), met = goal && p >= 1, night = phase === "night";
   const turned = p > 0.5 && TURNS.has(pose);
-  // By the flag, not inside its pole; a companion at the very start is still in the picture.
+  // By the flag, not inside its pole; a companion or a tent at the very start is still in the picture.
   const reach = (turned && pair ? 32 : walking ? REACH.walk : REACH[pose]) * figure;
-  const x = Math.max(pair && !turned ? 30 * figure : 0, goal ? Math.min(t.at(p).x, t.flag.x - reach) : t.at(p).x);
+  const x = Math.max((pair && !turned ? 30 : pose === "sleep" && !walking ? 24 : 0) * figure, goal ? Math.min(t.at(p).x, t.flag.x - reach) : t.at(p).x);
   return (
     <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h}>
       <Backdrop w={w} h={h} phase={phase} season={season} lights={lights} bare={bare} />

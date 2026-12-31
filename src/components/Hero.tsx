@@ -4,8 +4,7 @@ import { useHour, useToday } from "../clock";
 import { useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { addDays, dayPhase, dayTitle, iso, parseIso } from "../lib/date";
-import { isClosed, nearDay } from "../lib/dayTurn";
-import { carriedOver } from "../lib/dayForm";
+import { dayFacts, isClosed, nearDay } from "../lib/dayTurn";
 import { dayAnswers } from "../lib/layout";
 import { answeredText, DayStamp, useFreshStamp } from "./AnswersTrail";
 import { fmt, fmtInt } from "../lib/format";
@@ -47,11 +46,8 @@ export function Hero({ days, settings, date, back, onDate }: { days: DaysMap; se
   const unit = t(`hero.u.${metric}` as MessageKey);
   const answers = dayAnswers(settings, date, day, !diary || diary.has(date));
   const closed = !ahead && isClosed(settings, days, date, diary), fresh = useFreshStamp(date, closed, !!diary);
-  const pose = poseOf({
-    // Another day is looked at as it was around noon.
-    date, hour: now ? hour : 12, ill: day?.ill ?? (now && carriedOver(days, today).ill), type: day?.dayType, afterDuty: days[iso(addDays(parseIso(date), -1))]?.dayType === "duty",
-    closed: answers.total > 0 && answers.done >= answers.total, share: share ?? 0, strength: !!day?.strength?.length, sleepMin: day?.sleepMin,
-  });
+  // Another day is looked at as it was around noon.
+  const pose = poseOf({ ...dayFacts(settings, days, date, today, !diary || diary.has(date)), hour: now ? hour : 12, share: share ?? 0 });
 
   const refresh = useRefresh();
   const pull = usePull(!!refresh, () => refresh?.run());

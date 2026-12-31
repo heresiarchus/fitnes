@@ -76,6 +76,25 @@ public class WidgetStateTest {
     }
 
     @Test
+    public void theLittleManDoesWhatHeDoesInTheApp() throws Exception {
+        WidgetState s = WidgetState.read(json(), null, "2026-09-16"), met = WidgetState.read(json(), new WidgetState.Fresh("2026-09-16", Long.MAX_VALUE, 6250, 60), "2026-09-16"), none = WidgetState.read(json(), null, "2026-09-17");
+        assertEquals("auto", s.palette);
+        for (String[] x : new String[][]{{"4", "sleep", "sleep", "sleep"}, {"9", "wave", "walk", "stretch"}, {"14", "wave", "walk", "sit"}, {"20", "look", "walk", "wave"}, {"23", "sleep", "sleep", "sleep"}}) {
+            int hour = Integer.parseInt(x[0]);
+            assertEquals(x[1], s.man(hour).pose);
+            assertEquals("with the steps the phone counted", x[2], met.man(hour).pose);
+            assertEquals("the next day, before the app was opened", x[3], none.man(hour).pose);
+        }
+        assertFalse(s.man(9).pair);
+        assertTrue(WidgetState.read(json().replace("\"pair\": false", "\"pair\": true"), null, "2026-09-16").man(9).pair);
+        // The app has written nothing about these days, or is older than the little man.
+        for (WidgetState w : new WidgetState[]{WidgetState.read(json(), null, "2026-09-18"), WidgetState.read("{\"men\":{\"2026-09-18\":{\"start\":[1,[]]}}}", null, "2026-09-18"), WidgetState.read("", null, "2026-09-18")}) {
+            assertEquals("walk", w.man(9).pose);
+            assertEquals("sleep", w.man(23).pose);
+        }
+    }
+
+    @Test
     public void emptyAndBrokenDataShowNoNumbers() {
         for (String bad : new String[]{null, "", "{", "{\"main\":5}", "{\"main\":{},\"date\":\"x\",\"week\":[1]}"}) {
             WidgetState s = WidgetState.read(bad, null, "2026-09-16");

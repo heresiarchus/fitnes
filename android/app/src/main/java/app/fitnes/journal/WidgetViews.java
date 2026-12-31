@@ -31,19 +31,22 @@ final class WidgetViews {
     private static final int[] CELLS = {R.id.w_c1, R.id.w_c2, R.id.w_c3}, LABELS = {R.id.w_c1_label, R.id.w_c2_label, R.id.w_c3_label}, VALUES = {R.id.w_c1_value, R.id.w_c2_value, R.id.w_c3_value};
     private static final int[] DAYS = {R.id.w_d1, R.id.w_d2, R.id.w_d3, R.id.w_d4, R.id.w_d5, R.id.w_d6, R.id.w_d7};
 
+    /** Height of the sky with the hills in a widget `h` high. */
+    static float sceneH(Kind kind, float h) { return kind == Kind.STRIP ? h : kind == Kind.SQUARE ? h - PANEL_SQUARE : kind == Kind.WIDE ? h - PANEL_WIDE : Math.max(126, h * 0.46f); }
+
     /** @param w the widget's size, dp */
     static RemoteViews build(Context ctx, WidgetState s, float w, float h, Date now) {
         Kind kind = WidgetState.kindOf(w, h);
         Calendar cal = Calendar.getInstance();
         cal.setTime(now);
-        Sky sky = Sky.of(Sky.phaseAt(cal.get(Calendar.HOUR_OF_DAY)), dark(ctx, s.theme));
+        int hour = cal.get(Calendar.HOUR_OF_DAY);
+        Sky.Phase chosen = Sky.Phase.named(s.palette);
+        Sky sky = new Sky(Art.of(ctx), chosen != null ? chosen : Sky.phaseAt(hour), dark(ctx, s.theme), s.today);
         float density = ctx.getResources().getDisplayMetrics().density;
-        float sceneH = kind == Kind.STRIP ? h : kind == Kind.SQUARE ? h - PANEL_SQUARE : kind == Kind.WIDE ? h - PANEL_WIDE : Math.max(126, h * 0.46f);
+        float sceneH = sceneH(kind, h);
 
         RemoteViews v = new RemoteViews(ctx.getPackageName(),
             kind == Kind.STRIP ? R.layout.widget_strip : kind == Kind.SQUARE ? R.layout.widget_square : kind == Kind.WIDE ? R.layout.widget_wide : R.layout.widget_tall);
-        v.setImageViewBitmap(R.id.w_scene, Scene.draw(w, h, sceneH, density, sky, s.progress(), radius(ctx)));
-
         // The lower the sky, the smaller the words: they must end above the person on the path.
         boolean tight = sceneH < 110;
         // A large system font must not push the words out of a small widget.
@@ -62,6 +65,7 @@ final class WidgetViews {
         boolean words = sceneH >= 72;
         v.setViewVisibility(R.id.w_sub, words ? View.VISIBLE : View.GONE);
         if (words) text(v, R.id.w_sub, sub, sky.text, fit(sub, small, false, two ? 999 : room));
+        float end = LEFT + (!words ? width(main, big, true) : two ? lastLine(sub, small, room) : Math.min(room, width(sub, small, false)));
 
         Intent open = new Intent(ctx, MainActivity.class).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         v.setOnClickPendingIntent(R.id.w_root, PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
@@ -73,14 +77,15 @@ final class WidgetViews {
             v.setViewVisibility(R.id.w_time, place ? View.VISIBLE : View.GONE);
             if (place) {
                 text(v, R.id.w_time, time, sky.text, fit(time, 12 * zoom, false, room));
+                end = LEFT + Math.min(room, width(time, 12 * zoom, false));
                 // A finger needs more than a line of small text: the empty sky below it counts too.
                 v.setViewPadding(R.id.w_time, 0, 0, 0, s.touch ? Math.round(TOUCH * density) : 0);
                 if (s.touch) v.setOnClickPendingIntent(R.id.w_time, FitnesWidget.refreshIntent(ctx));
             }
 
-            v.setInt(R.id.w_action_bg, "setColorFilter", sky.band);
+            v.setInt(R.id.w_action_bg, "setColorFilter", sky.lamp);
             boolean narrow = kind != Kind.SQUARE && w < 290;
-            text(v, R.id.w_action, narrow ? "+" : s.action != null ? s.action : ctx.getString(R.string.widget_action), sky.h3, narrow ? 22 : 14);
+            text(v, R.id.w_action, narrow ? "+" : s.action != null ? s.action : ctx.getString(R.string.widget_action), sky.nav, narrow ? 22 : 14);
             v.setContentDescription(R.id.w_action, s.action != null ? s.action : ctx.getString(R.string.widget_action));
             Intent log = new Intent(Intent.ACTION_VIEW, Uri.parse("app.fitnes.journal://log"), ctx, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             v.setOnClickPendingIntent(R.id.w_action, PendingIntent.getActivity(ctx, 1, log, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
@@ -96,17 +101,18 @@ final class WidgetViews {
                 v.setViewVisibility(CELLS[i], on ? View.VISIBLE : i == 0 ? View.INVISIBLE : View.GONE);
                 if (!on) continue;
                 WidgetState.Goal g = s.others.get(i);
-                text(v, LABELS[i], g.label, sky.trail, fit(g.label, 12 * zoom, false, cell));
-                text(v, VALUES[i], s.text(g), 0xffffffff, fit(s.text(g), 14 * zoom, true, cell));
+                text(v, LABELS[i], g.label, sky.navDim, fit(g.label, 12 * zoom, false, cell));
+                text(v, VALUES[i], s.text(g), sky.navInk, fit(s.text(g), 14 * zoom, true, cell));
                 say.append("; ").append(g.label).append(' ').append(s.text(g));
             }
         }
         if (kind == Kind.TALL) {
-            text(v, R.id.w_week_title, s.weekTitle, sky.trail, 12 * zoom);
+            text(v, R.id.w_week_title, s.weekTitle, sky.navDim, 12 * zoom);
             float chartH = h - sceneH - PANEL_WIDE - 58;
             v.setImageViewBitmap(R.id.w_week, Scene.week(w - 28, Math.max(24, chartH), density, sky, s.week, s.hasGoal ? s.main.target : 0));
-            for (int i = 0; i < DAYS.length; i++) text(v, DAYS[i], s.weekDays[i], i == 6 ? 0xffffffff : sky.trail, 12);
+            for (int i = 0; i < DAYS.length; i++) text(v, DAYS[i], s.weekDays[i], i == 6 ? sky.navInk : sky.navDim, 12);
         }
+        v.setImageViewBitmap(R.id.w_scene, Scene.draw(w, h, sceneH, density, sky, s.progress(), s.man(hour), end, radius(ctx)));
         v.setContentDescription(R.id.w_root, say);
         return v;
     }
@@ -124,6 +130,13 @@ final class WidgetViews {
         p.setTextSize(100);
         // The launcher rounds sizes in its own way: a little to spare.
         return p.measureText(s) * size / 100 * 1.03f;
+    }
+
+    /** Width of the last line when the text is wrapped at `room`, dp. */
+    private static float lastLine(String s, float size, float room) {
+        String line = "";
+        for (String word : s.split(" ")) line = line.isEmpty() ? word : width(line + " " + word, size, false) > room ? word : line + " " + word;
+        return Math.min(room, width(line, size, false));
     }
 
     /** The size, or a smaller one when the line would be wider than `room` (never below 10 dp). */

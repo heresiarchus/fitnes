@@ -9,7 +9,8 @@ const MONTHS: Season[] = ["winter", "winter", "spring", "spring", "spring", "sum
 export const seasonOf = (date: string): Season => MONTHS[Number(date.slice(5, 7)) - 1] ?? "summer";
 
 /** The fir has lights around the New Year. */
-export const holidays = (date: string) => { const d = date.slice(5); return d >= "12-19" || d <= "01-14"; };
+export const LIGHTS_FROM = "12-19", LIGHTS_TILL = "01-14";
+export const holidays = (date: string) => { const d = date.slice(5); return d >= LIGHTS_FROM || d <= LIGHTS_TILL; };
 
 /** `walk` is also the one who stands by the flag with raised arms when the goal is reached. */
 export type Pose = "walk" | "look" | "wave" | "sit" | "stretch" | "coffee" | "strong" | "ill" | "duty" | "fire" | "sleep";
@@ -29,6 +30,8 @@ export interface DayFacts {
   sleepMin?: number;
 }
 
+/** Less than this share of the goal is no walk yet. */
+export const BEGUN = 0.05;
 const SHORT_NIGHT = 6 * 60, IDLE: Pose[] = ["walk", "look", "wave", "sit"];
 
 /** Always the same for the same part of the same day, so the picture doesn't change on every look. */
@@ -38,7 +41,7 @@ function idle(date: string, hour: number): Pose {
   return IDLE[((h ^ (h >>> 7)) >>> 0) % IDLE.length];
 }
 
-/** What the person does on the home screen. The first line that fits wins. */
+/** What the person does on the home screen and in the widgets. The first line that fits wins. */
 export function poseOf({ date, hour, ill, type, afterDuty, closed, share = 0, strength, sleepMin }: DayFacts): Pose {
   if (ill) return "ill";
   if (type === "duty") return "duty";
@@ -49,6 +52,6 @@ export function poseOf({ date, hour, ill, type, afterDuty, closed, share = 0, st
   if (strength) return "strong";
   if (type === "off") return "sit";
   if (hour < 11 && sleepMin != null && sleepMin < SHORT_NIGHT) return "coffee";
-  if (hour < 11 && share < 0.05) return "stretch";
+  if (hour < 11 && share < BEGUN) return "stretch";
   return idle(date, hour);
 }
