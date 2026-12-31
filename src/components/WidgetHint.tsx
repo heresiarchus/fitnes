@@ -5,13 +5,13 @@ import type { Settings } from "../lib/types";
 import { fromWatch } from "../lib/types";
 import { widgetBackground, type WidgetInfo, widgetInfo } from "../native";
 import { hasShell } from "../shell";
-import { Icon } from "./Card";
+import { Art } from "./Art";
 
 const HIDDEN = "fitnes.widgetHintHidden";
 const hidden = () => { try { return localStorage.getItem(HIDDEN) === "1"; } catch { return false; } };
 
-/** New numbers come only when the app is opened (older shells: that matters to a widget): one tap changes that. */
-export function WidgetHint({ settings }: { settings: Settings }) {
+/** New numbers come only when the app is opened (older shells: that matters to a widget): one tap changes that. Null when there is nothing to say. */
+export function useWidgetHint(settings: Settings) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const [info, setInfo] = useState<WidgetInfo | null>(null);
@@ -38,7 +38,7 @@ export function WidgetHint({ settings }: { settings: Settings }) {
   return (
     <section className="yd-card" aria-label={title}>
       <button type="button" className="yd-go" onClick={() => void turnOn()}>
-        <span className="card-ic"><Icon name="watch" /></span>
+        <span className="card-ic"><Art name="widget" /></span>
         <span><b>{title}</b><small>{t(bg.full ? "wdg.hintSubAll" : "wdg.hintSub")}</small></span>
         <span className="chev" aria-hidden="true">›</span>
       </button>

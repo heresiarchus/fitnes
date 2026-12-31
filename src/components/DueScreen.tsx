@@ -13,7 +13,9 @@ import type { BpReading, DayEntry, DaysMap, DayType, Habit, Settings } from "../
 import { DAY_TYPES } from "../lib/types";
 import { AnswersTrail } from "./AnswersTrail";
 import { DiaryAdd, DiaryList } from "./Diary";
-import { Card, Icon } from "./Card";
+import { Answers } from "./Answers";
+import { Art, artOf } from "./Art";
+import { Card } from "./Card";
 import { HabitMarker } from "./HabitMarker";
 import { carriedOver, type HabitRow, markFromRow, rowFromMark, stampRow } from "../lib/dayForm";
 import { habitAnswered } from "../lib/habits";
@@ -146,11 +148,7 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
             </select>
           </label>}
           {has("partner") && <div className="field"><span>{t("ctx.partner")}</span>
-            <div className="seg full" role="radiogroup" aria-label={t("ctx.partner")}>
-              {([true, false] as const).map((v) => (
-                <button key={String(v)} type="button" role="radio" aria-checked={day.partnerHere === v} className={day.partnerHere === v ? "on" : ""} onClick={() => void save({ partnerHere: v })}>{t(v ? "ctx.yes" : "ctx.no")}</button>
-              ))}
-            </div>
+            <Answers label={t("ctx.partner")} value={day.partnerHere == null ? "" : day.partnerHere ? "yes" : "no"} items={[{ v: "yes", text: t("ctx.yes") }, { v: "no", text: t("ctx.no") }]} onPick={(v) => void save({ partnerHere: v === "yes" })} />
           </div>}
         </Card>
       );
@@ -174,7 +172,7 @@ export function DueScreen({ days, settings }: { days: DaysMap; settings: Setting
       <div className="due-sheet" onPointerDown={() => finished && setTouched(true)} onKeyDown={() => finished && setTouched(true)}>
         <AnswersTrail date={today} {...answers} ill={day.ill ?? carriedOver(days, today).ill} type={day.dayType} pair={day.partnerHere} />
         <div className="due-top">
-          <span className="card-ic"><Icon name="bell" /></span>
+          <span className="card-ic"><Art name="bell" /></span>
           <div><h2 id="due-title">{t("due.title")}</h2>{today !== iso(now) && <p>{t("due.forDay", { d: ddmm(today) })}</p>}</div>
         </div>
         <ModePicker settings={settings} date={today} day={days[today]} />
@@ -254,7 +252,7 @@ function DueHabit({ habit, date, done }: { habit: Habit; date: string; done: boo
   const given = measured && row.value !== "" && markFromRow(habit, row) != null, wheel = habit.measure?.type === "slider" || habit.measure?.type === "drum";
   const keep = useKept(given ? row.value : null, () => save(row), !wheel);
   return (
-    <Card icon={isHabit(habit) ? "habits" : "own"} title={habit.title} status={done ? { text: "✓", tone: "ok" } : undefined}>
+    <Card icon={artOf(habit)} c={isHabit(habit) ? "habits" : "own"} title={habit.title} status={done ? { text: "✓", tone: "ok" } : undefined}>
       <HabitMarker habit={habit} untitled skip row={row} onChange={(r) => { if (!measured || r.status === "rest" || (r.status === "" && r.value === "")) save(r); else setRow(r); }} />
       {measured && <div className="pill-row"><button type="button" className="primary compact" disabled={!given} onClick={keep}>{t("due.save")}</button></div>}
     </Card>

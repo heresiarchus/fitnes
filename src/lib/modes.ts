@@ -34,7 +34,7 @@ export function forDay(s: Settings, date: string, day: Day): Settings {
   if (!fields || !Object.keys(fields).length) return s;
   const layout: Settings["layout"] = { ...s.layout };
   for (const [id, use] of Object.entries(fields) as [FieldId, FieldRule["use"]][]) {
-    const { days: _, types: __, ...rest } = layout[id] ?? {};
+    const { days: _, types: __, since: ___, ...rest } = layout[id] ?? {};
     layout[id] = { ...rest, use };
   }
   // A question of the person's own is put away with its own switch; one that is usually away can be asked on such days.

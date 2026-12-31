@@ -37,7 +37,7 @@ export function inOrder<T>(list: T[], key: (x: T) => string, order: string[] | u
 /** Where a habit or an own field is asked. One left without its block (it was removed on another device) joins the evening. */
 export const blockOf = (s: Settings, h: Habit): string => (isHabit(h) ? "habits" : s.blocks?.some((b) => b.id === h.block) ? h.block! : "evening");
 
-export interface Block { id: string; fields: FieldId[]; /** Own blocks only; the others are named by the app. */ title?: string }
+export interface Block { id: string; fields: FieldId[]; /** Own blocks only; the others are named by the app. */ title?: string; art?: string }
 /** The day's page: its blocks and their fields, in order. Habits keep the order of their own list. */
 export const blocksOf = (s: Settings): Block[] =>
   inOrder<Block>([...BLOCKS, ...(s.blocks ?? []).map((b) => ({ ...b, fields: [] }))], (b) => b.id, s.layoutOrder).map((b) => {
@@ -90,8 +90,18 @@ export function collected(s: Settings, k: SourceKey): boolean {
 export function required(s: Settings, id: FieldId, date: string, day?: Pick<DayEntry, "dayType">): boolean {
   if (useOf(s, id) !== "req") return false;
   const r = s.layout?.[id];
+  if (r?.since && date < r.since) return false;
   if (r?.types?.length) return !!day?.dayType && r.types.includes(day.dayType);
   return !r?.days?.length || r.days.includes(parseIso(date).getDay());
+}
+
+/** One field's rule changed. What is asked for otherwise than before is asked so from `today` on: a day already closed stays closed. */
+export function withRule(s: Settings, id: FieldId, f: (r: FieldRule | undefined) => FieldRule, today: string): Partial<Settings> {
+  const was = s.layout?.[id], demand = (r: FieldRule | undefined) => JSON.stringify([r?.use, r?.days, r?.types]);
+  const { since: _, ...next } = Object.fromEntries(Object.entries(f(was)).filter(([, v]) => v !== undefined)) as FieldRule;
+  const as = (r: FieldRule) => ({ layout: { ...s.layout, [id]: r } });
+  const since = demand(next) === demand(was) ? was?.since : useOf({ ...s, ...as(next) }, id) === "req" ? today : undefined;
+  return as(since ? { ...next, since } : next);
 }
 
 /** Whether the day has its answer to a field that can be asked for. */

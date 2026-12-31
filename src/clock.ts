@@ -46,21 +46,29 @@ export function useAwake(ms = 10 * 1000): boolean {
 /** Away from the screen this long means the person comes back to a new visit, not to the same one. */
 const NEW_VISIT_MS = 30 * 60 * 1000;
 
+/** Runs `go` when the person comes back to the open app after a while. */
+export function useNewVisit(go: () => void) {
+  const run = useRef(go);
+  run.current = go;
+  useEffect(() => {
+    let hiddenAt: number | null = null;
+    const on = () => {
+      if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+      if (hiddenAt != null && Date.now() - hiddenAt >= NEW_VISIT_MS) run.current();
+      hiddenAt = null;
+    };
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
+  }, []);
+}
+
 /**
  * The day a form was opened on. Midnight doesn't change it under someone who is still writing;
  * coming back after a while does. `follow` moves to today at once.
  */
 export function useOpenedDay(): { day: string; follow: () => void } {
   const [day, setDay] = useState(() => iso(new Date()));
-  const hiddenAt = useRef<number | null>(null);
-  useEffect(() => {
-    const on = () => {
-      if (document.visibilityState === "hidden") { hiddenAt.current = Date.now(); return; }
-      if (hiddenAt.current != null && Date.now() - hiddenAt.current >= NEW_VISIT_MS) setDay(iso(new Date()));
-      hiddenAt.current = null;
-    };
-    document.addEventListener("visibilitychange", on);
-    return () => document.removeEventListener("visibilitychange", on);
-  }, []);
-  return { day, follow: () => setDay(iso(new Date())) };
+  const follow = () => setDay(iso(new Date()));
+  useNewVisit(follow);
+  return { day, follow };
 }

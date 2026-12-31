@@ -70,6 +70,28 @@ export function movedPart(s: Settings, id: string, by: -1 | 1): Partial<Settings
   [list[i], list[j]] = [list[j], list[i]];
   return { viewOrder: all.flat() };
 }
-export const changedView = (s: Settings) => !!s.viewOrder?.length || s.hideWeight || Object.entries(s.view ?? {}).some(([id, on]) => on !== usual({ ...s, hideWeight: false }, id));
+/** Tiles across the whole width. One stands out, two still do; with more of them nothing would. */
+const BIG = 2;
+export const bigTiles = (s: Settings): string[] => s.bigTiles ?? viewOf(s, "tile").slice(0, 1);
+/** A tile made big or usual: what to save. A third one takes the place of the one chosen first. */
+export function withBig(s: Settings, id: string, on: boolean): Partial<Settings> {
+  const seen = viewOf(s, "tile"), rest = bigTiles(s).filter((x) => x !== id && seen.includes(x));
+  return { bigTiles: on ? [...rest, id].slice(-BIG) : rest };
+}
+/** Tiles in rows of two, big ones in rows of their own: nobody is left with an empty place beside it. */
+export function tileRows(ids: string[], big: string[]): { id: string; size: "big" | "wide" | "half" }[] {
+  const out: ReturnType<typeof tileRows> = [], rest = [...ids];
+  while (rest.length) {
+    const id = rest.shift()!;
+    if (big.includes(id)) { out.push({ id, size: "big" }); continue; }
+    // Its neighbour: the next usual one, even if a big one stands before it.
+    const i = rest.findIndex((x) => !big.includes(x));
+    out.push({ id, size: i < 0 ? "wide" : "half" });
+    if (i >= 0) out.push({ id: rest.splice(i, 1)[0], size: "half" });
+  }
+  return out;
+}
+
+export const changedView = (s: Settings) => !!s.viewOrder?.length || !!s.bigTiles || s.hideWeight || Object.entries(s.view ?? {}).some(([id, on]) => on !== usual({ ...s, hideWeight: false }, id));
 /** Back to the usual pages; the tiles of own fields stay, they belong to the fields. */
-export const usualView = (): Partial<Settings> => ({ view: undefined, viewOrder: undefined, hideWeight: false });
+export const usualView = (): Partial<Settings> => ({ view: undefined, viewOrder: undefined, bigTiles: undefined, hideWeight: false });

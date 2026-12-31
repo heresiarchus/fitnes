@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Icon, type IconName } from "../components/Card";
+import { Art, type ArtName } from "../components/Art";
 import { useHealthState } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import type { Settings, SheetsConfig } from "../lib/types";
@@ -25,12 +25,12 @@ export function SettingsMenu({ settings, oldCopy, sheets }: { settings: Settings
   // Red only for something actually broken: the account or Samsung not answering, the sheet not updating, the old copy unreadable.
   const hcBroken = !!health?.on && !!health.lastError && health.lastError !== QUOTA;
   const ev = settings.reminders.evening;
-  const rows: { cat: string; icon: IconName; state: string; warn?: boolean }[] = [
+  const rows: { cat: string; icon: ArtName; state: string; warn?: boolean }[] = [
     { cat: "account", icon: "user", warn: !!session && account.state === "error", state: !cloudConfigured() ? t("acc.notReadyShort") : session ? (account.state === "error" ? t("menu.syncError") : session.user.email ?? "") : t("acc.signedOut") },
-    { cat: "connect", icon: "data", warn: hcBroken || !!sheets?.lastError || (oldCopy && old.state === "error" && old.error !== "network"),
+    { cat: "connect", icon: "connect", warn: hcBroken || !!sheets?.lastError || (oldCopy && old.state === "error" && old.error !== "network"),
       state: [`Samsung: ${hcBroken ? t("menu.error") : hcOn ? yes : no}`, `${t("menu.table")}: ${sheets?.lastError ? t("menu.error") : sheets ? yes : no}`, ...(oldCopy ? [t("old.menu")] : [])].join(" · ") },
     { cat: "sources", icon: "watch", state: settings.healthLinked ? t("menu.fromWatch", { n: SOURCE_KEYS.filter((k) => fromWatch(settings, k)).length, all: SOURCE_KEYS.length }) : t("menu.manualOnly") },
-    { cat: "goals", icon: "move", state: settings.goals.filter((g) => g.on).map((g) => t(`goal.${g.metric}` as MessageKey)).join(", ") || no },
+    { cat: "goals", icon: "goal", state: settings.goals.filter((g) => g.on).map((g) => t(`goal.${g.metric}` as MessageKey)).join(", ") || no },
     { cat: "reminders", icon: "bell", state: !ev.on ? no : `${ev.time}–${ev.until ?? ""}${ev.duty?.on || Object.values(ev.days ?? {}).some(Boolean) ? ` · ${t("menu.ownDays")}` : ""}` },
     { cat: "widget", icon: "widget", state: "" },
     { cat: "layout", icon: "edit", state: t("menu.layout", { n: layoutCount(settings) }) + (settings.modes?.length ? `, ${t("menu.modes", { n: settings.modes.length })}` : "") },
@@ -39,7 +39,7 @@ export function SettingsMenu({ settings, oldCopy, sheets }: { settings: Settings
     { cat: "look", icon: "palette", state: t(`pal.${settings.palette}` as MessageKey) },
     { cat: "program", icon: "strength", state: t(`phase.${settings.phase}` as MessageKey) },
     { cat: "data", icon: "data", state: "" },
-    { cat: "about", icon: "more", state: "" },
+    { cat: "about", icon: "about", state: "" },
   ];
   return (
     <>
@@ -47,7 +47,7 @@ export function SettingsMenu({ settings, oldCopy, sheets }: { settings: Settings
       <section className="block menu">
         {rows.map((r) => (
           <Link key={r.cat} className="menu-row" to={`/settings/${r.cat}`} data-c={r.icon}>
-            <span className="card-ic"><Icon name={r.icon} /></span>
+            <span className="card-ic"><Art name={r.icon} /></span>
             <span className="menu-t"><b>{t(`cat.${r.cat}` as MessageKey)}</b><small>{t(`catSub.${r.cat}` as MessageKey)}</small>{r.state && <small className={"menu-st" + (r.warn ? " warn" : "")}>{r.state}</small>}</span>
             <span className="menu-go" aria-hidden="true">›</span>
           </Link>

@@ -3,9 +3,10 @@ import { Link, useSearchParams } from "react-router-dom";
 import { updateSettings } from "../db";
 import { type MessageKey, type TFn, useI18n } from "../i18n";
 import type { Settings } from "../lib/types";
-import { changedView, habitOfTile, inView, movedPart, partsOf, usualView, VIEW_LISTS, type ViewList, viewOf, withPart } from "../lib/view";
+import { bigTiles, changedView, habitOfTile, inView, movedPart, partsOf, usualView, VIEW_LISTS, type ViewList, viewOf, withBig, withPart } from "../lib/view";
 import { ask } from "./Ask";
-import { Card, type IconName } from "./Card";
+import type { ArtName } from "./Art";
+import { Card } from "./Card";
 
 /** Parts are called as their own titles say; those without one are named here. */
 const NAMES: Record<string, MessageKey> = {
@@ -20,7 +21,7 @@ const NAMES: Record<string, MessageKey> = {
 };
 /** Why a part that is on may not be on the screen today. */
 const NOTES: Record<string, MessageKey> = { "home.modes": "view.modesNote", "home.duty": "view.dutyNote", "home.summary": "view.summaryNote", "home.ask": "view.askNote", "tile.sleepH": "view.dataNote", "tile.activeMin": "view.dataNote" };
-const ICON: Record<ViewList, IconName> = { home: "view", tile: "widget", more: "table", move: "move", weight: "weight", sleep: "moon", health: "heart" };
+const ICON: Record<ViewList, ArtName> = { home: "view", tile: "widget", more: "table", move: "move", weight: "weight", sleep: "moon", health: "heart" };
 const partName = (s: Settings, id: string, t: TFn) => habitOfTile(s, id)?.title ?? t(NAMES[id]);
 
 /** The way from a page to where it is put together. */
@@ -48,10 +49,11 @@ export function ViewLayout({ settings }: { settings: Settings }) {
           <Card key={list} id={`view-${list}`} icon={ICON[list]} title={t(`view.l.${list}`)} status={{ text: `${n}/${parts.length}` }} fold open={list === (from ?? "home")}>
             <ul className="view-parts">
               {parts.map((id, i) => {
-                const name = partName(settings, id, t), on = inView(settings, id), note = on && settings.view?.[id] == null && NOTES[id];
+                const name = partName(settings, id, t), on = inView(settings, id), big = bigTiles(settings).includes(id), note = on && settings.view?.[id] == null && NOTES[id];
                 return (
                   <li key={id}>
                     <label className="check"><input type="checkbox" checked={on} onChange={() => void updateSettings((s) => withPart(s, id, !on))} /><span>{name}{note && <small>{t(note)}</small>}</span></label>
+                    {list === "tile" && on && <button type="button" className={"pill big-tile" + (big ? " on" : "")} aria-pressed={big} aria-label={`${name}: ${t("view.big")}`} onClick={() => void updateSettings((s) => withBig(s, id, !big))}>{t("view.big")}</button>}
                     <span className="lay-move">
                       <button type="button" aria-label={`${name}: ${t("lay.up")}`} disabled={i === 0} onClick={() => void updateSettings((s) => movedPart(s, id, -1))}>↑</button>
                       <button type="button" aria-label={`${name}: ${t("lay.down")}`} disabled={i === parts.length - 1} onClick={() => void updateSettings((s) => movedPart(s, id, 1))}>↓</button>
@@ -60,6 +62,7 @@ export function ViewLayout({ settings }: { settings: Settings }) {
                 );
               })}
             </ul>
+            {list === "tile" && <small className="lay-note">{t("view.bigNote")}</small>}
           </Card>
         );
       })}

@@ -3,7 +3,7 @@ import { useI18n } from "../i18n";
 import { fmtKg } from "../lib/format";
 import { APK_URL, isNative } from "../native";
 import { type NearbyDevice, startWeighing, type WeighEvent } from "../scale";
-import { Icon } from "./Card";
+import { Art } from "./Art";
 
 type View =
   | { phase: "search" | "idle" }
@@ -49,7 +49,7 @@ function WeighSheet({ onWeight, onClose }: { onWeight: (kg: number) => void; onC
     <div className="due-screen" role="dialog" aria-modal="true" aria-labelledby="weigh-title">
       <div className="due-sheet weigh">
         <div className="due-top">
-          <span className="card-ic"><Icon name="weight" /></span>
+          <span className="card-ic"><Art name="weight" /></span>
           <div><h2 id="weigh-title">{t("scale.title2")}</h2><p>{view.phase === "search" || view.phase === "found" || view.phase === "live" ? t("scale.left", { s: left }) : ""}</p></div>
         </div>
 

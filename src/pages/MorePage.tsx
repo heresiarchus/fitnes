@@ -1,6 +1,6 @@
 import { type ReactElement, type ReactNode, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Icon, type IconName } from "../components/Card";
+import { Art, type ArtName, artOf } from "../components/Art";
 import { Head } from "../components/Head";
 import { ViewLink } from "../components/ViewLayout";
 import { WeekCard } from "../components/WeekCard";
@@ -29,7 +29,7 @@ import { AREA_METRICS, AREAS, type Area, hasEvent, initialPeriod, MetricView, ty
 /** The section each metric of the health page goes with; the other metrics are always there. */
 const METRIC_PART: Partial<Record<PageId, string>> = { pulse: "hr", bp: "bp", feel: "feel" };
 
-const AREA_ICON: Record<Area, [IconName, string]> = { move: ["move", "move"], weight: ["weight", "weight"], sleep: ["moon", "moon"], health: ["heart", "heart"] };
+const AREA_ICON: Record<Area, [ArtName, string]> = { move: ["move", "move"], weight: ["weight", "weight"], sleep: ["moon", "moon"], health: ["heart", "heart"] };
 
 /** Places to compare a walked distance with (km). Small and fixed: nothing is fetched or cached. */
 const TRIPS: [number, MessageKey][] = [[180, "trip.sumyKharkiv"], [330, "trip.sumyKyiv"], [475, "trip.kyivOdesa"], [540, "trip.kyivLviv"], [790, "trip.kyivWarsaw"], [1340, "trip.kyivBerlin"], [2400, "trip.kyivParis"], [40075, "trip.equator"]];
@@ -63,9 +63,9 @@ export function MorePage({ days, settings }: { days: DaysMap; settings: Settings
   // Those put away stay reachable while there is something to see.
   const own = settings.habits.filter((h) => !h.gone && (h.enabled || Object.values(days).some((d) => markOf(d, h.id))));
   const last30 = datesBetween(iso(addDays(new Date(), -29)), iso(new Date()));
-  const row = (id: string, to: string, icon: IconName, c: string, title: MessageKey, sub?: MessageKey) => (
+  const row = (id: string, to: string, icon: ArtName, c: string, title: MessageKey, sub?: MessageKey) => (
     <Link key={id} className="menu-row" to={to} data-c={c}>
-      <span className="card-ic"><Icon name={icon} /></span>
+      <span className="card-ic"><Art name={icon} /></span>
       <span className="menu-t"><b>{t(title)}</b>{sub && <small>{t(sub)}</small>}</span><span className="menu-go" aria-hidden="true">›</span>
     </Link>
   );
@@ -73,14 +73,14 @@ export function MorePage({ days, settings }: { days: DaysMap; settings: Settings
     ...Object.fromEntries(AREAS.map((a) => [`more.${a}`, row(a, `/more/${a}`, AREA_ICON[a][0], AREA_ICON[a][1], `an.area.${a}` as MessageKey, `an.areaSub.${a}` as MessageKey)])),
     "more.calendar": row("calendar", "/history", "calendar", "table", "more.calendar", "more.calendarSub"),
     "more.list": row("list", "/history?view=list", "diary", "table", "more.list"),
-    "more.reports": row("reports", "/reports", "data", "table", "more.reports", "more.reportsSub"),
+    "more.reports": row("reports", "/reports", "table", "table", "more.reports", "more.reportsSub"),
     "more.week": <WeekCard key="week" days={days} settings={settings} />,
     "more.own": own.length > 0 && (
       <section className="block menu" key="own">
         <div className="menu-h"><Head title={t("own.pageTitle")} /></div>
         {own.map((h) => (
           <Link key={h.id} className="menu-row" to={`/more/own/${encodeURIComponent(h.id)}`} data-c={isHabit(h) ? "habits" : "own"}>
-            <span className="card-ic"><Icon name={isHabit(h) ? "habits" : "own"} /></span>
+            <span className="card-ic"><Art name={artOf(h)} /></span>
             <span className="menu-t"><b>{h.title}</b><small>{t("own.answers30", { n: last30.filter((d) => ownValue(h, days[d]) != null).length })}</small></span><span className="menu-go" aria-hidden="true">›</span>
           </Link>
         ))}
@@ -125,7 +125,7 @@ export function AreaPage({ days, settings }: { days: DaysMap; settings: Settings
   const pid = asked ?? metrics[0];
   const p = period(st.span, st.offset, { first, ...st.custom });
   const change = (s: PeriodState) => { setSt(s); if (s.span !== "month") setView("chart"); };
-  const fromHome = state?.back === "/";
+  const fromHome = !!state?.back;
   // Home is the page before this one: going back finds it where it was left, and the card
   // shrinks into the tile it grew from.
   const home = (e: React.MouseEvent) => {
@@ -136,8 +136,8 @@ export function AreaPage({ days, settings }: { days: DaysMap; settings: Settings
   return (
     <>
       <header className="page-head">
-        <Link className="back" to={fromHome ? "/" : "/more"} onClick={home}>{t(fromHome ? "an.back" : "an.backMore")}</Link>
-        <div className="head-line mhead" data-c={AREA_ICON[area][1]}><span className="card-ic"><Icon name={AREA_ICON[area][0]} /></span><h1>{t(`an.area.${area}` as MessageKey)}</h1></div>
+        <Link className="back" to={state?.back ?? "/more"} onClick={home}>{t(fromHome ? "an.back" : "an.backMore")}</Link>
+        <div className="head-line mhead" data-c={AREA_ICON[area][1]}><span className="card-ic"><Art name={AREA_ICON[area][0]} /></span><h1>{t(`an.area.${area}` as MessageKey)}</h1></div>
         {metrics.length > 1 && (
           <div className="seg full" role="radiogroup" aria-label={t("an.metric")}>
             {metrics.map((m) => <button key={m} type="button" role="radio" aria-checked={pid === m} className={pid === m ? "on" : ""} onClick={() => setSp({ m }, { replace: true, state })}>{t(`an.m.${m}` as MessageKey)}</button>)}

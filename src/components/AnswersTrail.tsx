@@ -8,8 +8,15 @@ import { Landscape, useSky } from "./Landscape";
 export const answeredText = (t: TFn, done: number, total: number) =>
   done >= total ? t("day.allAnswered") : t("day.answered", { n: done, of: total });
 
+/** A day closed before it was opened has its stamp from the start; one closed before the eyes gets it now. */
+export function useFreshStamp(date: string, closed: boolean, known = true): boolean {
+  const [opened, setOpened] = useState(known ? { date, closed } : null);
+  if (known && opened?.date !== date) setOpened({ date, closed });
+  return closed && opened?.date === date && !opened.closed;
+}
+
 /** A postmark with the date. The words beside it say the same, so it is only a picture. */
-function DayStamp({ date, fresh }: { date: string; fresh: boolean }) {
+export function DayStamp({ date, fresh }: { date: string; fresh: boolean }) {
   const { t, lang } = useI18n();
   const d = parseIso(date).toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", { day: "numeric", month: "short" });
   return (
@@ -32,14 +39,12 @@ export function AnswersTrail({ date, done, total, ill, type, pair, children }: {
   const { t } = useI18n();
   const { sky } = useSky();
   const p = total ? done / total : 1, closed = total > 0 && done >= total;
-  // Closed before it was opened: the stamp is simply there.
-  const [opened, setOpened] = useState({ date, closed });
-  if (opened.date !== date) setOpened({ date, closed });
+  const fresh = useFreshStamp(date, closed);
   return (
     <div className={"atrail " + sky}>
       <Landscape id={"day:" + date} progress={p} from={p} height={104} figure={0.9} pose={ill ? "ill" : type === "duty" ? "duty" : "walk"} pair={pair} bare={closed} />
       <p>{children}<b>{answeredText(t, done, total)}</b></p>
-      {closed && <DayStamp key={date} date={date} fresh={opened.date === date && !opened.closed} />}
+      {closed && <DayStamp key={date} date={date} fresh={fresh} />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { useI18n } from "../i18n";
 import { APK_URL } from "../native";
-import { Icon } from "./Card";
+import { Art } from "./Art";
 import { Sheet } from "./Sheet";
 
 interface Question { title: string; text?: string; yes: string }
@@ -42,7 +42,7 @@ export function AskHost() {
   if (!o) return null;
   if (typeof o.q === "string") {
     return (
-      <Sheet title={t(`tell.${o.q}` as const)} icon={<Icon name="more" />} onClose={() => o.answer(false)}>
+      <Sheet title={t(`tell.${o.q}` as const)} icon={<Art name="about" />} onClose={() => o.answer(false)}>
         <p className="yd-left">{t(`tell.${o.q}.text` as const)}</p>
         {o.q === "old" && <a className="btn primary block" href={APK_URL}>{t("remind.getApk")}</a>}
         <button type="button" onClick={() => o.answer(false)}>{t("tell.ok")}</button>
@@ -50,7 +50,7 @@ export function AskHost() {
     );
   }
   return (
-    <Sheet title={o.q.title} icon={<Icon name="pain" />} onClose={() => o.answer(false)}>
+    <Sheet title={o.q.title} icon={<Art name="warn" />} onClose={() => o.answer(false)}>
       {o.q.text && <p className="yd-left">{o.q.text}</p>}
       <button type="button" className="danger" onClick={() => o.answer(true)}>{o.q.yes}</button>
       <button type="button" onClick={() => o.answer(false)}>{t("common.cancel")}</button>

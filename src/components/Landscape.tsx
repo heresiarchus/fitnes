@@ -59,8 +59,9 @@ const SUN: Record<DayPhase, number> = { morning: 0.44, day: 0.32, evening: 0.46,
 
 /** The classes that give a sky its colours: the time of day and, over it, the season. */
 export const skyClass = (phase: DayPhase, season: Season) => `sky sky-${phase} in-${season}`;
-export function useSky(): { phase: DayPhase; sky: string } {
-  const phase = useDayPhase(), season = seasonOf(useToday());
+/** Now, or the season of another date. */
+export function useSky(date?: string): { phase: DayPhase; sky: string } {
+  const phase = useDayPhase(), today = useToday(), season = seasonOf(date ?? today);
   return { phase, sky: skyClass(phase, season) };
 }
 
@@ -138,7 +139,7 @@ export function Picture({ w, h, phase, season, p, goal, walking = false, figure 
  * the share of the goal that is done. At the goal they stand by the flag with raised arms, the
  * flag flies, and for a moment they jump. `pose` is what else is known about the day.
  */
-export const Landscape = memo(function Landscape({ id, progress, height, flag = true, from = 0, figure = 1, day, pose, pair, bare }: {
+export const Landscape = memo(function Landscape({ id, progress, height, flag = true, from = 0, figure = 1, day, date, pose, pair, bare }: {
   /** What the progress belongs to (page and date), to continue from the last shown place. */
   id: string;
   /** 0–1, or null when there is no goal: then there is no path, only the view. */
@@ -150,19 +151,21 @@ export const Landscape = memo(function Landscape({ id, progress, height, flag = 
   figure?: number;
   /** Remember the place after the app is closed too, for this day. */
   day?: string;
+  /** The date whose season it is; today by default. */
+  date?: string;
   pose?: Pose;
   /** Someone is beside them. */
   pair?: boolean;
   bare?: boolean;
 }) {
   const [box, w] = useWidth<HTMLDivElement>();
-  const phase = useDayPhase(), today = useToday();
+  const phase = useDayPhase(), today = useToday(), on = date ?? today;
   const awake = useAwake();
   const { p, walking } = useWalk(id, progress ?? 0, from, day);
   const goal = progress != null && flag, glad = useArrival(walking, goal && p >= 1) && !CALM.has(pose);
   return (
     <div ref={box} className={"land" + (awake ? " awake" : "")} style={{ height }} aria-hidden="true">
-      {w > 0 && <Picture w={w} h={height} phase={phase} season={seasonOf(today)} p={p} goal={goal} walking={walking} figure={figure} pose={glad ? "walk" : pose} pair={pair} lights={holidays(today)} bare={bare} />}
+      {w > 0 && <Picture w={w} h={height} phase={phase} season={seasonOf(on)} p={p} goal={goal} walking={walking} figure={figure} pose={glad ? "walk" : pose} pair={pair} lights={holidays(on)} bare={bare} />}
     </div>
   );
 });
