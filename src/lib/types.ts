@@ -160,6 +160,10 @@ export interface Settings {
   viewOrder?: string[];
   /** Tiles across the whole width, by their ids in `viewOrder`; absent = the first one. */
   bigTiles?: string[];
+  /** Counting how the app is used was turned off; absent = it counts for 100 days (see lib/usage.ts). */
+  usage?: "off";
+  /** The finished count whose card was closed (its first date). */
+  usageSeen?: string;
   /** Monday summary already closed for this week (Monday's date). */
   summarySeen?: string;
   updatedAt: string;
@@ -343,7 +347,12 @@ export interface WorkoutItem extends ItemBase {
   kind: "workout"; date: string; type: string; start: string; end: string; durationMin: number;
   distanceKm?: number; avgHr?: number; maxHr?: number; kcal?: number; source?: string;
 }
-export type Item = TaskItem | DiaryItem | MonthItem | WorkoutItem;
+/**
+ * One day of using the app on one device: how many times each thing happened (see lib/usage.ts for
+ * the names), and what was on the screen for the first time. Only the app's own names, never what is written in it.
+ */
+export interface UsageItem extends ItemBase { kind: "usage"; date: string; device: string; /** The Android app, not a browser. */ phone?: true; n: Record<string, number>; seen?: string[] }
+export type Item = TaskItem | DiaryItem | MonthItem | WorkoutItem | UsageItem;
 
 /** A field comes from the watch only when Samsung Health is actually connected and the user chose it. */
 export const fromWatch = (s: Pick<Settings, "healthLinked" | "sources">, k: SourceKey) => s.healthLinked && s.sources[k];

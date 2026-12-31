@@ -1,20 +1,22 @@
 import { App as CapApp } from "@capacitor/app";
-import { getHealthState, getSettings, liveDays } from "./db";
+import { db, getHealthState, getSettings, liveDays } from "./db";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import type { MessageKey, TFn } from "./i18n";
 import { andList } from "./i18n/plural";
 import { GOAL_DEFS, goalProgress } from "./lib/goals";
-import { iso } from "./lib/date";
+import { addDays, iso, parseIso } from "./lib/date";
 import { fmt, fmtInt } from "./lib/format";
 import { dueName, eveningDay, eveningMissing } from "./lib/due";
 import { habitField } from "./lib/layout";
 import { EVENING_ID, EVENINGS_AHEAD, PING_ID, pingIsOver, type PlannedReminder, planPings, planReminders, styleOf } from "./lib/reminders";
 import { getSnooze, setSnooze } from "./lib/snooze";
-import type { DaysMap, Lang, ReminderStyle, Settings } from "./lib/types";
+import type { DaysMap, Lang, ReminderStyle, Settings, UsageItem } from "./lib/types";
 import { fromWatch } from "./lib/types";
+import { usageSpan } from "./lib/usage";
 import { widgetData } from "./lib/widget";
 import type { RefreshResult } from "./refresh";
+import { tally } from "./usage";
 
 /** True inside the Android app; false in a browser or installed web app. */
 export const isNative = Capacitor.isNativePlatform();
@@ -169,6 +171,16 @@ export async function syncEvening(settings: Settings, days: DaysMap, t: TFn, dia
   await armEvenings(planReminders(settings, days, new Date(), EVENINGS_AHEAD, diary), settings, days, t, diary);
 }
 
+const USAGE_ID = 400;
+/** The hundred days of counting are over: said once, at noon of the day after. Null when that isn't ahead. */
+async function usageNotice(settings: Settings): Promise<Date | null> {
+  if (settings.usage === "off") return null;
+  const span = usageSpan((await db.items.where("kind").equals("usage").toArray()) as UsageItem[], iso(new Date()));
+  if (!span) return null;
+  const day = addDays(parseIso(span.till), 1), at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 12);
+  return at.getTime() > Date.now() ? at : null;
+}
+
 async function replan(settings: Settings, days: DaysMap, t: TFn, diary?: ReadonlySet<string>): Promise<void> {
   try {
     const done = eveningNow(settings, days, diary);
@@ -183,22 +195,23 @@ async function replan(settings: Settings, days: DaysMap, t: TFn, diary?: Readonl
     const plan: PlannedReminder[] = planReminders(settings, days, new Date(), EVENINGS_AHEAD, diary);
     const pings = planPings(settings, days, new Date(), EVENINGS_AHEAD);
     const text = (p: PlannedReminder) => eveningText(p, settings, days, t, diary);
+    const counted = await usageNotice(settings);
     const allowed = await notificationsAllowed();
     // Asked for an exact time without the right to it, the plugin opens Android's settings by itself, at every start.
     const exact = !native || (await Reminders.permissions()).exact;
-    const key = JSON.stringify([allowed, exact, getSnooze(), settings.reminders.evening.style, settings.reminders.evening.sound, plan.map((p) => [p.id, p.at.getTime(), text(p)]), pings.map((p) => [p.id, p.at.getTime(), p.habit.title])]);
+    const key = JSON.stringify([allowed, exact, getSnooze(), settings.reminders.evening.style, settings.reminders.evening.sound, plan.map((p) => [p.id, p.at.getTime(), text(p)]), pings.map((p) => [p.id, p.at.getTime(), p.habit.title]), counted?.getTime(), settings.lang]);
     if (key === planned) return;
     planned = "";
     const pending = await LocalNotifications.getPending();
     if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
     if (native) await armEvenings(plan, settings, days, t, diary);
     const local = plan.filter((p) => p.kind === "review" || !native);
-    if (!allowed || !(local.length + pings.length)) { planned = key; return; }
+    if (!allowed || !(local.length + pings.length || counted)) { planned = key; return; }
     await LocalNotifications.schedule({
       notifications: [...pings.map((p) => ({
         id: p.id, title: p.habit.title, body: t("own.pingBody"), isExactNotification: exact, schedule: { at: p.at, allowWhileIdle: true },
         extra: { route: `/log?date=${p.date}&at=${encodeURIComponent(habitField(p.habit))}` },
-      })), ...local.map((p) => {
+      })), ...(counted ? [{ id: USAGE_ID, title: t("use.notice"), body: t("use.noticeText"), isExactNotification: exact, schedule: { at: counted, allowWhileIdle: true }, extra: { route: "/settings/data" } }] : []), ...local.map((p) => {
         if (p.kind === "review") {
           return { id: p.id, title: t("remind.review.title"), body: t("remind.review.body"), isExactNotification: exact, schedule: { at: p.at, allowWhileIdle: true }, extra: { route: "/" } };
         }
@@ -233,6 +246,8 @@ export function onAppActive(f: () => void) {
 export function listenNativeOpens(go: (route: string) => void) {
   if (!isNative) return;
   void CapApp.addListener("appUrlOpen", (e) => {
+    const way = /:\/\/(log|diary|weight|evening|due)\b/.exec(e.url)?.[1];
+    if (way) tally(`w|${way}`);
     if (e.url.includes("://auth")) { void import("./cloud/client").then((m) => m.finishNativeLogin(e.url)); go("/settings/account"); return; }
     if (e.url.includes("://log")) go("/log");
     // The icon's quick actions. A weight that comes from the watch isn't typed: then its page opens.
@@ -243,6 +258,7 @@ export function listenNativeOpens(go: (route: string) => void) {
     if (e.url.includes("://due")) { setSnooze(0); void evening().then((d) => go(`/log?date=${d}`)); }
   });
   void LocalNotifications.addListener("localNotificationActionPerformed", (e) => {
+    tally("w|notice");
     const route = (e.notification.extra as { route?: string } | undefined)?.route;
     go(route ?? "/log");
   });

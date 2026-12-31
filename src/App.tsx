@@ -10,6 +10,7 @@ import { DueScreen } from "./components/DueScreen";
 import { useDayPhase, useToday } from "./clock";
 import { useDays, useHealthState, useItems, useSettings, useStoredSettings } from "./db";
 import { I18nProvider, type MessageKey, useI18n } from "./i18n";
+import { usagePage } from "./usage";
 import { DayLog } from "./pages/DayLog";
 import { Overview } from "./pages/Overview";
 
@@ -78,6 +79,8 @@ function Shell({ ready }: { /** The settings are read. */ ready: boolean }) {
     if (isNative) void askNotifications().then(setNotifOk);
   }, [navigate]);
 
+  useEffect(() => { usagePage(location.pathname + location.search); }, [location.pathname, location.search]);
+
   // Dates with a diary entry: the evening check asks for one.
   const diaryItems = useItems("diary");
   const diaryKey = diaryItems ? [...new Set(diaryItems.map((d) => d.date))].sort().join(",") : null;
@@ -91,7 +94,7 @@ function Shell({ ready }: { /** The settings are read. */ ready: boolean }) {
     void updateWidget(days, t, lang, settings, diary);
     void syncReminders(settings, days, t, diary);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [days, diaryKey, readAt, settings.reminders, settings.habits, settings.layout, settings.modes, settings.modeFrom, settings.modeDay, settings.goals, settings.theme, settings.palette, settings.sources, settings.healthLinked, lang, notifOk, snoozed, today]);
+  }, [days, diaryKey, readAt, settings.reminders, settings.habits, settings.layout, settings.modes, settings.modeFrom, settings.modeDay, settings.goals, settings.theme, settings.palette, settings.sources, settings.healthLinked, settings.usage, lang, notifOk, snoozed, today]);
 
   return (
     <>

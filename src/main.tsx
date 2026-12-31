@@ -9,6 +9,7 @@ import { cloudSync, startCloudSync } from "./cloud/sync";
 import { retireOldCopy } from "./sync/oldCopy";
 import { startAutoSheets } from "./sync/sheets";
 import { startAutoHealth } from "./health";
+import { startUsage } from "./usage";
 
 const desktop = desktopSignIn(location.search);
 if (desktop) location.replace(desktop); else start();
@@ -21,6 +22,7 @@ function start() {
   startCloudSync(() => void retireOldCopy(cloudSync));
   startAutoSheets();
   startAutoHealth();
+  startUsage();
 
   createRoot(document.getElementById("root")!).render(
     <StrictMode>

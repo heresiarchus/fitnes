@@ -1163,6 +1163,9 @@ html.morph .tabbar { view-transition-name: fitnes-bar; }
 .wd.best span { color: var(--good); font-weight: 800; }
 .wd.worst i { opacity: 0.35; }
 /* Detail pages */
+/* The hundred days of counting: a dotted path, walked so far. */
+.use-way { height: 6px; border-radius: 99px; background: radial-gradient(circle, var(--muted) 1.4px, transparent 1.8px) 0 50% / 10px 6px; }
+.use-way i { display: block; height: 100%; min-width: 6px; border-radius: inherit; background: var(--accent); }
 .mrows { display: grid; gap: 2px; }
 .mrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
 .mrow:first-child { border-top: 0; }

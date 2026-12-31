@@ -18,6 +18,9 @@ export function loadLang(lang: Lang): Promise<void> {
   return enLoading;
 }
 
+/** All texts of a language, as far as they are loaded. */
+export const textsIn = (lang: Lang): Record<string, string> => dicts[lang] ?? uk;
+
 export function translate(lang: Lang, key: MessageKey, vars?: Vars): string {
   return fill(dicts[lang]?.[key] ?? uk[key] ?? key, vars, lang);
 }
