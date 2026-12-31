@@ -649,6 +649,10 @@ button.primary:disabled, .btn.primary:disabled { background: var(--field); color
 .in-spring { --s0: #fdf1f4; --s1: #cfe8b4; --s2: #94cd7c; --s3: #2f7d4a; --coat: #f7b32b; --hat: #f7b32b; }
 .in-summer { --s0: #fff3c9; --s1: #f1d774; --s2: #dfb23a; --s3: #2f6f35; --coat: #1f7fe0; --hat: #ffdf8a; }
 .in-autumn { --s0: #ffe2bd; --s1: #e8b06a; --s2: #c8703a; --s3: #6d3a2a; --coat: #1f97a8; --hat: #1f97a8; }
+.in-winter .her { --coat: #3f7cc4; --hat: #3f7cc4; }
+.in-spring .her { --coat: #e0688c; }
+.in-summer .her { --coat: #ff7a59; }
+.in-autumn .her { --coat: #c9434f; --hat: #c9434f; }
 :root[data-theme="dark"] .in-winter { --s1: #a9c3dd; --s2: #8fadcb; --s3: #b7cfe6; }
 .in-winter.sky-evening { --m: 38%; }
 .in-winter.sky-night { --m: 26%; }

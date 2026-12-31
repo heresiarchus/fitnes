@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAwake, useDayPhase, useToday } from "../clock";
 import { whenSeen } from "../launch";
 import type { DayPhase } from "../lib/date";
@@ -32,6 +32,25 @@ function useWalk(key: string, target: number, from: number, day?: string): { p: 
   }, [key, target, day]);
   return { p, walking: p !== target };
 }
+
+const GLAD_MS = 3400;
+/** Just walked up to the flag: joy first, whatever the day is like otherwise. */
+function useArrival(walking: boolean, there: boolean): boolean {
+  const [glad, setGlad] = useState(false);
+  const was = useRef(false);
+  // Before the next picture, or the other pose would flash in between.
+  useLayoutEffect(() => {
+    const arrived = was.current && !walking && there;
+    was.current = walking;
+    setGlad(arrived);
+    if (!arrived) return;
+    const id = setTimeout(() => setGlad(false), GLAD_MS);
+    return () => clearTimeout(id);
+  }, [walking, there]);
+  return glad;
+}
+/** Not the time for jumping. */
+const CALM = new Set<Pose | undefined>(["ill", "duty", "sleep"]);
 
 /** Only to the right of the words that lie over the sky. */
 const STARS = [[0.72, 0.05], [0.78, 0.14], [0.95, 0.27], [0.9, 0.06], [0.67, 0.27], [0.74, 0.42], [0.93, 0.44], [0.97, 0.13]];
@@ -140,9 +159,10 @@ export const Landscape = memo(function Landscape({ id, progress, height, flag = 
   const phase = useDayPhase(), today = useToday();
   const awake = useAwake();
   const { p, walking } = useWalk(id, progress ?? 0, from, day);
+  const goal = progress != null && flag, glad = useArrival(walking, goal && p >= 1) && !CALM.has(pose);
   return (
     <div ref={box} className={"land" + (awake ? " awake" : "")} style={{ height }} aria-hidden="true">
-      {w > 0 && <Picture w={w} h={height} phase={phase} season={seasonOf(today)} p={p} goal={progress != null && flag} walking={walking} figure={figure} pose={pose} pair={pair} lights={holidays(today)} bare={bare} />}
+      {w > 0 && <Picture w={w} h={height} phase={phase} season={seasonOf(today)} p={p} goal={goal} walking={walking} figure={figure} pose={glad ? "walk" : pose} pair={pair} lights={holidays(today)} bare={bare} />}
     </div>
   );
 });

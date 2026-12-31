@@ -13,10 +13,13 @@ const Steam = ({ x, y }: { x: number; y: number }) => (
 );
 const Cup = ({ x, y }: { x: number; y: number }) => <path d={`M${x} ${y}h6v4.500a1.500 1.500 0 0 1-1.500 1.500h-3a1.500 1.500 0 0 1-1.500-1.500ZM${x + 6} ${y + 1.2}h1.600v2.600h-1.600`} fill="var(--cup)" stroke="var(--cup)" strokeWidth="1.2" />;
 
-function Head({ x = 0, y = -26, season, bare }: { x?: number; y?: number; season: Season; bare?: boolean }) {
+function Head({ x = 0, y = -26, season, bare, tired }: { x?: number; y?: number; season: Season; bare?: boolean; tired?: boolean }) {
   return (
     <g transform={`translate(${x} ${y})`} stroke="none">
       <circle r="5" fill="var(--skin)" />
+      {tired
+        ? <path d="M-2.700.9q1 .9 2 0M.900.900q1 .9 2 0" stroke="#4a3428" strokeWidth=".9" fill="none" strokeLinecap="round" />
+        : <><circle cx="0.400" cy="0.500" r="0.800" fill="#4a3428" /><circle cx="3.200" cy="0.500" r="0.800" fill="#4a3428" /><path d="M.700 2.700q1.100.8 2.200 0" stroke="#4a3428" strokeWidth=".7" fill="none" strokeLinecap="round" /></>}
       {(bare || season === "spring") && <path d="M-5.200.6C-6.400-7.600 6.200-8 5.200-1.200 2.600-1.600.6-2.600-.6-3.600-1.400-1.800-3.400-.6-5.200.6Z" fill="var(--hair)" />}
       {!bare && season === "winter" && <><path d="M-5.300-.6a5.300 5.300 0 0 1 10.600 0Z" fill="var(--hat)" /><path d="M-5.400-.8H5.400" stroke="var(--cup)" strokeWidth="2.200" strokeLinecap="round" /><circle cy="-6.400" r="1.900" fill="var(--cup)" /></>}
       {!bare && season === "summer" && <><path d="M-3.800-2.200c0-5.600 7.600-5.600 7.600 0Z" fill="#ffdf8a" /><path d="M-8-1.800Q0-3.800 8-1.800" stroke="#ffdf8a" strokeWidth="2.200" strokeLinecap="round" fill="none" /></>}
@@ -97,7 +100,7 @@ export function Figure({ pose, season, met, walking, lit, turned, pair }: {
     sit: () => <><Stone /><Sitting season={season} arms={<><Cup x={7} y={-15.500} /><Steam x={8.4} y={-18} /><Arm d="M-.4-15 2-10.500 6.200-12.500" /><Hand x={6.8} y={-12.8} /></>} /></>,
     ill: () => (
       <>
-        <Head y={-22} season={season} bare />
+        <Head y={-22} season={season} bare tired />
         <path d="M-13.500 1C-15-12-8-18.500 0-18.500S15-12 13.500 1Z" fill="var(--coat)" stroke="none" />
         <path d="M-13.500 1C-9-2.500-5-2.500 0-1.500S9-.5 13.500 1M-5.500-17.300C-8-12-8.500-7-7.500-2.500M4.500-17.500C8-12 8.500-7 7-1.300" stroke="var(--cup)" strokeWidth="1.600" opacity="0.75" />
         <Cup x={18} y={-6} /><Steam x={19.4} y={-9} />
