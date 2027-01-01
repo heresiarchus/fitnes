@@ -164,6 +164,8 @@ export interface Settings {
   usage?: "off";
   /** The finished count whose card was closed (its first date). */
   usageSeen?: string;
+  /** When a question was offered to be asked less often, whatever the answer was (see lib/less.ts). */
+  lessSeen?: Partial<Record<FieldId, string>>;
   /** Monday summary already closed for this week (Monday's date). */
   summarySeen?: string;
   updatedAt: string;
@@ -340,7 +342,7 @@ export interface HabitMark {
 interface ItemBase { id: string; updatedAt: string; deleted?: true }
 /** Tasks are gone from the app; records made earlier still travel with the account. */
 export interface TaskItem extends ItemBase { kind: "task"; title: string; dueDate?: string; doneDate?: string; note?: string }
-export interface DiaryItem extends ItemBase { kind: "diary"; date: string; event: string; /** How good it was, 0–10. */ rating?: number; feeling?: string; tag?: string; share: boolean; createdAt: string }
+export interface DiaryItem extends ItemBase { kind: "diary"; date: string; event: string; /** How good it was, 0–10. */ rating?: number; feeling?: string; tag?: string; share: boolean; /** Not to come back on a hard day (see lib/memory.ts). */ quiet?: true; createdAt: string }
 export interface MonthItem extends ItemBase { kind: "hmonth"; month: string; tracker: string; runKm: number; walkKm: number; bikeKm: number; runs: number }
 /** One workout from the watch, stored as-is so it can be listed and reported. */
 export interface WorkoutItem extends ItemBase {

@@ -11,9 +11,9 @@ export type ViewList = "home" | "tile" | "more" | "move" | "weight" | "sleep" | 
 export const VIEW_LISTS: ViewList[] = ["home", "tile", "more", "move", "weight", "sleep", "health"];
 
 const PARTS: Record<ViewList, string[]> = {
-  home: ["modes", "duty", "habits", "summary", "tiles", "weather", "ask"],
+  home: ["memory", "modes", "duty", "habits", "summary", "tiles", "weather", "ask"],
   tile: ["steps", "sleepH", "weight", "activeMin", "activeKcal", "distanceKm"],
-  more: ["week", "move", "weight", "sleep", "health", "own", "calendar", "list", "reports"],
+  more: ["week", "good", "move", "weight", "sleep", "health", "own", "calendar", "list", "reports"],
   move: ["rec", "zones", "wk", "act", "wo", "str", "links"],
   weight: ["trail", "plat", "bmi", "weeks", "energy", "links"],
   sleep: ["ribbon", "best", "rhythm", "links"],
@@ -21,9 +21,9 @@ const PARTS: Record<ViewList, string[]> = {
 };
 /** What a part is about: it goes away with the last of these fields. A part not named here depends on none. */
 const ABOUT: Record<string, BuiltInField[]> = {
-  "home.weather": ["feel"],
+  "home.memory": ["diary"], "home.weather": ["feel"],
   "tile.steps": ["steps"], "tile.sleepH": ["sleep"], "tile.weight": ["weight"], "tile.activeMin": ["steps", "workouts"],
-  "more.move": ["steps", "workouts", "strength"], "more.weight": ["weight"], "more.sleep": ["sleep"],
+  "more.good": ["feel", "diary"], "more.move": ["steps", "workouts", "strength"], "more.weight": ["weight"], "more.sleep": ["sleep"],
   "move.rec": ["steps"], "move.zones": ["steps"], "move.wk": ["steps"], "move.act": ["steps", "workouts"], "move.wo": ["workouts"], "move.str": ["strength"],
   "health.hr": ["restingHr"], "health.bp": ["bpAm", "bpPm"], "health.feel": ["feel", "energyAm", "energyPm", "ill", "pain"], "health.diary": ["diary"],
 };

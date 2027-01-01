@@ -85,7 +85,7 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .dgroup { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .dgroup + .dgroup { margin-top: 10px; }
 .dgroup h3 { margin: 0; font-size: var(--fs-3); font-weight: 750; color: var(--muted); }
-.dentry { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: start; justify-items: start; width: 100%; min-height: 0; text-align: left; background: var(--field); color: var(--ink); border-radius: var(--r-m); padding: 10px 12px; font-weight: 400; }
+.dentry { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: start; justify-items: start; width: 100%; min-height: 0; text-align: left; background: var(--field); color: var(--ink); border-radius: var(--r-m); padding: 10px 12px; font-weight: 400; text-decoration: none; }
 .dentry .dtext { display: grid; gap: 4px; min-width: 0; justify-items: start; }
 .dentry .dev { overflow-wrap: anywhere; white-space: pre-wrap; }
 .badge-hidden { font-size: var(--fs-1); font-weight: 700; color: var(--muted); background: var(--field-2); border-radius: 999px; padding: 1px 8px; }
@@ -153,3 +153,11 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .head-sub { color: var(--muted); font-size: var(--fs-2); font-weight: 500; margin-top: -8px; }
 .day-left small { display: block; font-weight: 500; font-size: var(--fs-2); color: var(--muted); margin-top: 2px; }
 .day-left.err, .day-left small.err { color: var(--bad); }
+/* One good thing from the diary on a hard day, in handwriting as it was told */
+.memory-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.memory-head b, .memory-head small { display: block; }
+.memory-head b { font-size: var(--fs-4); }
+.memory-head small { color: var(--muted); font-size: var(--fs-2); }
+.memory-head .yd-x { min-width: 48px; min-height: 48px; margin: -12px -12px 0 0; padding: 0; background: none; color: var(--muted); }
+.memory blockquote { margin: 0; font-family: "Hand", var(--font); font-size: var(--fs-5); line-height: 1.4; color: var(--accent-ink); overflow-wrap: anywhere; white-space: pre-wrap; }
+.memory-do { display: flex; flex-wrap: wrap; gap: 0 20px; }
