@@ -1,8 +1,11 @@
+import { makeT } from "../i18n";
 import { addDays, iso } from "./date";
+import { goodDays } from "./goodDay";
+import { goodLine } from "./goodText";
 import { isPlain } from "./habits";
 import { periodSummaries } from "./summaries";
 import { sickBpReadings, sickBpsText, tempReadings, tempsText } from "./illness";
-import type { BpEpisode, BpReading, DayEntry, DayType, DiaryItem, Flag, Habit, HabitStatus, Item, MonthItem, PainArea, Symptom, WorkoutItem } from "./types";
+import type { BpEpisode, BpReading, DayEntry, DayType, DiaryItem, Flag, Habit, HabitStatus, Item, MonthItem, PainArea, Settings, Symptom, WorkoutItem } from "./types";
 import { BP_SLOTS } from "./types";
 
 type Cell = string | number;
@@ -92,7 +95,7 @@ function table(header: string[], text: string[], rows: Cell[][]): SheetTable {
 /** "Дні" keeps the last 90 days; older days go to "Дні-архів". */
 export const RECENT_DAYS = 90;
 
-export function buildSheets(days: DayEntry[], items: Item[], habits: Habit[], now = new Date()): SheetsPayload {
+export function buildSheets(days: DayEntry[], items: Item[], habits: Habit[], now = new Date(), goals: Settings["goals"] = []): SheetsPayload {
   // Newest first everywhere, so a reader that sees only the first rows sees the recent ones.
   const live = days.filter((d) => !d.deleted).sort((a, b) => b.date.localeCompare(a.date));
   const recentFrom = iso(addDays(now, -(RECENT_DAYS - 1)));
@@ -141,6 +144,9 @@ export function buildSheets(days: DayEntry[], items: Item[], habits: Habit[], no
     "ill", "tempMax", "temps", "sickBp", "symptoms", "symptomsOther", "painOn"];
   const dayText = ["date", "weightTime", "cardioWhat", "flags", "positive", "note", "episodeNote", "updatedAt", "sleepStart", "sleepEnd",
     "temps", "sickBp", "symptoms", "symptomsOther"];
+  const byDate = Object.fromEntries(live.map((d) => [d.date, d]));
+  // A rating in the diary tells about its day only where the entry itself may be read.
+  const good = goodDays(byDate, { habits, goals }, diary.filter((e) => e.share), iso(now)), goodText = goodLine(good, makeT("uk"));
   const counts = new Map<string, number>();
   for (const e of diary) counts.set(e.date, (counts.get(e.date) ?? 0) + 1);
 
@@ -151,7 +157,7 @@ export function buildSheets(days: DayEntry[], items: Item[], habits: Habit[], no
         d.date, daySummary(d, workouts.filter((w) => w.date === d.date).sort((a, b) => a.start.localeCompare(b.start)), habits),
       ]).filter((r) => r[1] !== "")),
       "Підсумки": table(["period", "from", "to", "summary"], ["period", "from", "to", "summary"],
-        periodSummaries(Object.fromEntries(live.map((d) => [d.date, d])), workouts, now).map((x) => [x.period, x.from, x.to, x.summary])),
+        [...periodSummaries(byDate, workouts, now).map((x): Cell[] => [x.period, x.from, x.to, x.summary]), ...(goodText ? [["увесь час", good.list[0].date, good.list[good.list.length - 1].date, goodText]] : [])]),
       "Дні": table(dayHeader, dayText, dayRows.filter((r) => String(r[0]) >= recentFrom)),
       "Дні-архів": table(dayHeader, dayText, dayRows.filter((r) => String(r[0]) < recentFrom)),
       "Годинник-дні": table(["date", "stepsTotal", "sleepStart", "sleepEnd", "sleepMin", "napMin", "restingHr", "noWatch"], ["date", "sleepStart", "sleepEnd"],

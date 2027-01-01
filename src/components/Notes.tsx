@@ -4,6 +4,7 @@ import { andList } from "../i18n/plural";
 import type { DaysMap, Settings } from "../lib/types";
 import { Chevron } from "./Card";
 import { asksHeight, HeightPrompt } from "./HeightPrompt";
+import { useLessCard } from "./LessCard";
 import { useWidgetHint } from "./WidgetHint";
 import { useUsageCard } from "./Usage";
 import { useYesterdayCard } from "./Yesterday";
@@ -17,15 +18,16 @@ export function Notes({ days, settings }: { days: DaysMap; settings: Settings })
   const { t, lang } = useI18n();
   const [open, setOpen] = useState(false);
   const id = useId();
-  const yesterday = useYesterdayCard(days, settings), widget = useWidgetHint(settings), usage = useUsageCard(settings);
+  const yesterday = useYesterdayCard(days, settings), widget = useWidgetHint(settings), usage = useUsageCard(settings), less = useLessCard(days, settings);
   const cards = [
     { key: "yesterday", name: t("note.yesterday"), card: yesterday },
     { key: "widget", name: t("note.widget"), card: widget },
     { key: "height", name: t("note.height"), card: asksHeight(settings) && Object.keys(days).length > 0 && <HeightPrompt /> },
     { key: "usage", name: t("note.usage"), card: usage },
   ].filter((x) => x.card);
-  if (!cards.length) return null;
+  // A question that could be asked less often waits until there is nothing else: it must not fold the others.
   const one = cards.length === 1;
+  if (!cards.length) return less && <div className="notes"><div className="notes-in"><div>{less}</div></div></div>;
   return (
     <div className="notes">
       {!one && (

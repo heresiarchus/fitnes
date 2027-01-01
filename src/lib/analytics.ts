@@ -184,7 +184,7 @@ export function diffMeans(a: number[], b: number[], minN = 5): { diff: number; l
   if (a.length < minN || b.length < minN) return null;
   const va = sd(a)! ** 2, vb = sd(b)! ** 2;
   const diff = mean(a)! - mean(b)!, half = 1.96 * Math.sqrt(va / a.length + vb / b.length);
-  return { diff, lo: diff - half, hi: diff + half, t: half ? (1.96 * Math.abs(diff)) / half : Infinity, sure: diff - half > 0 || diff + half < 0, na: a.length, nb: b.length };
+  return { diff, lo: diff - half, hi: diff + half, t: half ? (1.96 * Math.abs(diff)) / half : diff ? Infinity : 0, sure: diff - half > 0 || diff + half < 0, na: a.length, nb: b.length };
 }
 
 /** Pairs "value on day d" with "value on day d + lag" of another metric. */

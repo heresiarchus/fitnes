@@ -4,6 +4,7 @@ import { useI18n } from "../i18n";
 import { ddmm, parseIso } from "../lib/date";
 import { type DiaryDraft, getDraft, putDraft } from "../lib/draft";
 import { fmt, monthName } from "../lib/format";
+import { GOOD } from "../lib/memory";
 import type { DiaryItem } from "../lib/types";
 import { ask } from "./Ask";
 import { ChipScale } from "./ChipScale";
@@ -54,17 +55,18 @@ export function DiaryAdd({ date, compact = false, initial = "", focus }: { date:
   );
 }
 
-/** Edits one entry in place: text, rating, whether Claude sees it; delete lives here too. */
+/** Edits one entry in place: text, rating, whether Claude sees it and whether a good one may come back; delete lives here too. */
 function DiaryEdit({ entry, onClose }: { entry: DiaryItem; onClose: () => void }) {
   const { t } = useI18n();
   const [text, setText] = useState(entry.event);
   const [rating, setRating] = useState<number | null>(entry.rating ?? null);
   const [share, setShare] = useState(entry.share);
+  const [back, setBack] = useState(!entry.quiet);
 
   async function save() {
     const event = text.trim();
     if (!event) return;
-    await saveItem({ ...entry, event, rating: rating ?? undefined, share, updatedAt: new Date().toISOString() });
+    await saveItem({ ...entry, event, rating: rating ?? undefined, share, quiet: back ? undefined : true, updatedAt: new Date().toISOString() });
     onClose();
   }
 
@@ -73,6 +75,7 @@ function DiaryEdit({ entry, onClose }: { entry: DiaryItem; onClose: () => void }
       <textarea maxLength={500} value={text} aria-label={t("diary.event")} onChange={(e) => setText(e.target.value)} autoFocus />
       <RatingChips value={rating} onChange={setRating} />
       <label className="share-toggle"><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />{t("diary.share")}</label>
+      {(entry.quiet || (rating ?? 0) >= GOOD) && <label className="share-toggle"><input type="checkbox" checked={back} onChange={(e) => setBack(e.target.checked)} />{t("diary.back")}</label>}
       <div className="dedit-actions">
         <button type="button" className="danger-text" onClick={() => void ask({ title: t("diary.deleteConfirm"), text: entry.event, yes: t("common.delete") }).then((ok) => { if (ok) void deleteItem(entry).then(onClose); })}>{t("common.delete")}</button>
         <button type="button" className="compact" onClick={onClose}>{t("common.cancel")}</button>

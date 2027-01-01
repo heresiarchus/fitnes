@@ -6,6 +6,7 @@ import { DayFacts } from "../components/DayFacts";
 import { DutyMark } from "../components/DutyMark";
 import { HabitsToday } from "../components/HabitsToday";
 import { Hero } from "../components/Hero";
+import { Memory } from "../components/Memory";
 import { ModePicker } from "../components/ModePicker";
 import { Notes } from "../components/Notes";
 import { QuestionsCard } from "../components/QuestionsCard";
@@ -44,6 +45,7 @@ export function Overview({ days, settings }: { days: DaysMap; settings: Settings
   const day = parseIso(today), letter = day.getDay() === 1 && settings.summarySeen !== iso(mondayOf(day));
 
   const parts: Record<string, ReactNode> = {
+    memory: <Memory days={days} />,
     modes: !!settings.modes?.length && <section className="block"><ModePicker settings={settings} date={today} day={days[today]} /></section>,
     duty: <DutyMark days={days} settings={settings} />, habits: <HabitsToday days={days} settings={settings} />, summary: letter && <Suspense fallback={null}><WeeklySummary days={days} settings={settings} /></Suspense>,
     tiles: <WeekTiles days={days} settings={settings} date={date} past={!now} back={back} />, weather: <WeekWeather days={days} date={date} back={back} />, ask: <QuestionsCard />,

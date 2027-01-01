@@ -21,7 +21,7 @@ export const PAGES: Record<string, MessageKey[]> = {
   "/": ["nav.overview"],
   "/log": ["nav.log"], "/log?past": ["nav.log", "use.past"], "/log?ahead": ["nav.log", "use.ahead"],
   "/diary": ["nav.diary"],
-  "/more": ["nav.analytics"],
+  "/more": ["nav.analytics"], "/more/good": ["nav.analytics", "good.title"],
   ...Object.fromEntries((["move", "weight", "sleep", "health"] as const).map((a) => [`/more/${a}`, ["nav.analytics", `an.area.${a}`] as MessageKey[]])),
   "/more/own": ["nav.analytics", "own.pageTitle"],
   "/history": ["more.calendar"], "/history?list": ["more.list"], "/reports": ["more.reports"],

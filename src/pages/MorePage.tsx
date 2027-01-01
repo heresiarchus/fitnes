@@ -1,5 +1,6 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useToday } from "../clock";
 import { Art, type ArtName, artOf } from "../components/Art";
 import { Head } from "../components/Head";
 import { ViewLink } from "../components/ViewLayout";
@@ -8,6 +9,8 @@ import { useItems } from "../db";
 import { type MessageKey, useI18n } from "../i18n";
 import { datesBetween } from "../lib/analytics";
 import { addDays, iso } from "../lib/date";
+import { goodDays } from "../lib/goodDay";
+import { listText, topOf } from "../lib/goodText";
 import { markOf } from "../lib/habits";
 import { ownValue } from "../lib/own";
 import { period } from "../lib/periods";
@@ -29,18 +32,20 @@ const METRIC_PART: Partial<Record<PageId, string>> = { pulse: "hr", bp: "bp", fe
 const AREA_ICON: Record<Area, ArtName> = { move: "move", weight: "weight", sleep: "moon", health: "heart" };
 /** Analytics start: the week, the areas, own fields, the calendar and reports, as the person has put them. */
 export function MorePage({ days, settings }: { days: DaysMap; settings: Settings }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n(), today = useToday(), diary = useItems("diary");
+  const top = useMemo(() => topOf(goodDays(days, settings, diary ?? [], today).helps), [days, settings, diary, today]);
   // Those put away stay reachable while there is something to see.
   const own = settings.habits.filter((h) => !h.gone && (h.enabled || Object.values(days).some((d) => markOf(d, h.id))));
   const last30 = datesBetween(iso(addDays(new Date(), -29)), iso(new Date()));
-  const row = (id: string, to: string, icon: ArtName, title: MessageKey, sub?: MessageKey) => (
+  const row = (id: string, to: string, icon: ArtName, title: MessageKey, sub?: MessageKey, text?: string) => (
     <Link key={id} className="menu-row" to={to}>
       <span className="card-ic"><Art name={icon} /></span>
-      <span className="menu-t"><b>{t(title)}</b>{sub && <small>{t(sub)}</small>}</span><span className="menu-go" aria-hidden="true">›</span>
+      <span className="menu-t"><b>{t(title)}</b>{(text || sub) && <small>{text ?? t(sub!)}</small>}</span><span className="menu-go" aria-hidden="true">›</span>
     </Link>
   );
   const parts: Record<string, ReactNode> = {
     ...Object.fromEntries(AREAS.map((a) => [`more.${a}`, row(a, `/more/${a}`, AREA_ICON[a], `an.area.${a}` as MessageKey, `an.areaSub.${a}` as MessageKey)])),
+    "more.good": row("good", "/more/good", "sun", "good.title", "good.sub", top.sure ? t("good.subTop", { list: listText(top.fs.slice(0, 2), t, lang) }) : undefined),
     "more.calendar": row("calendar", "/history", "calendar", "more.calendar", "more.calendarSub"),
     "more.list": row("list", "/history?view=list", "diary", "more.list"),
     "more.reports": row("reports", "/reports", "table", "more.reports", "more.reportsSub"),

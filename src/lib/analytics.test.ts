@@ -51,6 +51,10 @@ describe("links", () => {
     expect(r.rho).toBeGreaterThan(0.9);
     expect(r.sure).toBe(true);
   });
+  it("sees no link where nothing ever changes", () => {
+    expect(diffMeans([3, 3, 3, 3, 3], [3, 3, 3, 3, 3])).toMatchObject({ diff: 0, t: 0, sure: false });
+    expect(diffMeans([4, 4, 4, 4, 4], [3, 3, 3, 3, 3])).toMatchObject({ diff: 1, t: Infinity, sure: true });
+  });
   it("only calls a difference when the interval excludes zero", () => {
     expect(diffMeans([7, 7.5, 8, 7.2, 7.8, 7.6], [6, 6.2, 5.8, 6.1, 6.3, 5.9])!.sure).toBe(true);
     expect(diffMeans([7, 5, 9, 6, 8, 7], [7, 6, 8, 5, 9, 7])!.sure).toBe(false);

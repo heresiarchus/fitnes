@@ -115,4 +115,14 @@ describe("summaries for Claude", () => {
     expect(month.slice(1, 3)).toEqual(["2026-10-12", "2026-11-10"]);
     expect(String(month[3])).toContain("кроки 5500 за день (14 дн. із 30)");
   });
+  it("says in one line what the good days have in common, from what may be read alone", () => {
+    const day = (i: number) => new Date(Date.UTC(2026, 8, 1 + i)).toISOString().slice(0, 10);
+    const ds: DayEntry[] = Array.from({ length: 40 }, (_, i) => ({ date: day(i), updatedAt: u, feel: i % 2 ? 5 : 2, partnerHere: i % 2 === 1 }));
+    const note = (id: string, date: string, share: boolean): Item => ({ id, kind: "diary", date, event: "x", rating: 9, share, createdAt: u, updatedAt: u });
+    const t = buildSheets(ds, [note("a", "2026-08-01", true), note("b", "2026-08-02", false)], [], new Date(2026, 10, 11, 12)).sheets["Підсумки"];
+    const row = t.rows[t.rows.length - 1];
+    expect(row.slice(0, 3)).toEqual(["увесь час", "2026-08-01", "2026-10-10"]);
+    expect(String(row[3])).toMatch(/^гарних днів 21 із 41 \(самопочуття 4 або 5, 1 дн\. за оцінкою щоденника\); частіше гарні, коли: дівчина поруч 100% проти 0% \(20 і 20 дн\.\)/);
+    expect(buildSheets(ds.slice(0, 10), [], [], new Date(2026, 10, 11, 12)).sheets["Підсумки"].rows.some((r) => r[0] === "увесь час")).toBe(false);
+  });
 });

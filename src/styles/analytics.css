@@ -150,3 +150,19 @@
 .range-link { justify-self: center; font-size: var(--fs-2); min-height: 36px; }
 .mrow.quiet > span { color: var(--muted); font-weight: 600; }
 .mrow.quiet > small { grid-column: 1 / -1; }
+/* My good day: the days with something beside the days without it */
+.gd-says { margin: 0; font-size: var(--fs-4); font-weight: 650; line-height: 1.45; }
+.gd-top .status { margin: 0; }
+.gd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.gd-list li { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--line); }
+.gd-list li:first-child { border-top: 0; padding-top: 0; }
+.gd-list li:last-child { padding-bottom: 0; }
+.gd-name { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+.gd-name b { font-size: var(--fs-3); font-weight: 700; overflow-wrap: anywhere; }
+.gd-name small { font-size: var(--fs-1); font-weight: 700; color: var(--muted); background: var(--field); border-radius: 999px; padding: 1px 8px; }
+.gd-bar { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr) 7.5rem; gap: 8px; align-items: center; min-height: 24px; font-size: var(--fs-2); color: var(--muted); }
+.gd-bar i { display: block; height: 10px; border-radius: 99px; background: var(--field); overflow: hidden; }
+.gd-bar u { display: block; height: 100%; border-radius: inherit; background: var(--muted); opacity: 0.55; }
+.gd-bar.on u { background: var(--accent); opacity: 1; }
+.gd-bar b { font-weight: 600; text-align: right; white-space: nowrap; font-feature-settings: "tnum" 1; }
+.gd-bar.on b { color: var(--ink); font-weight: 750; }

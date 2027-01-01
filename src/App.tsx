@@ -24,6 +24,7 @@ const pages = {
   metric: () => import("./pages/MetricPage"),
   more: () => import("./pages/MorePage"),
   own: () => import("./pages/OwnPage"),
+  good: () => import("./pages/GoodDayPage"),
 };
 const DiaryPage = lazy(() => pages.diary().then((m) => ({ default: m.DiaryPage })));
 const CalendarPage = lazy(() => pages.calendar().then((m) => ({ default: m.CalendarPage })));
@@ -32,6 +33,7 @@ const SettingsPage = lazy(() => pages.settings().then((m) => ({ default: m.Setti
 const MetricRedirect = lazy(() => pages.metric().then((m) => ({ default: m.MetricRedirect })));
 const MorePage = lazy(() => pages.more().then((m) => ({ default: m.MorePage })));
 const OwnPage = lazy(() => pages.own().then((m) => ({ default: m.OwnPage })));
+const GoodDayPage = lazy(() => pages.good().then((m) => ({ default: m.GoodDayPage })));
 const AreaPage = lazy(() => pages.more().then((m) => ({ default: m.AreaPage })));
 const preload = () => Object.values(pages).forEach((load) => void load());
 import { askNotifications, isNative, listenNativeOpens, syncReminders, updateWidget } from "./native";
@@ -115,6 +117,7 @@ function Shell({ ready }: { /** The settings are read. */ ready: boolean }) {
             <Route path="/m/:id" element={<MetricRedirect />} />
             <Route path="/more" element={<MorePage days={days} settings={settings} />} />
             <Route path="/more/own/:id" element={<OwnPage days={days} settings={settings} />} />
+            <Route path="/more/good" element={<GoodDayPage days={days} settings={settings} />} />
             <Route path="/more/:area" element={<AreaPage days={days} settings={settings} />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
