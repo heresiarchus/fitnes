@@ -871,8 +871,6 @@ export const en: Record<MessageKey, string> = {
   "diary.back": "May come back on a hard day",
   "view.memory": "A good entry from the diary",
   "view.memoryNote": "on a hard day only",
-  "note.five": "Five small things: {list}",
-  "note.less": "a spare question",
   "less.title": "Ask less often?",
   "less.alone": "“{title}” is asked every day, but {n} {n|answer shows|answers show} no link with your good days, sleep, steps or energy.",
   "less.same": "You nearly always answer “{title}” the same way: {n} {n|answer was|answers were} looked at.",

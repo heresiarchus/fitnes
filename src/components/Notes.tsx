@@ -10,8 +10,7 @@ import { useUsageCard } from "./Usage";
 import { useYesterdayCard } from "./Yesterday";
 
 /**
- * Small things that can wait: the unfinished yesterday, the widget, the one-time question, the finished count,
- * a question that could be asked less often. One is
+ * Small things that can wait: the unfinished yesterday, the widget, the one-time question, the finished count. One is
  * shown as it is; several are one line that unfolds into the same cards. What can't wait (nowhere to
  * save, warning signs) isn't here and is never folded.
  */
@@ -25,15 +24,15 @@ export function Notes({ days, settings }: { days: DaysMap; settings: Settings })
     { key: "widget", name: t("note.widget"), card: widget },
     { key: "height", name: t("note.height"), card: asksHeight(settings) && Object.keys(days).length > 0 && <HeightPrompt /> },
     { key: "usage", name: t("note.usage"), card: usage },
-    { key: "less", name: t("note.less"), card: less },
   ].filter((x) => x.card);
-  if (!cards.length) return null;
+  // A question that could be asked less often waits until there is nothing else: it must not fold the others.
   const one = cards.length === 1;
+  if (!cards.length) return less && <div className="notes"><div className="notes-in"><div>{less}</div></div></div>;
   return (
     <div className="notes">
       {!one && (
         <button type="button" className="notes-line" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
-          <span>{t((["note.two", "note.three", "note.four", "note.five"] as const)[cards.length - 2], { list: andList(cards.map((x) => x.name), lang) })}</span><Chevron />
+          <span>{t(cards.length === 2 ? "note.two" : cards.length === 3 ? "note.three" : "note.four", { list: andList(cards.map((x) => x.name), lang) })}</span><Chevron />
         </button>
       )}
       {(one || open) && <div className="notes-in" id={id}>{cards.map((x) => <div key={x.key}>{x.card}</div>)}</div>}

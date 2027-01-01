@@ -160,4 +160,5 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .memory-head small { color: var(--muted); font-size: var(--fs-2); }
 .memory-head .yd-x { min-width: 48px; min-height: 48px; margin: -12px -12px 0 0; padding: 0; background: none; color: var(--muted); }
 .memory blockquote { margin: 0; font-family: "Hand", var(--font); font-size: var(--fs-5); line-height: 1.4; color: var(--accent-ink); overflow-wrap: anywhere; white-space: pre-wrap; }
-.memory-do { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.memory-do { display: flex; flex-wrap: wrap; gap: 0 20px; margin: -6px 0 -10px; }
+.memory-do > * { min-height: 44px; display: inline-flex; align-items: center; }
