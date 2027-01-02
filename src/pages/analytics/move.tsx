@@ -9,7 +9,7 @@ import type { Kit, Sections } from "./kit";
 import { bag, Quiet, Row, Sec } from "./rows";
 
 /** Places to compare a walked distance with (km). Small and fixed: nothing is fetched or cached. */
-const TRIPS: [number, MessageKey][] = [[180, "trip.sumyKharkiv"], [330, "trip.sumyKyiv"], [475, "trip.kyivOdesa"], [540, "trip.kyivLviv"], [790, "trip.kyivWarsaw"], [1340, "trip.kyivBerlin"], [2400, "trip.kyivParis"], [40075, "trip.equator"]];
+const TRIPS: [number, MessageKey][] = [[190, "trip.kyivCherkasy"], [330, "trip.kyivRivne"], [475, "trip.kyivOdesa"], [540, "trip.kyivLviv"], [790, "trip.kyivWarsaw"], [1340, "trip.kyivBerlin"], [2400, "trip.kyivParis"], [40075, "trip.equator"]];
 
 /** Steps, distance, workouts, strength, and what goes with a day of walking. */
 export function moveSections({ t, lang, days, settings, dates, all, v, dl, few, next, corr, diff }: Kit, workouts: WorkoutItem[]): Sections {
