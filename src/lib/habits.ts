@@ -24,7 +24,7 @@ export const DEFAULT_HABITS: Habit[] = [
   },
   { id: "bed_2330", title: "У ліжку о 23:30", minVersion: "лягти до опівночі", enabled: false, remind: null },
   { id: "games_after_done", title: "Ігри після позначки", minVersion: "спершу одна позначка", enabled: false, remind: null },
-  { id: "walk_to_work", title: "Пішки на службу", minVersion: "частину дороги пішки", enabled: false, remind: null },
+  { id: "walk_to_work", title: "Пішки на роботу", minVersion: "частину дороги пішки", enabled: false, remind: null },
 ];
 
 export function activeHabits(habits: Habit[], date: string): Habit[] {
